@@ -1,0 +1,11 @@
+.shop-picker { position: relative; font-size: inherit; }
+.shop-picker summary { cursor: pointer; min-width: 150px; }
+.shop-picker-panel { position: absolute; right: 0; top: 100%; margin-top: 8px; z-index: 100; width: min(340px, 85vw); padding: 14px; background: var(--bi-panel); color: var(--bi-ink); border: 1px solid var(--bi-line-strong); border-radius: var(--bi-radius); }
+.shop-picker-panel input[type=search] { box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid var(--bi-line); border-radius: var(--bi-radius); background: var(--bi-panel); color: var(--bi-ink); font: inherit; }
+.shop-picker-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.shop-picker-panel button { padding: 6px 10px; border: 1px solid var(--bi-line); border-radius: var(--bi-radius); background: var(--bi-sunken); color: var(--bi-ink-2); font: inherit; cursor: pointer; }
+.shop-picker-panel button:disabled { color: var(--bi-ink-4); cursor: default; }
+.shop-picker-panel [data-shops] { max-height: 300px; overflow: auto; }
+.shop-picker-panel label { display: flex; align-items: center; gap: 8px; padding: 8px 0; cursor: pointer; font-weight: normal; }
+.shop-picker-panel input[type=checkbox] { accent-color: var(--bi-brand); }
+.shop-picker-panel [data-apply] { margin-top: 10px; width: 100%; color: var(--bi-on-brand); background: var(--bi-brand); }

@@ -1,0 +1,49 @@
+#personal-targets { height:auto; margin-bottom:16px; padding:20px; color:var(--bi-ink); }
+#personal-targets[hidden] { display:none; }
+#personal-targets header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+#personal-targets h3 { margin:0; text-align:left; }
+#personal-targets p { color:var(--bi-ink-3); line-height:1.6; margin:8px 0; }
+#personal-targets input, #personal-targets button { font:inherit; padding:6px 10px; border:1px solid var(--bi-line); border-radius:var(--bi-radius); background:var(--bi-panel); color:var(--bi-ink); }
+#personal-targets .personal-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:16px 0; border-block:1px solid var(--bi-line); }
+#personal-targets .personal-metric { padding:16px; border-right:1px solid var(--bi-line); }
+#personal-targets .personal-metric:last-child { border-right:0; }
+#personal-targets .personal-label { display:flex; align-items:center; gap:6px; font-size:15px; font-weight:600; color:var(--bi-ink); }
+#personal-targets .personal-number { font:inherit; font-size:24px; font-weight:700; line-height:1.2; font-variant-numeric:tabular-nums; display:block; margin:10px 0 6px; }
+/* 进度条自绘:accent-color 遇到浅色(绿)时 Chrome 会把未完成段画成黑色,改为固定浅灰轨道 + 指标色填充 */
+#personal-targets progress { --bar:var(--bi-info); display:block; width:100%; height:8px; margin:12px 0; -webkit-appearance:none; appearance:none; border:0; border-radius:4px; background:var(--bi-sunken); overflow:hidden; }
+#personal-targets progress::-webkit-progress-bar { background:var(--bi-sunken); border-radius:4px; }
+#personal-targets progress::-webkit-progress-value { background:var(--bar); border-radius:4px; }
+#personal-targets progress::-moz-progress-bar { background:var(--bar); border-radius:4px; }
+#personal-targets progress.is-units { --bar:var(--bi-units); }
+#personal-targets progress.is-sales { --bar:var(--bi-sales); }
+#personal-targets progress.is-profit { --bar:var(--bi-profit); }
+#personal-targets .personal-gap.is-good { color:var(--bi-good-ink); }
+#personal-targets .personal-label { flex-wrap:wrap; }
+#personal-targets .personal-status { margin-left:auto; padding:2px 8px; border-radius:var(--bi-radius); font:inherit; color:var(--bi-ink-3); background:var(--bi-sunken); white-space:nowrap; }
+#personal-targets .personal-status.is-good { color:var(--bi-good-ink); background:var(--bi-good-soft); }
+#personal-targets .personal-status.is-warning { color:var(--bi-warn-ink); background:var(--bi-warn-soft); }
+#personal-targets .personal-status.is-bad { color:var(--bi-bad-ink); background:var(--bi-bad-soft); }
+#personal-targets .personal-completion { --bar:var(--bi-info); margin:12px 0 24px; }
+#personal-targets .personal-completion.is-units { --bar:var(--bi-units); }
+#personal-targets .personal-completion.is-sales { --bar:var(--bi-sales); }
+#personal-targets .personal-completion.is-profit { --bar:var(--bi-profit); }
+#personal-targets .personal-completion-legend { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; color:var(--bi-ink-3); }
+#personal-targets .personal-completion-legend span { display:inline-flex; align-items:center; gap:6px; }
+#personal-targets .personal-completion-legend span::before { content:''; width:16px; border-top:3px solid var(--bar); }
+#personal-targets .personal-completion-legend .personal-forecast-label::before { border-top-style:dashed; }
+#personal-targets .personal-completion-track { position:relative; height:22px; margin:10px 0 20px; background:var(--bi-sunken); border-radius:var(--bi-radius); }
+#personal-targets .personal-current-line { position:absolute; left:0; bottom:3px; height:6px; border-radius:var(--bi-radius); background:var(--bar); }
+#personal-targets .personal-forecast-line { position:absolute; left:0; top:4px; border-top:3px dashed var(--bar); }
+#personal-targets .personal-goal-marker { position:absolute; top:0; height:100%; border-left:1px solid var(--bi-ink-3); color:var(--bi-ink-3); font:inherit; white-space:nowrap; text-indent:-2.5em; padding-top:24px; box-sizing:border-box; }
+#personal-targets .personal-gap.is-bad { color:var(--bi-bad-ink); }
+/* 月度目标表：销量（含日均）/ 销售额 / 利润 三列数字按指标色 */
+#personal-targets td:nth-child(2), #personal-targets td:nth-child(3) { color:var(--bi-units-ink); }
+#personal-targets td:nth-child(4) { color:var(--bi-sales-ink); }
+#personal-targets td:nth-child(5) { color:var(--bi-profit-ink); }
+#personal-targets .personal-table-wrap { overflow:auto; margin-top:12px; }
+#personal-targets table { width:100%; border-collapse:collapse; font:inherit; white-space:nowrap; }
+#personal-targets th, #personal-targets td { padding:10px 12px; border-bottom:1px solid var(--bi-line); text-align:right; }
+#personal-targets th { background:var(--bi-sunken); color:var(--bi-ink-3); }
+#personal-targets th:first-child, #personal-targets td:first-child { text-align:left; }
+#personal-targets summary { cursor:pointer; }
+@media(max-width:700px) { #personal-targets .personal-metrics { grid-template-columns:1fr; } #personal-targets .personal-metric { border-right:0; border-bottom:1px solid var(--bi-line); } }

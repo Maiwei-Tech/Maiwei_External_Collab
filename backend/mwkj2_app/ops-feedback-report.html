@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>运营反馈成效报告</title>
+  <script src="/js/auth-helper.js?v=20260715"></script>
+  <script src="/js/echarts.min.js"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    :root {
+      --brand: #4338ca;
+      --brand-soft: #eef2ff;
+      --line: #dbe5f2;
+      --line-soft: #edf2f7;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --bg: #f4f7fb;
+      --good: #059669;
+      --bad: #dc2626;
+      --watch: #d97706;
+      --flat: #64748b;
+      --none: #94a3b8;
+      --blue: #2563eb;
+      --shadow: 0 8px 22px rgba(15, 23, 42, .07);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Microsoft YaHei", Arial, sans-serif; }
+    .page { max-width: 1520px; margin: 0 auto; padding: 20px 24px 34px; }
+    .hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; margin-bottom: 14px; }
+    .title h1 { margin: 0; font-size: 26px; line-height: 1.2; letter-spacing: 0; }
+    .title p { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+    .meta-pill { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 12px; color: var(--muted); font-size: 12px; white-space: nowrap; box-shadow: var(--shadow); }
+    .filters, .panel, .table-panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+    .filters { display: grid; grid-template-columns: repeat(8, minmax(110px, 1fr)); gap: 10px; padding: 14px; margin-bottom: 14px; align-items: end; }
+    .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .field label { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .field input, .field select { height: 34px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 10px; color: var(--ink); background: #fff; font-size: 13.5px; min-width: 0; }
+    .field.keyword { grid-column: span 2; }
+    .actions { display: flex; gap: 8px; align-items: center; }
+    button.primary, button.secondary { height: 34px; border-radius: 8px; border: 1px solid var(--brand); padding: 0 14px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    button.primary { background: var(--brand); color: #fff; }
+    button.secondary { background: #fff; color: var(--brand); }
+    .kpis { display: grid; grid-template-columns: repeat(6, minmax(140px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .kpi { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); min-height: 96px; border-left: 4px solid var(--brand); }
+    .kpi.good { border-left-color: var(--good); }
+    .kpi.bad { border-left-color: var(--bad); }
+    .kpi.watch { border-left-color: var(--watch); }
+    .kpi.none { border-left-color: var(--none); }
+    .kpi .label { color: var(--muted); font-size: 12.5px; font-weight: 700; }
+    .kpi .value { margin-top: 8px; font-size: 30px; line-height: 1; font-weight: 900; letter-spacing: 0; }
+    .kpi .sub { margin-top: 8px; color: var(--muted); font-size: 12.5px; }
+    .scope-note { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: -2px 0 14px; padding: 11px 14px; border: 1px solid var(--line); border-left: 3px solid var(--brand); background: #fff; color: #475569; font-size: 13.5px; }
+    .scope-note b { color: var(--ink); }
+    .charts { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; margin-bottom: 14px; }
+    .panel { padding: 14px 16px; min-height: 290px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .panel-title { font-size: 16px; font-weight: 900; }
+    .hint { color: var(--muted); font-size: 12.5px; }
+    .chart { height: 230px; }
+    .due-list { display: none; height: 230px; overflow: auto; }
+    .due-list.show { display: block; }
+    .due-row { display: grid; grid-template-columns: 110px 100px 1fr 110px; gap: 12px; align-items: center; min-height: 42px; padding: 8px 4px; border-bottom: 1px solid var(--line-soft); font-size: 13.5px; }
+    .due-row b { color: var(--ink); }
+    .due-row .date { color: var(--brand); font-family: var(--mono); font-weight: 800; }
+    .table-panel { overflow: hidden; }
+    .table-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+    .table-title { font-size: 16px; font-weight: 900; }
+    .table-wrap { overflow: auto; max-height: calc(100vh - 470px); min-height: 260px; }
+    table { width: 100%; border-collapse: collapse; min-width: 1380px; font-size: 13.5px; }
+    th { position: sticky; top: 0; z-index: 2; background: #f8fafc; color: #475569; font-size: 12px; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    td { padding: 12px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+    tr:hover td { background: #fbfdff; }
+    .operator { font-weight: 900; }
+    .minor { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 4px; max-width: 230px; }
+    .chip { display: inline-flex; align-items: center; min-height: 20px; border-radius: 999px; padding: 2px 8px; background: #f1f5f9; color: #334155; font-size: 12px; font-weight: 700; }
+    .chip.action { background: var(--brand-soft); color: var(--brand); }
+    .summary-text { max-width: 420px; line-height: 1.5; color: #334155; white-space: pre-wrap; }
+    .summary-text.collapsed { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+    .action-list { display: grid; gap: 8px; width: 420px; max-width: 42vw; }
+    .action-card { border: 1px solid var(--line-soft); border-radius: 8px; background: #fbfdff; padding: 8px 10px; }
+    .action-card-head { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+    .action-summary { color: var(--ink); font-size: 13px; line-height: 1.45; font-weight: 800; }
+    .action-impact { margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .fixed-window { height: 34px; display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--line); background: var(--brand-soft); color: var(--brand); font-size: 13.5px; font-weight: 900; }
+    .baseline { display: grid; gap: 4px; min-width: 112px; padding: 8px 9px; background: #f8fafc; border-left: 3px solid var(--brand); }
+    .baseline strong { font-size: 13px; }
+    .daily-track { display: grid; grid-template-columns: repeat(7, minmax(104px, 1fr)); gap: 5px; min-width: 760px; }
+    .day-cell { min-height: 92px; padding: 7px 8px; border: 1px solid var(--line); background: #fff; }
+    .day-cell.pending { display: flex; align-items: center; justify-content: center; background: #f8fafc; color: #94a3b8; }
+    .day-head { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 6px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+    .day-head b { color: var(--brand); }
+    .day-metric { display: flex; justify-content: space-between; gap: 6px; line-height: 1.55; font-size: 12px; }
+    .day-metric strong { color: var(--ink); }
+    .day-delta { margin-top: 4px; font-size: 11px; font-weight: 900; }
+    .day-delta.good { color: var(--good); }
+    .day-delta.bad { color: var(--bad); }
+    .metric-stack { display: grid; gap: 5px; min-width: 148px; }
+    .metric-line { display: flex; justify-content: space-between; gap: 10px; color: #334155; }
+    .metric-line b { font-family: var(--mono); color: var(--ink); }
+    .delta.good { color: var(--good); font-weight: 900; }
+    .delta.bad { color: var(--bad); font-weight: 900; }
+    .badge { display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; padding: 4px 10px; font-weight: 900; font-size: 12.5px; white-space: nowrap; }
+    .badge.good { background: #dcfce7; color: var(--good); }
+    .badge.bad { background: #fee2e2; color: var(--bad); }
+    .badge.watch { background: #fef3c7; color: var(--watch); }
+    .badge.flat { background: #f1f5f9; color: var(--flat); }
+    .badge.none { background: #f1f5f9; color: var(--none); }
+    .badge.incomplete { background: #fff1f2; color: var(--bad); }
+    .reason { color: var(--muted); margin-top: 5px; font-size: 12px; max-width: 220px; line-height: 1.45; }
+    .insight { color: #334155; margin-top: 7px; font-size: 12px; max-width: 260px; line-height: 1.5; }
+    .empty { padding: 48px; text-align: center; color: var(--muted); }
+    .loading { position: fixed; inset: auto 22px 22px auto; background: rgba(15,23,42,.88); color: #fff; border-radius: 10px; padding: 10px 14px; font-size: 13px; display: none; z-index: 20; }
+    .loading.show { display: block; }
+    .error { display: none; margin-bottom: 12px; padding: 12px 14px; border: 1px solid #fecaca; background: #fff1f2; color: #b91c1c; border-radius: 10px; font-size: 13.5px; }
+    .error.show { display: block; }
+    @media (max-width: 1200px) {
+      .filters { grid-template-columns: repeat(4, 1fr); }
+      .field.keyword { grid-column: span 2; }
+      .kpis { grid-template-columns: repeat(3, 1fr); }
+      .charts { grid-template-columns: 1fr; }
+      .table-wrap { max-height: none; }
+    }
+    @media (max-width: 760px) {
+      .page { padding: 14px; }
+      .hero { flex-direction: column; }
+      .filters { grid-template-columns: 1fr 1fr; }
+      .field.keyword, .actions { grid-column: span 2; }
+      .kpis { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="hero">
+      <div class="title">
+        <h1>运营反馈成效报告</h1>
+        <p>运营仅有 7 天调整期。系统以动作前 7 天日均为基线，按 D1-D7 每天追踪销量、销售额与利润，第 7 天形成最终结论。</p>
+      </div>
+      <div id="metaPill" class="meta-pill">读取中</div>
+    </div>
+
+    <div id="errorBox" class="error"></div>
+
+    <section class="filters">
+      <div class="field">
+        <label>开始日期</label>
+        <input id="startDate" type="date" />
+      </div>
+      <div class="field">
+        <label>结束日期</label>
+        <input id="endDate" type="date" />
+      </div>
+      <div class="field">
+        <label>运营</label>
+        <select id="operator"><option value="all">全部运营</option></select>
+      </div>
+      <div class="field">
+        <label>团队</label>
+        <select id="team"><option value="all">全部团队</option></select>
+      </div>
+      <div class="field">
+        <label>店铺</label>
+        <select id="shop"><option value="all">全部店铺</option></select>
+      </div>
+      <div class="field">
+        <label>成效</label>
+        <select id="effect">
+          <option value="all">全部成效</option>
+          <option value="good">变好</option>
+          <option value="bad">变差</option>
+          <option value="flat">无明显变化</option>
+          <option value="watch">观察中</option>
+          <option value="none">数据不足</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>观察窗口</label>
+        <input id="windowDays" type="hidden" value="7" />
+        <div class="fixed-window">固定 7 天 · 每日更新</div>
+      </div>
+      <div class="field keyword">
+        <label>关键词</label>
+        <input id="keyword" type="search" placeholder="搜运营 / 动作 / ASIN / SKU / 备注" />
+      </div>
+      <div class="actions">
+        <button class="primary" id="refreshBtn">刷新</button>
+        <button class="secondary" id="resetBtn">重置</button>
+      </div>
+    </section>
+
+    <section class="kpis">
+      <div class="kpi"><div class="label">反馈动作数</div><div class="value" id="kpiCount">-</div><div class="sub" id="kpiRaw">当前筛选</div></div>
+      <div class="kpi good"><div class="label">可评估动作</div><div class="value" id="kpiEvaluable">-</div><div class="sub" id="kpiGoodRate">-</div></div>
+      <div class="kpi bad"><div class="label">变差</div><div class="value" id="kpiBad">-</div><div class="sub">需复盘动作</div></div>
+      <div class="kpi watch"><div class="label">观察中</div><div class="value" id="kpiWatch">-</div><div class="sub" id="kpiWatchSub">等待窗口期满</div></div>
+      <div class="kpi none"><div class="label">数据不足</div><div class="value" id="kpiNone">-</div><div class="sub">未匹配经营数据</div></div>
+      <div class="kpi"><div class="label">动作填写质量</div><div class="value" id="kpiAction">-</div><div class="sub" id="kpiActionSub">模板文字已过滤</div></div>
+    </section>
+
+    <div class="scope-note">
+      <span><b>统计口径：</b>动作日为 D0，D1-D7 每天与动作前 7 天日均基线比较；未同步日期不当作 0，第 7 天结束后进入最终成效评价。</span>
+      <span id="scopeConclusion">最早可出结论 -</span>
+    </div>
+
+    <section class="charts">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title" id="operatorPanelTitle">运营动作后利润变化</div>
+          <div class="hint" id="operatorPanelHint">仅统计可评估动作</div>
+        </div>
+        <div id="operatorChart" class="chart"></div>
+        <div id="dueList" class="due-list"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">动作类型分布</div>
+          <div class="hint">来自反馈文本</div>
+        </div>
+        <div id="actionChart" class="chart"></div>
+      </div>
+    </section>
+
+    <section class="table-panel">
+      <div class="table-head">
+        <div>
+          <div class="table-title">反馈动作明细</div>
+          <div class="hint">表单近7天数据是运营反馈当时填写值；前后对比来自 BI 的 sale_all / margin。</div>
+        </div>
+        <div class="hint" id="rowCount">0 条</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>反馈日</th>
+              <th>运营 / 团队</th>
+              <th>店铺</th>
+              <th>动作类型</th>
+              <th>关联ASIN / SKU</th>
+              <th>动作拆解 / 预期影响</th>
+              <th>反馈表单近7天</th>
+              <th>动作前7天基线</th>
+              <th>动作后 D1-D7 每日变化</th>
+              <th>成效</th>
+              <th>附件</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <div id="loading" class="loading">读取中...</div>
+
+  <script>
+    const state = { data: null, operatorChart: null, actionChart: null, hasLoadedOptions: false };
+    const $ = (id) => document.getElementById(id);
+    const fmtInt = (v) => Number(v || 0).toLocaleString('zh-CN');
+    const fmtMoney = (v, unit = '¥') => {
+      const n = Number(v || 0);
+      const sign = n < 0 ? '-' : '';
+      const abs = Math.abs(n);
+      if (abs >= 10000) return `${sign}${unit}${(abs / 10000).toFixed(2)}W`;
+      return `${sign}${unit}${Math.round(abs).toLocaleString('zh-CN')}`;
+    };
+    const fmtUsd = (v) => fmtMoney(v, '$');
+    const pct = (v) => v == null ? '—' : `${Number(v).toFixed(1)}%`;
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    const clip = (arr, max = 5) => {
+      const list = Array.isArray(arr) ? arr : [];
+      const out = list.slice(0, max).map(x => `<span class="chip">${esc(x)}</span>`).join('');
+      return out + (list.length > max ? `<span class="chip">+${list.length - max}</span>` : '');
+    };
+    const levelClass = (level) => ({ good: 'good', bad: 'bad', watch: 'watch', flat: 'flat', none: 'none' }[level] || 'flat');
+    const signedMoney = (v, unit = '¥') => `${Number(v || 0) >= 0 ? '+' : ''}${fmtMoney(v, unit)}`;
+    const renderDailyTrack = (compare) => {
+      const rows = Array.isArray(compare.daily) ? compare.daily : [];
+      const byIndex = new Map(rows.map(row => [Number(row.day_index), row]));
+      return `<div class="daily-track">${Array.from({ length: 7 }, (_, offset) => {
+        const index = offset + 1;
+        const row = byIndex.get(index);
+        if (!row) return `<div class="day-cell pending"><b>D${index}</b>&nbsp;待观察</div>`;
+        const profitDelta = Number(row.profit_delta_cny || 0);
+        const noRows = Number(row.sale_rows || 0) + Number(row.margin_rows || 0) === 0;
+        return `<div class="day-cell">
+          <div class="day-head"><b>D${index}</b><span>${esc(String(row.date || '').slice(5))}</span></div>
+          <div class="day-metric"><span>销量</span><strong>${fmtInt(row.units)}</strong></div>
+          <div class="day-metric"><span>销售额</span><strong>${fmtUsd(row.sales_usd)}</strong></div>
+          <div class="day-metric"><span>利润</span><strong>${fmtMoney(row.profit_cny)}</strong></div>
+          <div class="day-delta ${profitDelta >= 0 ? 'good' : 'bad'}">利润较基线 ${signedMoney(profitDelta)}</div>
+          ${noRows ? '<div class="minor">当日无经营记录</div>' : ''}
+        </div>`;
+      }).join('')}</div>`;
+    };
+    const renderActionBreakdown = (item) => {
+      const rows = Array.isArray(item.action_breakdown) ? item.action_breakdown : [];
+      if (!rows.length) {
+        const fallback = item.action_text || '-';
+        return `<div class="summary-text collapsed" title="${esc(fallback)}">${esc(fallback)}</div>`;
+      }
+      return `<div class="action-list">${rows.map(row => `
+        <div class="action-card">
+          <div class="action-card-head">
+            <span class="chip action">${esc(row.type || '其他')}</span>
+            <span class="minor">预期影响</span>
+          </div>
+          <div class="action-summary">${esc(row.summary || '-')}</div>
+          <div class="action-impact">${esc(row.expected_impact || item.expected_impact || '-')}</div>
+        </div>
+      `).join('')}</div>`;
+    };
+
+    function setLoading(on) { $('loading').classList.toggle('show', !!on); }
+    function showError(message) {
+      const box = $('errorBox');
+      box.textContent = message || '';
+      box.classList.toggle('show', !!message);
+    }
+
+    function params() {
+      const qs = new URLSearchParams();
+      ['startDate', 'endDate', 'operator', 'team', 'shop', 'effect', 'windowDays', 'keyword'].forEach(id => {
+        const value = $(id).value;
+        if (value) qs.set(id, value);
+      });
+      qs.set('limit', '500');
+      return qs;
+    }
+
+    async function loadData(keepOptions = false) {
+      setLoading(true);
+      showError('');
+      try {
+        const res = await fetch(`/api/ops-feedback-report?${params().toString()}`);
+        const data = await res.json();
+        if (!res.ok || data.success === false) throw new Error(data.detail || data.message || '接口返回异常');
+        state.data = data;
+        if (!keepOptions || !state.hasLoadedOptions) fillOptions(data.options || {});
+        render(data);
+      } catch (err) {
+        console.error(err);
+        showError(err.message || '读取失败');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function fillOptions(options) {
+      fillSelect('operator', options.operators || [], '全部运营');
+      fillSelect('team', options.teams || [], '全部团队');
+      fillSelect('shop', options.shops || [], '全部店铺');
+      state.hasLoadedOptions = true;
+    }
+
+    function fillSelect(id, values, label) {
+      const select = $(id);
+      const current = select.value || 'all';
+      select.innerHTML = `<option value="all">${label}</option>` + values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+      if ([...select.options].some(o => o.value === current)) select.value = current;
+    }
+
+    function render(data) {
+      const summary = data.summary || {};
+      const meta = data.meta || {};
+      $('metaPill').textContent = `反馈 ${meta.startDate || '-'} ~ ${meta.endDate || '-'} · 经营数据截至 ${meta.latest_metric_date || '-'}`;
+      $('kpiCount').textContent = fmtInt(summary.feedback_count);
+      $('kpiRaw').textContent = `原始可见 ${fmtInt(summary.raw_feedback_count)} 条`;
+      $('kpiEvaluable').textContent = `${fmtInt(summary.evaluable_count)} / ${fmtInt(summary.feedback_count)}`;
+      $('kpiGoodRate').textContent = summary.good_rate == null ? '变好率 —（暂无样本）' : `变好 ${fmtInt(summary.good_count)} · 变好率 ${pct(summary.good_rate)}`;
+      $('kpiBad').textContent = fmtInt(summary.bad_count);
+      $('kpiWatch').textContent = fmtInt(summary.watch_count);
+      $('kpiWatchSub').textContent = summary.earliest_conclusion_date ? `最早 ${summary.earliest_conclusion_date} 完成D7` : '暂无待到期动作';
+      $('kpiNone').textContent = fmtInt(summary.none_count);
+      $('kpiAction').textContent = `${fmtInt(summary.incomplete_count)} 条不完整`;
+      const topAction = (summary.action_types || [])[0];
+      $('kpiActionSub').textContent = topAction ? `主要动作 ${topAction.name} · ${fmtInt(topAction.value)} 条` : '暂无可识别实质动作';
+      $('scopeConclusion').textContent = summary.earliest_conclusion_date ? `最早D7结论 ${summary.earliest_conclusion_date}` : '当前无待到期样本';
+      $('rowCount').textContent = `${fmtInt((data.items || []).length)} 条`;
+      renderCharts(summary, data.items || []);
+      renderTable(data.items || []);
+    }
+
+    function renderCharts(summary, items) {
+      const opRows = (summary.operator_summary || []).slice(0, 15);
+      const hasEvaluable = Number(summary.evaluable_count || 0) > 0;
+      $('operatorChart').style.display = hasEvaluable ? 'block' : 'none';
+      $('dueList').classList.toggle('show', !hasEvaluable);
+      $('operatorPanelTitle').textContent = hasEvaluable ? '运营动作后利润变化' : '待观察动作到期表';
+      $('operatorPanelHint').textContent = hasEvaluable ? '仅统计可评估动作' : '窗口期满后自动进入评价';
+      if (!hasEvaluable) {
+        const dueItems = (items || []).filter(x => x.effect_level === 'watch').sort((a, b) => String(a.compare?.conclusion_date).localeCompare(String(b.compare?.conclusion_date))).slice(0, 12);
+        $('dueList').innerHTML = dueItems.length ? dueItems.map(item => `
+          <div class="due-row"><b>${esc(item.operator_name)}</b><span>${esc((item.shops || []).join('、') || '未识别店铺')}</span><span>${esc((item.action_types || []).join(' / '))}</span><span class="date">${esc(item.compare?.conclusion_date || '-')}</span></div>
+        `).join('') : '<div class="empty">当前没有等待观察期满的动作</div>';
+      }
+      if (!hasEvaluable) {
+        state.operatorChart?.clear();
+      } else {
+      if (!state.operatorChart) state.operatorChart = echarts.init($('operatorChart'));
+      state.operatorChart.setOption({
+        tooltip: { trigger: 'axis' },
+        grid: { left: 54, right: 36, top: 28, bottom: 58 },
+        xAxis: { type: 'category', data: opRows.map(r => r.operator_name), axisLabel: { rotate: 35, interval: 0 } },
+        yAxis: [
+          { type: 'value', name: '利润差', axisLabel: { formatter: v => Math.round(v) } },
+          { type: 'value', name: '变好率', min: 0, max: 100, axisLabel: { formatter: '{value}%' } }
+        ],
+        series: [
+          { name: '日均利润差额', type: 'bar', data: opRows.map(r => r.profit_daily_delta), itemStyle: { color: '#2563eb' } },
+          { name: '变好率', type: 'line', yAxisIndex: 1, data: opRows.map(r => r.good_rate), itemStyle: { color: '#059669' }, smooth: true }
+        ]
+      });
+      }
+
+      const actionRows = summary.action_types || [];
+      if (!state.actionChart) state.actionChart = echarts.init($('actionChart'));
+      state.actionChart.setOption({
+        tooltip: { trigger: 'item' },
+        legend: { bottom: 0 },
+        series: [{
+          name: '动作类型',
+          type: 'pie',
+          radius: ['44%', '70%'],
+          center: ['50%', '43%'],
+          data: actionRows,
+          label: { formatter: '{b} {c}' },
+          color: ['#4338ca', '#059669', '#d97706', '#2563eb', '#64748b']
+        }]
+      });
+    }
+
+    function renderTable(items) {
+      const tbody = $('tbody');
+      if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="11"><div class="empty">当前筛选下没有匹配的反馈动作</div></td></tr>`;
+        return;
+      }
+      tbody.innerHTML = items.map(item => {
+        const c = item.compare || {};
+        const matched = c.matched === true;
+        const level = levelClass(item.effect_level);
+        return `
+          <tr>
+            <td>
+              <b>${esc(item.feedback_date)}</b>
+              <div class="minor">${esc(item.status_label || '')}${item.is_current ? '' : ' · 历史'}</div>
+            </td>
+            <td>
+              <div class="operator">${esc(item.operator_name)}</div>
+              <div class="minor">${esc(item.team_name)}</div>
+            </td>
+            <td><div class="chips">${clip(item.shops, 4) || '<span class="minor">未识别</span>'}</div></td>
+            <td><div class="chips">${(item.action_types || []).map(x => `<span class="badge ${x === '填写不完整' ? 'incomplete' : 'flat'}">${esc(x)}</span>`).join('')}</div></td>
+            <td>
+              <div class="chips">${clip(item.asins, 4)}</div>
+              <div class="chips" style="margin-top:4px">${clip(item.skus, 4)}</div>
+            </td>
+            <td>${renderActionBreakdown(item)}</td>
+            <td>
+              <div class="metric-stack">
+                <div class="metric-line"><span>销量</span><b>${fmtInt(item.form_metrics?.units_7d)}</b></div>
+                <div class="metric-line"><span>销售额</span><b>${fmtUsd(item.form_metrics?.sales_7d)}</b></div>
+                <div class="metric-line"><span>利润</span><b>${fmtMoney(item.form_metrics?.profit_7d)}</b></div>
+              </div>
+            </td>
+            <td>
+              ${matched ? `<div class="baseline">
+                <strong>动作前7天日均</strong>
+                <span>销量 ${Number(c.before_units_daily || 0).toFixed(1)}</span>
+                <span>销售额 ${fmtUsd(c.before_sales_daily_usd)}</span>
+                <span>利润 ${fmtMoney(c.before_profit_daily)}</span>
+              </div>` : '<div class="minor">未匹配，非真实 0</div>'}
+            </td>
+            <td>
+              ${matched ? renderDailyTrack(c) : `<div class="minor">销量行 ${fmtInt(c.before_sale_rows + c.after_sale_rows)} · 利润行 ${fmtInt(c.before_margin_rows + c.after_margin_rows)}</div>`}
+            </td>
+            <td>
+              <span class="badge ${level}">${esc(item.effect)}</span>
+              <div class="reason">${esc(item.reason)}</div>
+              <div class="insight">${esc(item.effect_insight || '')}</div>
+            </td>
+            <td>
+              <b>${fmtInt(item.attachment_count)}</b>
+              <div class="minor" title="${esc(item.attachment_names)}">${esc(item.attachment_names || '-')}</div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function resetFilters() {
+      ['operator', 'team', 'shop', 'effect'].forEach(id => $(id).value = 'all');
+      $('windowDays').value = '7';
+      $('keyword').value = '';
+      const data = state.data;
+      if (data?.meta) {
+        $('startDate').value = data.meta.startDate || '';
+        $('endDate').value = data.meta.endDate || '';
+      }
+      loadData(false);
+    }
+
+    function bind() {
+      $('refreshBtn').addEventListener('click', () => loadData(true));
+      $('resetBtn').addEventListener('click', resetFilters);
+      ['operator', 'team', 'shop', 'effect', 'windowDays'].forEach(id => $(id).addEventListener('change', () => loadData(true)));
+      $('keyword').addEventListener('keydown', e => { if (e.key === 'Enter') loadData(true); });
+      window.addEventListener('resize', () => {
+        state.operatorChart?.resize();
+        state.actionChart?.resize();
+      });
+    }
+
+    async function init() {
+      bind();
+      await loadData(false);
+      const meta = state.data?.meta || {};
+      if (!$('startDate').value) $('startDate').value = meta.startDate || '';
+      if (!$('endDate').value) $('endDate').value = meta.endDate || '';
+    }
+    init();
+  </script>
+</body>
+</html>

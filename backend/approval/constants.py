@@ -1,0 +1,35 @@
+"""Approval platform status and type constants."""
+
+TEMPLATE_DRAFT = "draft"
+TEMPLATE_PUBLISHED = "published"
+TEMPLATE_DISABLED = "disabled"
+
+INSTANCE_DRAFT = "draft"
+INSTANCE_RUNNING = "running"
+INSTANCE_APPROVED = "approved"
+INSTANCE_REJECTED = "rejected"
+INSTANCE_WITHDRAWN = "withdrawn"
+
+NODE_PENDING = "pending"
+NODE_RUNNING = "running"
+NODE_DONE = "done"
+NODE_REJECTED = "rejected"
+NODE_SKIPPED = "skipped"
+
+TASK_PENDING = "pending"
+TASK_DONE = "done"
+TASK_CC = "cc"
+TASK_TRANSFERRED = "transferred"
+TASK_WITHDRAWN = "withdrawn"
+
+NODE_SUBMIT = "submit"
+NODE_APPROVAL = "approval"
+NODE_CC = "cc"
+NODE_HANDLER = "handler"
+NODE_CONDITION = "condition"
+NODE_PARALLEL = "parallel"
+NODE_END = "end"
+
+STRATEGY_ANY = "any"
+STRATEGY_ALL = "all"
+STRATEGY_SEQUENCE = "sequence"

@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<meta name="theme-color" content="#024eba" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>质检工作台</title>
+<!-- 门户 token 映射(与 receive.html 共用一份)。必须在下面的 <style> 之前,且原 :root 已删除。
+     ?v= 是手动 cache-buster:HTML 是 no-cache,静态 CSS 走默认缓存 → 改样式时同步 +1。 -->
+<link rel="stylesheet" href="./portal-tokens.css?v=5" />
+<!-- 内嵌进门户 iframe 时打标:标题与导航由外壳负责,本页不再画自己的头(见 portal-tokens.css)。
+     放在 <style> 之前、同步执行,避免先渲染出头部再隐藏造成闪烁。 -->
+<script>if(window.self!==window.top)document.documentElement.classList.add('embedded');</script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.5}
+  .hd{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;background:var(--brand);color:#fff}
+  .hd h1{margin:0;font-size:17px;font-weight:600}
+  /* 44×44 命中区(WCAG 2.2 · 2.5.5);负 margin 让它撑不高头部,× 字形本身不放大 */
+  .hd .x{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;
+    margin:-10px -14px -10px 0;font-size:22px;opacity:.9;cursor:pointer}
+  .wrap{padding:14px 14px 96px;max-width:520px;margin:0 auto}
+  .card{background:var(--card);border:.5px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+  .muted{color:var(--ink2)} .small{font-size:13px} .xs{font-size:12px} .req{color:#e24b4a}
+  .no{font-family:ui-monospace,Menlo,monospace;font-weight:600;color:var(--brand-d)}
+  .scanbox{position:relative;height:230px;border-radius:12px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center}
+  .scanbox video{width:100%;height:100%;object-fit:cover}
+  .frame{position:absolute;inset:38px 30px;border-radius:10px;pointer-events:none}
+  .corner{position:absolute;width:26px;height:26px;border-color:var(--scan)}
+  .c1{top:0;left:0;border-top:3px solid;border-left:3px solid}.c2{top:0;right:0;border-top:3px solid;border-right:3px solid}
+  .c3{bottom:0;left:0;border-bottom:3px solid;border-left:3px solid}.c4{bottom:0;right:0;border-bottom:3px solid;border-right:3px solid}
+  .laser{position:absolute;left:34px;right:34px;height:2px;background:var(--scan);box-shadow:0 0 8px var(--scan);animation:scan 2.2s linear infinite}
+  @keyframes scan{0%{top:44px}50%{top:220px}100%{top:44px}}
+  .startcam{position:absolute;display:flex;flex-direction:column;align-items:center;gap:6px;color:#fff;font-size:14px}
+  .scan-hint{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#fff;font-size:12px;opacity:.85}
+  .manual{display:flex;gap:8px;margin-top:12px}
+  .manual input{flex:1;height:44px;border:.5px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;
+    background:var(--card);color:var(--ink)}
+  .btn{height:44px;border:none;border-radius:10px;font-size:15px;font-weight:600}
+  .btn-brand{background:var(--brand);color:#fff;padding:0 16px}.btn-ghost{background:var(--card);border:.5px solid var(--line);color:var(--ink);padding:0 14px}
+  .tip{display:flex;align-items:center;gap:6px;margin-top:10px;color:var(--warn);font-size:12px}
+  .waybill{display:flex;align-items:center;gap:10px;background:var(--info-bg);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+  .po-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:2px}.po-h b{font-size:14px}
+  .po-sup{color:var(--ink2);font-size:12px;margin-bottom:8px}
+  .who{color:var(--brand);font-weight:500;cursor:pointer}.who:active{opacity:.55}
+  .sku .dev{font-size:13px;margin-top:4px}
+  .sku{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:.5px solid var(--line)}
+  .sku.done{opacity:.55}
+  .sku .info{flex:1;min-width:0}
+  .sku .nm{font-size:15.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .sku .id, .id{font-size:13px;color:var(--ink3);font-family:ui-monospace,monospace}
+  .thumb{width:66px;height:66px;border-radius:9px;object-fit:cover;background:var(--fill);flex:none;cursor:zoom-in}
+  .thumb.noimg{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink3);cursor:default}
+  #fThumb{width:46px;height:46px;border-radius:8px;background:var(--fill);flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--ink3)}
+  .tag{font-size:11px;padding:4px 9px;border-radius:6px}
+  /* .tag.ok 原本写死的就是旧 --info-bg + 旧 --brand,改走变量即随门户蓝;
+     用 --brand-d(而非 --brand)与 .seg .c.on 保持一致,浅底上对比度也更好 */
+  .tag.wait{background:#faeeda;color:#854f0b}.tag.ok{background:var(--info-bg);color:var(--brand-d)}.tag.exc{background:#fdeaea;color:var(--danger)}
+  .tag.lx{display:inline-block;margin-top:5px;background:#fdecc8;color:#9a5b00;cursor:pointer;opacity:1}
+  #imgView{display:none;position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);align-items:center;justify-content:center}
+  #imgView img{max-width:96%;max-height:86%;object-fit:contain;border-radius:8px}
+  #imgCap{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:0;right:0;text-align:center;color:#fff;font-size:13px;padding:0 44px}
+  #imgClose{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:12px;color:#fff;font-size:20px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center}
+  .stepper{display:flex;align-items:center;border:.5px solid var(--line);border-radius:9px;overflow:hidden}
+  /* 44×44:质检同样是戴手套的现场作业,数量增减点得最多(WCAG 2.2 §2.5.5 AAA,与门户外壳一致) */
+  .stepper button{width:44px;height:44px;flex:none;border:none;background:var(--card);font-size:20px;color:var(--brand)}
+  .stepper input{flex:1;width:46px;min-width:46px;height:44px;border:none;border-left:.5px solid var(--line);border-right:.5px solid var(--line);text-align:center;font-size:16px;font-weight:600;background:var(--card);color:var(--ink)}
+  .exp{font-size:13px;color:var(--ink2);text-align:right;margin-top:6px}
+  .exp b{font-size:16px;color:var(--ink);font-weight:600}
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  /* 44 高:与 receive 同口径 */
+  .seg .c{display:flex;align-items:center;min-height:44px;font-size:13.5px;padding:0 14px;border-radius:9px;border:.5px solid var(--line);background:var(--card);color:var(--ink2)}
+  .seg .c.on{background:var(--info-bg);border-color:var(--brand);color:var(--brand-d);font-weight:600}
+  .photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .ph{width:56px;height:56px;border-radius:9px;background:var(--fill);object-fit:cover;border:.5px solid var(--line)}
+  .ph-wrap{position:relative;width:56px;height:56px;flex:none}
+  .ph-spin{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.42);border-radius:9px}
+  .ph-spin::after{content:'';width:20px;height:20px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:phspin .7s linear infinite}
+  @keyframes phspin{to{transform:rotate(360deg)}}
+  #submitOv{display:none;position:fixed;inset:0;z-index:60;background:color-mix(in srgb, var(--brand) 18%, transparent);align-items:center;justify-content:center}
+  #submitOv .box{background:var(--card);border-radius:16px;padding:24px 30px;display:flex;flex-direction:column;align-items:center;gap:12px;box-shadow:0 10px 34px rgba(0,0,0,.22);min-width:172px}
+  #submitOv .sp{width:38px;height:38px;border:3px solid color-mix(in srgb, var(--brand) 18%, transparent);border-top-color:var(--brand);border-radius:50%;animation:phspin .7s linear infinite}
+  #submitOv .t1{font-size:15px;font-weight:600;color:var(--ink)}
+  #submitOv .t2{font-size:12.5px;color:var(--ink2)}
+  .rolock{pointer-events:none;opacity:.6}
+  .ph-add{width:56px;height:56px;border-radius:9px;border:1px dashed var(--brand);color:var(--brand);display:flex;align-items:center;justify-content:center;font-size:24px;background:var(--card)}
+  /* 16px:iOS Safari 在输入框字号 ≤15px 时聚焦会强制缩放整个视口 */
+  input.fld{width:100%;height:44px;border:.5px solid var(--line);border-radius:10px;padding:0 11px;font-size:16px;background:var(--card);color:var(--ink)}
+  .dims{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .dim{position:relative}.dim input.fld{padding-right:34px}
+  .dim .u{position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--ink3);pointer-events:none}
+  textarea{width:100%;border:.5px solid var(--line);border-radius:10px;padding:9px 11px;font-size:16px;resize:none;font-family:inherit;background:var(--card);color:var(--ink)}
+  .lbl{font-size:12px;color:var(--ink2);margin:12px 0 4px}
+  .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);background:var(--card);border-top:.5px solid var(--line);display:flex;gap:10px}
+  .bar .btn{flex:1}
+  .hidden{display:none!important}
+  .toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:rgba(20,20,20,.92);color:#fff;padding:14px 22px;border-radius:12px;font-size:15px;z-index:20;text-align:center}
+</style>
+</head>
+<body>
+  <div class="hd"><h1>质检工作台</h1><span class="x" onclick="history.back()">&times;</span></div>
+
+  <div class="wrap">
+    <section id="view-scan">
+      <div class="card" style="padding:12px">
+        <div class="scanbox" id="scanbox" onclick="startCamera()">
+          <video id="video" playsinline muted class="hidden"></video>
+          <div class="frame"><span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span></div>
+          <div class="laser" id="laser" style="display:none"></div>
+          <div class="startcam" id="startBtn"><span style="font-size:32px">📷</span><span>点击开始扫码</span></div>
+          <div class="scan-hint" id="scanHint">摄像头需在 HTTPS 下使用</div>
+        </div>
+        <div class="manual">
+          <input id="manualNo" inputmode="numeric" placeholder="手动输入运单号" />
+          <button class="btn btn-brand" onclick="onManual()">查询</button>
+        </div>
+        <div class="tip" id="httpsTip">摄像头需 HTTPS；不可用时请手动输入运单号</div>
+      </div>
+    </section>
+
+    <section id="view-nocargo" class="hidden">
+      <div class="card">
+        <p style="margin:.2em 0"><b>该运单尚未收货</b></p>
+        <p class="small muted">运单号 <span id="ncWaybill" class="no"></span> 还没有收货记录，先在收货台完成收货再来质检。</p>
+        <button class="btn btn-brand" style="width:100%;margin-top:10px" onclick="reset()">重新扫码</button>
+      </div>
+    </section>
+
+    <section id="view-list" class="hidden">
+      <div class="waybill">
+        <span style="font-size:20px">📦</span>
+        <div style="line-height:1.35">
+          <div class="no" id="lWaybill">—</div>
+          <div class="xs muted" id="lMeta">—</div>
+        </div>
+      </div>
+      <div id="qcList"></div>
+    </section>
+
+    <section id="view-form" class="hidden">
+      <div id="lxRetry" class="card hidden" style="border-color:#e0a94b;background:#fff7e8">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <span class="small" style="color:#854f0b">质检已保存，但领星同步失败</span>
+          <button class="btn btn-brand" style="height:36px;padding:0 15px" onclick="resyncLingxing()">重试同步</button>
+        </div>
+      </div>
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div id="fThumb">无图</div>
+          <div style="flex:1;min-width:0">
+            <div id="fName" style="font-size:15px;font-weight:500">—</div>
+            <div id="fSku" class="id"></div>
+            <div id="fWho" class="dev" style="margin-top:4px"></div>
+          </div>
+          <div class="xs muted" id="fRecv"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="seg" id="qcSeg" style="margin-bottom:2px">
+          <span class="c on" data-m="done">正常</span>
+          <span class="c" data-m="exception">异常</span>
+        </div>
+        <div id="reuseBanner" class="hidden" style="margin:8px 0 2px;padding:8px 10px;border-radius:8px;background:var(--info-bg);color:var(--brand-d);font-size:12.5px;line-height:1.5"></div>
+        <div id="normalFields">
+          <div class="lbl">抽检数量</div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="stepper" style="width:150px"><button onclick="qtyStep('sampleQty',-1)">−</button><input id="sampleQty" readonly><button onclick="qtyStep('sampleQty',1)">+</button></div>
+            <span class="xs muted">默认全检，可改</span>
+          </div>
+          <div class="lbl">尺寸 / 重量 <span class="xs muted">(选填)</span></div>
+          <div class="dims">
+            <div class="dim"><input id="dimL" class="fld" type="number" inputmode="decimal" step="0.1" placeholder="长"><span class="u">cm</span></div>
+            <div class="dim"><input id="dimW" class="fld" type="number" inputmode="decimal" step="0.1" placeholder="宽"><span class="u">cm</span></div>
+            <div class="dim"><input id="dimH" class="fld" type="number" inputmode="decimal" step="0.1" placeholder="高"><span class="u">cm</span></div>
+            <div class="dim"><input id="dimWt" class="fld" type="number" inputmode="decimal" step="1" placeholder="重量"><span class="u">g</span></div>
+          </div>
+          <div class="lbl">质检备注</div>
+          <textarea id="qcRemark" rows="4" placeholder="选填…"></textarea>
+        </div>
+        <div id="excFields" class="hidden">
+          <div class="lbl">异常类型 <span class="req">*</span></div>
+          <div class="seg" id="excTypes">
+            <span class="c" data-t="少货">少货</span><span class="c" data-t="多货">多货</span>
+            <span class="c" data-t="破损不良">破损不良</span><span class="c" data-t="错货">错货</span>
+            <span class="c" data-t="尺寸不符">尺寸不符</span><span class="c" data-t="颜色不符">颜色不符</span>
+            <span class="c" data-t="有污渍">有污渍</span>
+          </div>
+          <div class="lbl">异常数量</div>
+          <div class="stepper" style="width:150px"><button onclick="qtyStep('excQty',-1)">−</button><input id="excQty" value="0" readonly><button onclick="qtyStep('excQty',1)">+</button></div>
+          <div class="lbl">异常说明</div>
+          <textarea id="excDetail" rows="2" placeholder="选填…"></textarea>
+        </div>
+        <div class="lbl">照片 <span class="req">*</span> <span class="xs muted">(3–9 张)</span></div>
+        <div class="photos" id="qcPhotos">
+          <label class="ph-add">＋<input type="file" accept="image/*" capture="environment" class="hidden" onchange="addPhoto(this)"></label>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="bar hidden" id="listBar"><button class="btn btn-brand" style="flex:1" onclick="reset()">重新扫码 / 换单</button></div>
+  <div class="bar hidden" id="formBar"><button class="btn btn-ghost" onclick="show('view-list')">返回</button><span id="roTag" class="hidden" style="flex:1;height:44px;line-height:44px;text-align:center;background:var(--info-bg);color:var(--brand);font-weight:600;font-size:14px;border-radius:10px">✓ 已质检 · 只读</span><button class="btn btn-brand" id="submitBtn" onclick="submit()">提交质检</button></div>
+
+  <div id="imgView"><div id="imgCap"></div><div id="imgClose" onclick="closeImg()">✕</div><img id="imgViewImg" src="" alt=""></div>
+  <div id="submitOv"><div class="box"><div class="sp"></div><div class="t1">提交中…</div><div class="t2" id="submitSub"></div></div></div>
+
+<script src="/js/auth-helper.js"></script>
+<script src="/listing-app/local-image.js"></script>
+<script src="./lib/scan-decoder.js"></script>
+<script>
+const DEMO_MODE = false;
+const API_BASE = '/api/purchase-warehouse';
+const SENTINEL = ['','不需要物流','无需物流','无物流'];
+let state = {waybill:'',company:'',item:null,qcMode:'done',qcType:'',photos:[],photoUrls:[],gallery:[],galleryIdx:0,_single:false};
+let _submitting = false;
+
+function dbg(m){try{console.log('[qc]',m);}catch(e){}}
+function show(id){for(const v of ['view-scan','view-nocargo','view-list','view-form'])document.getElementById(v).classList.toggle('hidden',v!==id);
+  document.getElementById('listBar').classList.toggle('hidden',id!=='view-list');
+  document.getElementById('formBar').classList.toggle('hidden',id!=='view-form');}
+function reset(){stopCamera();_submitting=false;state={waybill:'',company:'',item:null,qcMode:'done',qcType:'',photos:[],photoUrls:[],gallery:[],galleryIdx:0,_single:false};
+  document.getElementById('manualNo').value='';show('view-scan');
+  document.getElementById('laser').style.display='none';startCamera();}
+
+/* ---------- 扫码(点按启动) ----------
+   解码引擎在 lib/scan-decoder.js(MWScan):原生 BarcodeDetector 探针 + zxing-wasm 兜底,
+   5 个现场页共用同一份。这里只管取流、循环、UI。 */
+let nativeStream=null,scanning=false,camStarted=false,lastDetect=0;
+MWScan.warmup().then(e=>dbg('解码引擎:'+e));   // 页面加载就探原生 + 预拉 wasm(1MB)
+async function startCamera(){
+  if(camStarted)return;camStarted=true;
+  const hint=document.getElementById('scanHint'),video=document.getElementById('video'),laser=document.getElementById('laser');
+  document.getElementById('startBtn').classList.add('hidden');
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){
+    hint.textContent='此浏览器不支持摄像头(getUserMedia 不可用)，请手动输入';laser.style.display='none';
+    document.getElementById('manualNo').focus();camStarted=false;showStart();return;}
+  try{
+    // 必须 await:页面加载那次 warmup 可能还没落地,不等就恒为「可用」,
+    // 引擎真挂了会变成「镜头亮着但永远没反应」。
+    await MWScan.warmup();
+    if(MWScan.unavailable()){
+      hint.textContent='扫码库未加载，请手动输入';laser.style.display='none';camStarted=false;showStart();return;}
+    nativeStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});
+    video.setAttribute('playsinline','');video.srcObject=nativeStream;await video.play();
+    video.classList.remove('hidden');laser.style.display='block';hint.textContent='对准快递面单条码';scanning=true;
+    scanLoop(video);
+  }catch(e){hint.textContent='摄像头打开失败('+((e&&e.name)||'')+')，请手动输入';laser.style.display='none';camStarted=false;showStart();}
+}
+function showStart(){document.getElementById('startBtn').classList.remove('hidden');}
+/* 两条解码路径共用这一个循环。⚠️ 不再像原来 ZXing 那样另开一条 getUserMedia ——
+   同一台机上开两条流,iOS 会互相抢摄像头。现在从头到尾只有 nativeStream 一条。 */
+async function scanLoop(video){
+  if(!scanning)return;const now=Date.now();
+  if(now-lastDetect>=180){lastDetect=now;
+    const v=await MWScan.decode(video);      // 解不出返回 null,不抛
+    if(v&&scanning){onScanned(v);return;}}
+  requestAnimationFrame(()=>scanLoop(video));
+}
+function stopCamera(){scanning=false;camStarted=false;
+  if(nativeStream){nativeStream.getTracks().forEach(t=>t.stop());nativeStream=null;}
+  const v=document.getElementById('video');v.classList.add('hidden');if(v.srcObject)v.srcObject=null;}
+function onScanned(no){beep();navigator.vibrate&&navigator.vibrate(60);stopCamera();query(no);}
+function onManual(){const v=document.getElementById('manualNo').value.trim();if(!v){return;}stopCamera();query(v);}
+
+/* ---------- 查询 → 待质检列表 ---------- */
+async function query(no){
+  if(SENTINEL.includes(no)){toast('该运单号不可识别');show('view-scan');startCamera();return;}
+  let data;
+  if(DEMO_MODE){data=demoScan(no);}
+  else{try{const r=await fetch(`${API_BASE}/qc/scan?logistics_order_no=`+encodeURIComponent(no),{credentials:'include'});data=await r.json();}catch(e){toast('查询失败');return;}}
+  if(!data||!data.scannable){toast('该运单号不可识别');show('view-scan');startCamera();return;}
+  state.waybill=data.logistics_order_no;
+  if(!data.received||!data.purchase_orders||!data.purchase_orders.length){
+    document.getElementById('ncWaybill').textContent=data.logistics_order_no;show('view-nocargo');return;}
+  if(!DEMO_MODE) await preloadProductImages(data.purchase_orders.flatMap(po => (po.items || []).map(it => it.main_image)), AUTH.fetch.bind(AUTH));
+  renderList(data);
+}
+function renderList(data){
+  document.getElementById('lWaybill').textContent=data.logistics_order_no;
+  document.getElementById('lMeta').textContent=data.pending_count+' 项待质检 / 共 '+data.item_count+' 项';
+  const box=document.getElementById('qcList');box.innerHTML='';state.gallery=[];
+  for(const po of data.purchase_orders){
+    const card=document.createElement('div');card.className='card';
+    const purHtml=po.purchaser?` · <span class="who" data-name="${po.purchaser}">采购 ${po.purchaser} ›</span>`:'';
+    card.innerHTML=`<div class="po-h"><b>${po.order_sn||'—'}</b></div><div class="po-sup">${po.supplier_name||''}${purHtml}</div>`;
+    for(const it of po.items){
+      it.purchaser=po.purchaser;   // 采购员挂采购单头,带到 item 上,进表单也能联系
+      let thumb='<div class="thumb noimg">无图</div>';
+      if(it.main_image){const gi=state.gallery.length;state.gallery.push({url:it.main_image,sku:it.sku,name:it.product_name});
+        thumb=`<img class="thumb" src="${localProductImage(it.main_image, true)}" referrerpolicy="no-referrer" alt="" onclick="event.stopPropagation();openGallery(${gi})">`;}
+      const done=it.qc_status!=='pending';
+      const isExc=it.qc_status==='exception';
+      const tag=isExc?'<span class="tag exc">⚠ 异常</span>':(done?'<span class="tag ok">✓ 已质检</span>':'<span class="tag wait">待质检</span>');
+      const lxFail=done&&it.lingxing&&!it.lingxing.ok&&!it.lingxing.skipped;
+      const lxTag=lxFail?`<div class="tag lx" onclick="event.stopPropagation();resyncLingxing(${it.qc_node_id})">领星未同步 ⟳</div>`:'';
+      const devHtml=it.developer?`<div class="dev"><span class="who" data-name="${it.developer}">开发 ${it.developer} ›</span></div>`:'';
+      const row=document.createElement('div');row.className='sku'+(done&&!isExc?' done':'');   // 异常项不置灰,让它醒目
+      row.innerHTML=`${thumb}<div class="info"><div class="nm">${it.product_name||'—'}</div><div class="id">${it.sku||''}</div>${devHtml}</div>
+        <div style="text-align:right">${tag}<div class="exp">收货 <b>${it.received_qty==null?'—':it.received_qty}</b></div>${lxTag}</div>`;
+      row.style.cursor='pointer';row.onclick=()=>openForm(it);   // 待质检→填写;已质检→只读查看
+      card.appendChild(row);
+    }
+    box.appendChild(card);
+  }
+  // 采购员/开发员姓名 → 后台预取飞书 url;点一下跳(阻止冒泡,别触发行的 openForm)
+  box.querySelectorAll('.who').forEach(el=>{prefetchContact(el.dataset.name);el.addEventListener('click',e=>{e.stopPropagation();contactPerson(el.dataset.name);});});
+  show('view-list');
+}
+
+// 姓名→飞书 url 前端缓存:undefined=取中,''=取过无结果,非空=可跳
+const contactUrls={};
+// 渲染名字时后台预取(预热后端缓存 + 存好 url),让点击时不用再 await、首次也能秒跳
+function prefetchContact(name){
+  const nm=(name||'').trim();
+  if(!nm||nm in contactUrls||DEMO_MODE)return;
+  contactUrls[nm]=undefined;
+  fetch(`${API_BASE}/contact?name=`+encodeURIComponent(nm),{credentials:'include'})
+    .then(r=>r.json()).then(d=>{contactUrls[nm]=(d&&d.url)||'';}).catch(()=>{contactUrls[nm]='';});
+}
+async function contactPerson(name){
+  const nm=(name||'').trim();if(!nm)return;
+  if(DEMO_MODE){toast('联系 '+nm+'(demo)');return;}
+  const u=contactUrls[nm];
+  if(u){location.href=u;return;}                 // 已预取到 → 点击当场秒跳(在手势窗口内)
+  if(u===''){toast('未找到 '+nm+' 的飞书');return;} // 预取过、确无结果
+  // 预取还没回来 → 现取一次(后端多半已被预取预热、走缓存快返回)
+  toast('查找 '+nm+' …');
+  try{
+    const r=await fetch(`${API_BASE}/contact?name=`+encodeURIComponent(nm),{credentials:'include'});
+    const d=await r.json();
+    const url=(d&&d.url)||'';contactUrls[nm]=url;
+    if(url){location.href=url;}
+    else{toast('未找到 '+nm+' 的飞书');}
+  }catch(e){toast('联系失败');}
+}
+
+/* ---------- 质检表单 ---------- */
+function openForm(it){
+  const ro=it.qc_status!=='pending';          // 已质检 → 只读查看
+  const dt=it.qc_detail||{};
+  state.item=it;state.readonly=ro;state.qcType='';state.photos=[];state.photoUrls=[];state.reuse=null;_submitting=false;
+  state.lastQcNodeId=null;document.getElementById('lxRetry').classList.add('hidden');
+  document.getElementById('fName').textContent=it.product_name||'—';
+  document.getElementById('fSku').textContent=it.sku||'';
+  document.getElementById('fRecv').textContent='收货 '+(it.received_qty==null?'—':it.received_qty);
+  const who=[];
+  if(it.purchaser)who.push(`<span class="who" data-name="${it.purchaser}">采购 ${it.purchaser} ›</span>`);
+  if(it.developer)who.push(`<span class="who" data-name="${it.developer}">开发 ${it.developer} ›</span>`);
+  const fWho=document.getElementById('fWho');fWho.innerHTML=who.join(' · ');
+  fWho.querySelectorAll('.who').forEach(el=>{prefetchContact(el.dataset.name);el.onclick=()=>contactPerson(el.dataset.name);});
+  const ft=document.getElementById('fThumb');
+  ft.innerHTML=it.main_image?`<img src="${localProductImage(it.main_image, true)}" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover" onclick="openSingle('${it.main_image}')">`:'无图';
+  const V=(k,d)=>ro?(dt[k]==null?'':dt[k]):d;
+  setMode(ro?(dt.node_status==='exception'?'exception':'done'):'done');
+  document.getElementById('sampleQty').value=ro?(dt.quantity_actual==null?'':dt.quantity_actual):(it.received_qty==null?0:it.received_qty);
+  document.getElementById('excQty').value=ro?(dt.quantity_exception||0):0;
+  document.getElementById('dimL').value=V('length_cm','');document.getElementById('dimW').value=V('width_cm','');
+  document.getElementById('dimH').value=V('height_cm','');document.getElementById('dimWt').value=V('weight_g','');
+  document.getElementById('qcRemark').value=ro?(dt.remark||''):'';
+  document.getElementById('excDetail').value=ro?(dt.exception_detail||''):'';
+  document.querySelectorAll('#excTypes .c').forEach(c=>c.classList.toggle('on',ro&&c.dataset.t===dt.exception_type));
+  renderFormPhotos(ro?(dt.attachments||[]):null);
+  applyFormLock(ro);
+  reuseBanner('');lockDims(false);
+  show('view-form');
+  if(!ro)loadReuse(it.sku);   // 老品沿用:异步查领星,回来按情形回填(见 applyReuse)
+}
+// 表单照片:ro=渲染已提交照片(可放大/不可删/无加号);null=恢复可上传
+function renderFormPhotos(urls){
+  const box=document.getElementById('qcPhotos');
+  box.querySelectorAll('.ph-wrap').forEach(w=>w.remove());
+  const add=box.querySelector('.ph-add');
+  if(urls){
+    if(add)add.style.display='none';
+    urls.forEach(u=>{const w=document.createElement('div');w.className='ph-wrap';
+      const img=document.createElement('img');img.className='ph';img.src=localProductImage(u, true);img.referrerPolicy='no-referrer';
+      img.style.cursor='zoom-in';img.onclick=()=>openQcPhotos(img);w.appendChild(img);box.insertBefore(w,add);});
+  }else if(add){add.style.display='';}
+}
+// 只读锁:表单输入区置灰不可点,隐藏提交按钮、显示"已质检"标(照片区不锁,仍可放大)
+function applyFormLock(ro){
+  ['qcSeg','normalFields','excFields'].forEach(id=>document.getElementById(id).classList.toggle('rolock',ro));
+  const sb=document.getElementById('submitBtn');sb.classList.toggle('hidden',ro);sb.textContent='提交质检';sb.style.opacity='1';
+  document.getElementById('roTag').classList.toggle('hidden',!ro);
+}
+function setMode(m){state.qcMode=m;
+  document.querySelectorAll('#qcSeg .c').forEach(c=>c.classList.toggle('on',c.dataset.m===m));
+  document.getElementById('normalFields').classList.toggle('hidden',m!=='done');
+  document.getElementById('excFields').classList.toggle('hidden',m!=='exception');}
+document.getElementById('qcSeg').addEventListener('click',e=>{const c=e.target.closest('.c');if(!c)return;
+  if(c.dataset.m==='exception')exitReuse();setMode(c.dataset.m);});
+document.getElementById('excTypes').addEventListener('click',e=>{const c=e.target.closest('.c');if(!c)return;
+  document.querySelectorAll('#excTypes .c').forEach(x=>x.classList.remove('on'));c.classList.add('on');state.qcType=c.dataset.t;});
+function qtyStep(id,d){const el=document.getElementById(id);el.value=Math.max(0,(+el.value||0)+d);}
+
+/* ---------- 老品质检自动沿用(领星 productInfo) ---------- */
+function setDim(id,v){document.getElementById(id).value=(v==null?'':v);}
+function lockDims(lock){['dimL','dimW','dimH','dimWt'].forEach(id=>{const el=document.getElementById(id);
+  el.readOnly=!!lock;el.style.opacity=lock?'.75':'';el.style.background=lock?'var(--fill)':'';});}
+function reuseBanner(t){const b=document.getElementById('reuseBanner');b.textContent=t||'';b.classList.toggle('hidden',!t);}
+// 切到「异常」→ 退出沿用(尺寸解锁、图清空,正常填异常);保留已带出的尺寸值供参考
+function exitReuse(){if(!state.reuse)return;state.reuse=null;reuseBanner('');lockDims(false);
+  state.photos=[];state.photoUrls=[];renderFormPhotos(null);document.getElementById('submitBtn').textContent='提交质检';}
+// 打开待质检表单时异步查领星判老品;失败/新品静默走正常质检,绝不因领星拦住质检
+async function loadReuse(sku){
+  if(!sku)return;
+  try{
+    const r=await fetch(`${API_BASE}/qc/product-reuse?sku=`+encodeURIComponent(sku),{credentials:'include'});
+    const d=await r.json();
+    if(!d||d.mode==='manual')return;                                   // 情形③:正常质检,不动
+    if(state.readonly||!state.item||state.item.sku!==sku)return;       // 用户已切走
+    state.reuse=d;applyReuse();
+  }catch(e){/* 领星问题不拦质检 */}
+}
+function applyReuse(){
+  const d=state.reuse;if(!d)return;
+  setMode('done');                                                     // 沿用只作用于正常质检
+  const dm=d.dims||{};
+  setDim('dimL',dm.length_cm);setDim('dimW',dm.width_cm);setDim('dimH',dm.height_cm);setDim('dimWt',dm.weight_g);
+  lockDims(true);
+  if(d.mode==='reuse_all'){                                            // 情形①:尺寸/重量/图全沿用,可直接完成
+    state.photos=[];state.photoUrls=(d.qc_image_urls||[]).slice();
+    renderFormPhotos(d.qc_image_urls||[]);                             // 历史图只读渲染(无加号、可放大)
+    document.getElementById('submitBtn').textContent='沿用历史 · 直接完成';
+    reuseBanner('老品:已带出历史尺寸/重量/质检图,可直接完成,无需重填(切「异常」可改为人工质检)');
+  }else{                                                               // 情形②:尺寸/重量沿用,图要补拍
+    state.photos=[];state.photoUrls=[];renderFormPhotos(null);
+    document.getElementById('submitBtn').textContent='提交质检';
+    reuseBanner('老品:已带出历史尺寸/重量(不可改),请补拍质检图后提交');
+  }
+}
+
+/* ---------- 照片压缩 + 上传(图床) ---------- */
+// 手机拍照动辄十几 MB;上传前压到长边≤1920、JPEG q0.8(领星单图限 5MB)。非图/HEIC加载失败/压不小 → 用原图兜底
+function compressImage(file){
+  return new Promise(resolve=>{
+    try{
+      if(!file||!file.type||file.type.indexOf('image/')!==0){resolve(file);return;}
+      const url=URL.createObjectURL(file);const img=new Image();
+      img.onload=()=>{URL.revokeObjectURL(url);
+        try{
+          const MAX=1920;let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+          if(!w||!h){resolve(file);return;}
+          const s=Math.min(1,MAX/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
+          const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+          cv.getContext('2d').drawImage(img,0,0,w,h);
+          cv.toBlob(b=>{resolve(b&&b.size<file.size?b:file);},'image/jpeg',0.8);
+        }catch(e){resolve(file);}
+      };
+      img.onerror=()=>{URL.revokeObjectURL(url);resolve(file);};
+      img.src=url;
+    }catch(e){resolve(file);}
+  });
+}
+async function addPhoto(inp){
+  if(!inp.files||!inp.files[0])return;
+  if(state.photos.length>=9){inp.value='';toast('最多 9 张');return;}
+  const f=inp.files[0];state.photos.push(f);
+  const wrap=document.createElement('div');wrap.className='ph-wrap';
+  const img=document.createElement('img');img.className='ph';img.src=URL.createObjectURL(f);img.style.cursor='zoom-in';img.onclick=()=>openQcPhotos(img);
+  wrap.appendChild(img);
+  document.getElementById('qcPhotos').insertBefore(wrap,inp.parentElement);inp.value='';
+  if(state.photos.length>=9){const add=document.querySelector('#qcPhotos .ph-add');if(add)add.style.display='none';}
+  if(DEMO_MODE){state.photoUrls.push('demo://'+f.name);return;}
+  const spin=document.createElement('div');spin.className='ph-spin';wrap.appendChild(spin);
+  try{const cf=await compressImage(f);const fd=new FormData();fd.append('file',cf,cf.name||'photo.jpg');
+    const r=await fetch(`${API_BASE}/upload`,{method:'POST',credentials:'include',body:fd});
+    const d=await r.json();spin.remove();
+    if(d&&d.url){state.photoUrls.push(d.url);}else{img.style.opacity='.3';toast('照片上传失败');}}
+  catch(e){spin.remove();img.style.opacity='.3';toast('照片上传失败');}
+}
+
+/* ---------- 提交 ---------- */
+function showSubmit(sub){document.getElementById('submitSub').textContent=sub||'';document.getElementById('submitOv').style.display='flex';}
+function hideSubmit(){document.getElementById('submitOv').style.display='none';}
+async function submit(){
+  if(_submitting||state.readonly)return;
+  const reuse=!!(state.reuse&&state.reuse.mode==='reuse_all'&&state.qcMode==='done'); // 情形①:沿用历史·直接完成
+  if(!reuse&&state.photoUrls.length<3){toast('请至少上传 3 张照片');return;}
+  if(state.qcMode==='exception'&&!state.qcType){toast('请选择异常类型');return;}
+  _submitting=true;const sb=document.getElementById('submitBtn');sb.textContent='提交中…';sb.style.opacity='.6';
+  showSubmit(state.qcMode!=='done'?'正在提交异常…':(reuse?'正在完成…':'正在写入并同步领星…'));
+  const done=()=>{_submitting=false;sb.textContent=reuse?'沿用历史 · 直接完成':'提交质检';sb.style.opacity='1';hideSubmit();};
+  const p={receive_node_id:state.item.receive_node_id,item_id:state.item.item_id,source_row_id:state.item.source_row_id,node_status:state.qcMode,attachments:state.photoUrls.map(u=>({url:u,kind:'qc'})),reuse_history:reuse};
+  if(state.qcMode==='done'){p.quantity_actual=+document.getElementById('sampleQty').value||null;
+    const num=id=>{const v=(document.getElementById(id).value||'').trim();return v===''?null:(+v);};
+    p.length_cm=num('dimL');p.width_cm=num('dimW');p.height_cm=num('dimH');p.weight_g=num('dimWt');
+    p.remark=document.getElementById('qcRemark').value;}
+  else{p.exception_type=state.qcType;p.quantity_exception=+document.getElementById('excQty').value||0;p.exception_detail=document.getElementById('excDetail').value;}
+  if(DEMO_MODE){console.log('qc payload',p);toast('✓ 已提交('+(state.qcMode==='done'?'正常':'异常')+')');done();setTimeout(()=>query(state.waybill),900);return;}
+  try{const r=await fetch(`${API_BASE}/qc/submit`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+    const d=await r.json();
+    if(d&&d.ok){const lx=d.lingxing;const lxFail=lx&&!lx.ok&&!lx.skipped;
+      let msg='✓ 已提交';if(lx&&lx.ok)msg='✓ 已提交，已同步领星';else if(lxFail)msg='✓ 已提交，但领星同步失败';
+      toast(msg);done();
+      if(lxFail){state.lastQcNodeId=d.node_id;document.getElementById('lxRetry').classList.remove('hidden');}
+      else{setTimeout(()=>query(state.waybill),1100);}}
+    else{toast((d&&d.detail)||'提交失败');done();}}
+  catch(e){toast('提交失败');done();}
+}
+
+/* ---------- 领星同步失败 → 手动重试(提交后横幅 / 已质检列表行内标) ---------- */
+async function resyncLingxing(id){
+  const nid=id||state.lastQcNodeId;if(!nid)return;
+  toast('重试同步领星…');
+  try{const r=await fetch(`${API_BASE}/qc/${nid}/resync-lingxing`,{method:'POST',credentials:'include'});
+    const d=await r.json();
+    if(d&&d.ok){toast('✓ 已同步领星');const b=document.getElementById('lxRetry');if(b)b.classList.add('hidden');query(state.waybill);}
+    else{toast('领星仍失败：'+((d&&d.lingxing&&d.lingxing.msg)||'请稍后再试'));}}
+  catch(e){toast('重试失败');}
+}
+
+/* ---------- 图片放大(画廊左右滑动 / 单图) ---------- */
+function _viewRender(){const v=state.view||{items:[],idx:0};const it=v.items[v.idx];if(!it)return;
+  document.getElementById('imgViewImg').src=localProductImage(it.url);const n=v.items.length;
+  document.getElementById('imgCap').textContent=(it.cap||'')+(n>1?('   '+(v.idx+1)+'/'+n+'   ‹ 左右滑动 ›'):'');}
+function openViewer(items,i){if(!items||!items.length)return;state.view={items:items,idx:i||0};_viewRender();document.getElementById('imgView').style.display='flex';}
+function viewNav(d){const v=state.view;if(!v||v.items.length<2)return;v.idx=(v.idx+d+v.items.length)%v.items.length;_viewRender();}
+function openGallery(i){openViewer((state.gallery||[]).map(g=>({url:g.url,cap:(g.name||g.sku||'')})),i);}
+function openSingle(url){if(url)openViewer([{url:url,cap:''}],0);}
+// 质检表单照片:点开时收集当前所有缩略图,支持左右滑动切换
+function openQcPhotos(imgEl){const imgs=[].slice.call(document.querySelectorAll('#qcPhotos .ph-wrap img'));
+  openViewer(imgs.map(x=>({url:x.src,cap:''})),Math.max(0,imgs.indexOf(imgEl)));}
+function closeImg(){document.getElementById('imgView').style.display='none';document.getElementById('imgViewImg').src='';}
+(function(){const v=document.getElementById('imgView');let sx=null,sy=null;
+  v.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;},{passive:true});
+  v.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;
+    if(Math.abs(dx)<30&&Math.abs(dy)<30){closeImg();}else if(Math.abs(dx)>Math.abs(dy)){viewNav(dx<0?1:-1);}});})();
+
+/* ---------- 反馈 ---------- */
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator(),g=a.createGain();
+  o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.15;o.start();setTimeout(()=>{o.stop();a.close();},120);}catch(e){}}
+function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;document.body.appendChild(el);setTimeout(()=>el.remove(),1400);}
+
+/* ---------- DEMO ---------- */
+function demoScan(no){return {scannable:true,received:true,logistics_order_no:no,pending_count:2,item_count:3,purchase_orders:[
+  {order_sn:'PO260602099',supplier_name:'义乌市艾渤服饰厂',items:[
+    {source_row_id:1908858,sku:'CXX26a10417',product_name:'加绒保暖手套',received_qty:100,qc_status:'pending',main_image:null},
+    {source_row_id:1908859,sku:'CXX26a10418',product_name:'针织围巾',received_qty:60,qc_status:'pending',main_image:null},
+    {source_row_id:1908860,sku:'CXX26a10419',product_name:'儿童护耳帽',received_qty:40,qc_status:'done',main_image:null}]}]};}
+
+if(!window.isSecureContext)document.getElementById('httpsTip').style.display='flex';
+</script>
+</body>
+</html>

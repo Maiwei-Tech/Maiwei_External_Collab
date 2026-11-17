@@ -1,0 +1,14 @@
+.resupply-lookup{padding:16px 0;margin-bottom:16px;border-bottom:1px solid var(--line);font-size:inherit;line-height:1.65;overflow-wrap:anywhere;min-width:0}
+.resupply-lookup h3,.resupply-lookup h4,.resupply-lookup h5{font-size:inherit;margin:0 0 8px;color:var(--ink)}
+.resupply-lookup h5{margin-top:14px}
+.resupply-lookup p{margin:6px 0}
+.resupply-record{padding:14px 0;border-top:1px solid var(--line)}
+.resupply-muted{color:var(--ink2)}
+.resupply-review{color:var(--warn)}
+.resupply-record ul{list-style:none;margin:0;padding:0}
+.resupply-record li{padding:8px 0;border-bottom:1px solid var(--line)}
+.resupply-record li span{display:block}
+.resupply-retry,.resupply-link{font:inherit;min-height:44px;display:inline-flex;align-items:center;padding:8px 0;color:var(--ink);background:transparent;border:0;text-align:left;text-decoration:none;cursor:pointer}
+.resupply-link{color:var(--brand-d)}
+.resupply-retry:focus-visible,.resupply-link:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.entry-physical-title{font-size:inherit;margin:16px 0 8px;color:var(--ink)}

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>运营作图需求看板</title>
+  <link rel="stylesheet" href="/listing-app/styles.css">
+  <link rel="stylesheet" href="/listing-app/artwork-overview.css?v=team-20261102">
+  <script src="/listing-app/artwork-overview-charts.bundle.js?v=ops-20260910" defer></script>
+  <script src="/listing-app/artwork-overview.js?v=team-20261102" defer></script>
+</head>
+<body>
+<main class="overview">
+  <header class="toolbar header">
+    <div><h1>运营作图需求看板</h1><p id="scopeDescription" class="note">从需求准备到出图交付，先处理需要你推进的事。仅运营开发可访问 · 铺货统计含 PH 的 SKU，精铺在下方独立展示。</p></div>
+    <nav class="toolbar" aria-label="工作台入口"><a href="/listing-app/index.html">← 返回运营工作台</a><a href="/listing-app/products.html">处理作图需求 ↗</a></nav>
+  </header>
+  <form id="filters" class="toolbar period-toolbar"><div class="toolbar"><label>查看范围 <select id="scope"><option value="mine">我的需求</option><option id="teamScope" value="team" hidden disabled>本组作图汇总</option><option value="all">全部运营</option></select></label>
+    <label id="teamFilter" hidden>负责小组 <select id="teamId"><option value="0">全部负责小组</option></select></label>
+    <strong>提交 / 交付统计</strong><select id="period" aria-label="统计维度"><option value="month">按月</option><option value="week">按周</option></select><label><span id="dateLabel">月份</span><input id="anchor" type="month" required min="2000-01" max="2100-12"></label><button id="previous" type="button" aria-label="上一期">←</button><button id="current" type="button">本期</button><button id="next" type="button" aria-label="下一期">→</button></div><button type="submit">刷新数据</button></form>
+  <p id="status" class="note" role="status" aria-live="polite">正在加载运营需求…</p>
+  <div id="results" hidden>
+    <section aria-labelledby="flowTitle">
+      <div class="toolbar section-head"><div><h2 id="flowTitle">需要跟进的需求</h2><p class="note">当前待处理 · 点击环节查看 SKU · 已提交的历史积压始终保留</p></div>
+        <label>未提交产品范围 <select id="intakeScope"><option value="year">今年开发</option><option value="all">全部历史</option></select></label>
+      </div>
+      <div id="flow" class="flow"></div>
+      <p id="actionNote" class="action-note"></p>
+    </section>
+    <section class="panel" id="detailPanel" hidden aria-labelledby="detailTitle">
+      <div class="toolbar section-head"><div><h2 id="detailTitle">待处理明细</h2><p id="detailSubtitle" class="note"></p></div><button type="button" id="closeDetails">收起明细</button></div>
+      <div id="waitingFilter" class="toolbar"><label><input type="checkbox" id="agedOnly"> 只看等待 ≥7 天</label><span class="note">这是等待提醒，不是逾期判定。</span></div>
+      <p id="detailStatus" class="note" role="status"></p>
+      <div id="detailBody"><div class="table-wrap"><table><thead><tr><th>SKU / 产品</th><th>需求人</th><th>美工</th><th id="stageDateLabel">环节日期</th><th id="elapsedLabel">等待天数</th><th>当前进度 / 运营下一步</th></tr></thead><tbody id="detailRows"></tbody></table></div>
+      <div class="toolbar pager"><button type="button" id="detailPrevious">上一页</button><span id="detailPage"></span><button type="button" id="detailNext">下一页</button></div></div>
+    </section>
+    <section class="panel" aria-labelledby="peopleTitle">
+      <div class="toolbar section-head"><div><h2 id="peopleTitle">运营需求分布</h2><p class="note">先看需求卡在哪一步，再点击数量跟进。仅展示在职运营需求人。</p></div>
+        <div class="toolbar"><input id="search" type="search" aria-label="查找人员" placeholder="查找人员"></div>
+      </div>
+      <div class="toolbar table-tools"><label>表格排序 <select id="sort"><option value="backlog">待跟进最多</option><option value="aged">等待较久最多</option><option value="completed">期间交付最多</option></select></label><span id="peopleSummary" class="note"></span></div>
+      <div id="peopleDistribution" class="distribution-layout"><div class="distribution-main"><div class="toolbar section-head"><h3>已提交任务 · 当前分布</h3><span class="note">单位：SKU</span></div><p id="distributionNote" class="note"></p><div id="distribution" role="img" aria-label="在职人员已提交任务分布，可点击条形查看明细；精确数字见人员表"></div></div><aside class="intake-aside"><h3>运营需求准备</h3><p class="note">未提交数量前 5 人 · 单位：SKU</p><div id="intakeLeaders"></div><p class="note">这里只是待确认的产品池，先判断是否需要作图，再进入交付流程。完整数据见人员表。</p></aside></div>
+      <div id="peopleTable" class="table-wrap"><table><caption id="peopleCaption"></caption><thead id="peopleHead"></thead><tbody id="people"></tbody></table></div>
+      <p id="peopleNote" class="note">人员表合计只含所展示的在职人员；工作流还含未登记及历史归属任务。未提交产品需先由运营确认是否要作图，并非全部都应交给美工。</p>
+    </section>
+  </div>
+  <section hidden id="finePanel" class="panel fine-panel" aria-labelledby="fineTitle">
+    <div class="toolbar section-head"><h2 id="fineTitle">精铺作图跟进</h2><span id="fineStatus" class="scope-chip"></span></div>
+    <div id="fineTeams" class="toolbar fine-teams"></div>
+    <p id="finePeriod" class="note"></p>
+    <div class="table-wrap"><table><caption>精铺运营需求与交付（SKU）</caption><thead><tr><th>运营</th><th>实际承接美工</th><th>未提交</th><th>待分配</th><th>制作中</th><th>需补资料</th><th>期间提交</th><th>期间交付</th></tr></thead><tbody id="fineRows"></tbody></table></div>
+    <p class="note">按精铺团队在职运营的需求归属统计，排除 PH 产品；不按美工姓名混入历史铺货。跟随顶部“我的需求 / 全部运营”与周 / 月筛选。数量为 SKU，不是作图套数；交付沿用现存出图证据，缺失日期不计入期间交付。</p>
+  </section>
+  <section hidden id="deliveryPanel" class="panel delivery-panel" aria-labelledby="deliveryTitle">
+    <div class="toolbar section-head"><div><h2 id="deliveryTitle">提交与交付趋势</h2><p class="note">跟随顶部周 / 月选择，当前范围的提交与交付同步更新；单位为 SKU，不是绩效套数。</p></div><span class="scope-chip">近 12 期</span></div>
+    <div id="deliveryResults" hidden>
+      <div id="metrics" class="metrics"></div>
+      <p id="trendNote" class="note"></p>
+      <div id="trend" role="img" aria-label="近十二期提交与完成趋势，精确数字见下方历史数据表"></div>
+      <details><summary>查看历史数据与统计说明</summary>
+        <div class="table-wrap"><table><caption id="historyTitle">近 12 期</caption><thead><tr><th>期间</th><th>提交 SKU</th><th>完成 SKU</th></tr></thead><tbody id="history"></tbody></table></div>
+        <div class="notes">
+          <p>未提交：领星产品已进入运营产品库、尚未确认作图、未分配且无完成图，排除明确不作图、已退回和返工任务，以及领星标记“产品侵权”“弃用产品（不再上架）”的 SKU（铺货、精铺均适用）。这些标签不隐藏已提交任务。默认今年开发，可切全部历史；开发日期来自领星创建时间，不使用数据导入时间。</p>
+          <p>公共待分配只保留需单独安排的 SKU：有父件且无独立关联组任务的子 SKU 不重复分配。已提交未分配按确认日期计等待；已分配未完成按分配日期计等待；未提交按产品开发日期计等待。缺失日期明确显示未记录，不推算天数。退回补资料单列，由运营处理。</p>
+          <p>所有数量均为 SKU；共享一套图的多个 SKU 分别计数，不等于作图套数或绩效。当前已交付与期间完成均按现存出图证据计算，兼容父 SKU 与关联组共享图。</p>
+          <p>提交按最近一次确认时间，完成按当前已出图状态和留存日期，含往期提交；返工、重确认会影响历史数字。当前期间尚未结束，不与完整往期直接评比；完成减提交不能当作净消化积压，也不用于计算完成率。</p>
+          <p id="missingDates"></p>
+        </div>
+      </details>
+    </div>
+  </section>
+</main>
+</body>
+</html>

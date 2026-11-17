@@ -1,0 +1,1645 @@
+/* ============================================================
+   BI 视觉 tokens（2026-09-24 用户拍板，只改外观、功能不动）
+   - 指标固定色：销售额 = 蓝、利润 = 红、销量 = 绿；数字本身（KPI 卡 / 排行榜 / 占比列表）、
+     卡片色点、排行榜表头、图表系列全部用这三个变量，任何一处都不要再单独写色值。
+     数字用 .bi-val-sales / .bi-val-profit / .bi-val-units（深一档的 *-ink，保证白底可读）。
+   - 涨跌 = 好坏色：变好 = --bi-good，变差 = --bi-bad，方向靠 ▲▼ / 正负号表达。
+     越低越好的指标（ACOS / 退款率 / 库龄）上升算变差。
+   - 身份色：靛蓝顶栏（--bi-brand），页面其余位置不再用靛蓝做装饰。
+   - ECharts 等 canvas 图表不能读 CSS var()，统一经 js/bi-theme.js 的 BI.color() 取色。
+   ============================================================ */
+:root {
+    --bi-bg: #f4f5f7;
+    --bi-panel: #ffffff;
+    --bi-sunken: #f1f3f6;
+    --bi-hover: #f6f8fb;
+    --bi-line: #e5e8ed;
+    --bi-line-strong: #d5d9e0;
+    --bi-ink: #14181f;
+    --bi-ink-2: #3a4152;
+    --bi-ink-3: #5e6472;
+    --bi-ink-4: #8b93a3;
+
+    --bi-brand: #4338ca;
+    --bi-brand-deep: #3730a3;
+    --bi-brand-hover: #4f46e5;
+    --bi-brand-soft: #eef2ff;
+    --bi-on-brand: #ffffff;
+    --bi-on-brand-muted: rgba(255, 255, 255, 0.78);
+    --bi-on-brand-ctl: rgba(255, 255, 255, 0.14);
+    --bi-on-brand-line: rgba(255, 255, 255, 0.24);
+
+    --bi-sales: #3b82f6;
+    --bi-sales-ink: #1d4ed8;
+    --bi-profit: #ef4444;
+    --bi-profit-ink: #dc2626;
+    --bi-units: #10b981;
+    --bi-units-ink: #047857;
+
+    --bi-good: #16a34a;
+    --bi-good-ink: #15803d;
+    --bi-good-soft: #ecfdf5;
+    --bi-warn: #d97706;
+    --bi-warn-ink: #b45309;
+    --bi-warn-soft: #fffbeb;
+    --bi-bad: #dc2626;
+    --bi-bad-ink: #b91c1c;
+    --bi-bad-soft: #fef2f2;
+    --bi-info: #2563eb;
+    --bi-info-ink: #1d4ed8;
+    --bi-info-soft: #eff6ff;
+
+    --bi-radius: 8px;
+}
+
+/* Reset & Base */
+body {
+    background-color: var(--bi-bg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--bi-ink);
+    margin: 0;
+    padding: 0;
+    font-size: 16px; /* Base font increased */
+    overflow-x: hidden;
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+h3 {
+    margin: 0 0 0 0 !important; /* 使用 !important 提升优先级 */
+}
+/* Layout */
+.container {
+    max-width: 1536px; /* 2xl */
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+}
+
+.dashboard-layout {
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    gap: 1.5rem;
+    max-width: 1920px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1rem;
+    padding-right: 1rem;
+}
+
+.main-content {
+    flex-grow: 1;
+    max-width: 1400px; /* Restrict main content width */
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+    width: 100%;
+}
+
+.sidebar-left, .sidebar-right {
+    width: 260px; /* Fixed width for sidebars */
+    flex-shrink: 0;
+    padding-top: 1.5rem;
+    display: none; /* Hidden on small screens by default */
+}
+
+@media (min-width: 1600px) {
+    .sidebar-left, .sidebar-right {
+        display: block;
+    }
+}
+
+.sidebar-card {
+    position: static;
+    height: 100%;
+    min-height: 200px;
+}
+
+/* News List Styles */
+.news-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.news-item, .alert-item {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--bi-line);
+}
+
+.news-item:last-child, .alert-item:last-child {
+    border-bottom: none;
+}
+
+.news-icon, .alert-icon {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+.news-icon.up {
+    background-color: var(--bi-good-soft);
+    color: var(--bi-good-ink);
+}
+
+.news-icon.down {
+    background-color: var(--bi-bad-soft);
+    color: var(--bi-bad-ink);
+}
+
+.alert-icon {
+    background-color: var(--bi-bad-soft);
+    color: var(--bi-bad-ink);
+}
+
+.alert-item.warning .alert-icon {
+    background-color: var(--bi-warn-soft);
+    color: var(--bi-warn-ink);
+}
+
+.news-content {
+    display: flex;
+    flex-direction: column;
+}
+
+.news-text {
+    font-size: 15px;
+    font-weight: 500;
+    margin: 0 0 0.25rem 0;
+    line-height: 1.4;
+}
+
+.news-time {
+    font-size: 13.5px;
+    color: var(--bi-ink-4);
+}
+
+/* Header */
+.dashboard-header {
+    background-color: var(--bi-brand);
+    color: var(--bi-on-brand);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+    position: relative;
+    z-index: 10;
+}
+
+.header-inner {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+}
+
+@media (min-width: 768px) {
+    .header-inner {
+        flex-direction: row;
+    }
+}
+
+.header-title {
+    font-size: 1.4rem;
+    font-weight: 800;
+    margin-bottom: 0.5rem;
+    white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+    .header-title {
+        margin-bottom: 0;
+    }
+}
+
+.header-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+@media (min-width: 1200px) {
+    .dashboard-header {
+        min-height: 44px;
+    }
+
+    .header-inner {
+        max-width: none;
+        width: 100%;
+        min-height: 44px;
+        padding: 0.18rem 0.75rem 0.18rem clamp(3.2rem, 4.4vw, 5.5rem);
+    }
+
+    .header-title {
+        font-size: 1.1rem;
+        line-height: 1;
+        margin-right: 0.7rem;
+    }
+
+    .header-controls {
+        flex: 1 1 auto;
+        flex-wrap: nowrap;
+        min-width: 0;
+        gap: 0.34rem;
+    }
+
+    .header-controls .select-control,
+    .header-controls .btn-refresh {
+        flex: 0 0 auto;
+    }
+
+    .header-controls input[type="date"].select-control {
+        width: 8.2rem;
+    }
+
+    .header-controls #person-select {
+        width: 7.8rem;
+    }
+
+    .header-controls #shop-select {
+        width: 7.4rem;
+    }
+
+    .header-controls #date-select {
+        width: 5.5rem;
+    }
+
+    .header-controls #ranking-date {
+        width: 8.1rem;
+    }
+
+    .header-controls #last-refresh-time {
+        margin-left: 0.25rem !important;
+        font-size: 13px !important;
+        color: var(--bi-on-brand-muted) !important;
+    }
+
+    .header-controls label[for="ranking-date"] {
+        margin-left: 0.45rem !important;
+        font-size: 13.5px !important;
+        color: var(--bi-on-brand-muted) !important;
+    }
+
+    .group-switcher {
+        border-radius: 0.3rem;
+        padding: 0.16rem;
+        flex-shrink: 0;
+    }
+
+    .btn-switch {
+        padding: 0.36rem 0.62rem;
+        font-size: 14px;
+        border-radius: 0.2rem;
+        line-height: 1.1;
+        white-space: nowrap;
+    }
+
+    .current-date {
+        font-size: 14px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .select-control,
+    .btn-refresh {
+        padding: 0.36rem 0.68rem;
+        font-size: 14px;
+        line-height: 1.1;
+        min-height: 30px;
+    }
+
+    .btn-refresh {
+        font-weight: 700;
+    }
+}
+
+/* Controls */
+.group-switcher {
+    background-color: var(--bi-brand-deep);
+    border-radius: 0.375rem;
+    padding: 0.25rem;
+    display: flex;
+    flex-shrink: 0;
+}
+
+.btn-switch {
+    padding: 0.5rem 1rem; /* Increased padding */
+    border-radius: 0.25rem;
+    font-size: 1rem; /* Increased font size */
+    font-weight: 500;
+    transition: background-color 0.2s, color 0.2s;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    color: white;
+    white-space: nowrap;
+}
+
+.btn-switch.active {
+    background-color: var(--bi-on-brand);
+    color: var(--bi-brand);
+    font-weight: 600;
+}
+
+.btn-switch:hover:not(.active) {
+    background-color: var(--bi-brand-hover);
+}
+
+.current-date {
+    font-size: 1rem; /* Increased */
+    font-weight: 500;
+}
+
+.select-control {
+    background-color: var(--bi-panel);
+    color: var(--bi-ink);
+    padding: 0.5rem 1rem; /* Increased */
+    border-radius: 6px;
+    font-size: 1rem; /* Increased */
+    border: 1px solid var(--bi-line-strong);
+    cursor: pointer;
+}
+
+/* .btn-refresh 在顶栏是主按钮，在白色卡片里（分页、刷新）是次按钮：卡片里必须有描边，否则看不见边界 */
+.btn-refresh {
+    background-color: var(--bi-panel);
+    color: var(--bi-brand);
+    padding: 0.5rem 1rem; /* Increased */
+    border-radius: 6px;
+    font-size: 1rem; /* Increased */
+    font-weight: 600;
+    border: 1px solid var(--bi-line-strong);
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn-refresh:hover {
+    background-color: var(--bi-brand-soft);
+}
+
+/* 顶栏里的控件：下拉 / 日期 / 次按钮做成半透明，只有「刷新数据」保持白底主按钮 */
+.dashboard-header .select-control {
+    background-color: var(--bi-on-brand-ctl);
+    color: var(--bi-on-brand);
+    border: 1px solid var(--bi-on-brand-line);
+    color-scheme: dark;
+}
+.dashboard-header .select-control:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+}
+.dashboard-header .select-control option {
+    color: var(--bi-ink);
+    background-color: var(--bi-panel);
+}
+.dashboard-header .btn-refresh {
+    border-color: transparent;
+}
+.dashboard-header .btn-refresh.is-ghost {
+    background-color: var(--bi-on-brand-ctl);
+    color: var(--bi-on-brand);
+    border: 1px solid var(--bi-on-brand-line);
+    font-weight: 500;
+}
+.dashboard-header .btn-refresh.is-ghost:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+/* Dashboard Cards */
+.dashboard-card {
+    background-color: var(--bi-panel);
+    padding: 1rem;
+    border-radius: var(--bi-radius);
+    border: 1px solid var(--bi-line);
+    box-shadow: none;
+    transition: border-color 0.2s ease;
+    display: flex;
+    flex-direction: column;
+}
+
+/* grid内的目标卡片等高拉伸 */
+.grid-targets > .dashboard-card {
+    height: 100%;
+}
+
+.dashboard-card:hover {
+    border-color: var(--bi-line-strong);
+}
+
+.card-title {
+    font-size: 1.125rem; /* Increased from sm/base to lg */
+    font-weight: 600;
+    color: var(--bi-ink-2);
+    margin-bottom: 0.75rem;
+    text-align: center; /* Center aligned */
+}
+
+.card-title-lg {
+    font-size: 1.5rem; /* Increased from lg to 2xl */
+    font-weight: 700;
+    color: var(--bi-ink);
+    margin-bottom: 1.5rem;
+    text-align: center; /* Center aligned */
+}
+
+/* Metric Values */
+.metric-container {
+    display: flex;
+    flex-direction: column;
+}
+
+.metric-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+}
+
+.metric-value {
+    font-size: 2.2rem; /* Increased from 3xl to ~4xl */
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.metric-sub {
+    font-size: 15px;
+    color: var(--bi-ink-3);
+    margin-top: 0.25rem;
+}
+
+.growth-badge {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 4px;
+    padding: 1px 10px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* growth-up / growth-down 只用在越高越好的指标（销售额 / 销量 / 利润 / 日均单量）上，
+   按「好坏色」上色：上升 = 变好 = 绿，下降 = 变差 = 红（2026-09-24 起取代原「涨红跌绿」）。
+   越低越好的指标不要复用这两个类，用 .bi-delta.is-good / .is-bad 按好坏直接标。 */
+.growth-up { color: var(--bi-good-ink); background-color: color-mix(in srgb, var(--bi-good) 12%, transparent); }
+.growth-down { color: var(--bi-bad-ink); background-color: color-mix(in srgb, var(--bi-bad) 12%, transparent); }
+
+/* 旧的「每张卡一种颜色」类不再表达指标：统一收成正文色。
+   指标数字改用下面的 .bi-val-sales / .bi-val-profit / .bi-val-units（销售额蓝 / 利润红 / 销量绿）。 */
+.text-indigo,
+.text-orange,
+.text-teal,
+.text-red,
+.text-blue { color: var(--bi-ink); }
+
+/* Grid Metrics Specific */
+.grid-metrics .dashboard-card {
+    justify-content: flex-start;
+    align-items: flex-start;
+    text-align: left;
+    padding: 0.9rem 1.1rem 1rem; /* KPI卡片保留底部呼吸空间 */
+    min-height: 8.6rem;
+    height: auto;
+}
+.grid-metrics .card-title,
+.person-stock-metric .card-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16.5px;
+    font-weight: 600;
+    text-align: left;
+    margin-bottom: 0.6rem;
+}
+.grid-metrics .metric-container,
+.person-stock-metric .metric-container {
+    align-items: flex-start;
+    gap: 4px;
+}
+/* 数字按卡片宽度自适应：宽卡用满 2.35rem，窄卡（门户侧栏展开、本年口径的长数字）自动缩，不溢出 */
+.grid-metrics .dashboard-card, .person-stock-metric { container-type: inline-size; }
+.grid-metrics .metric-value,
+.person-stock-metric .metric-value {
+    font-size: clamp(1.6rem, 18.5cqi, 2.35rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+.grid-metrics {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (min-width: 768px) {
+    .grid-metrics {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (min-width: 1024px) {
+    .grid-metrics {
+        grid-template-columns: repeat(5, 1fr);
+    }
+}
+
+/* Sales Targets Grid */
+.grid-targets {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    margin-bottom: 0.5rem;
+}
+
+@media (min-width: 768px) {
+    .grid-targets {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (min-width: 1024px) {
+    .grid-targets {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+/* Target Cards */
+.target-card {
+    padding: 24px;
+    align-items: stretch;
+    text-align: left;
+    justify-content: flex-start;
+    height: auto;
+}
+
+.target-title {
+    text-align: center;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--bi-ink);
+    margin-bottom: 20px;
+}
+
+.target-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 10px;
+}
+
+.target-label {
+    font-size: 1.1rem;
+    color: var(--bi-ink-2);
+    font-weight: 600;
+}
+
+.target-percent {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: var(--bi-ink);
+    line-height: 1;
+}
+
+.progress-bg {
+    width: 100%;
+    height: 12px;
+    border-radius: 6px;
+    background-color: var(--bi-sunken);
+    margin-bottom: 10px;
+    overflow: hidden;
+}
+
+.progress-bar {
+    height: 100%;
+    border-radius: 6px;
+    transition: width 1s ease;
+}
+
+.target-details {
+    display: flex;
+    justify-content: space-between;
+    font-size: 1rem;
+    color: var(--bi-ink-3);
+    font-weight: 500;
+}
+
+.target-divider {
+    height: 1px;
+    background-color: var(--bi-line);
+    margin: 24px 0;
+}
+
+#turnover-container {
+    display: none;
+}
+
+#card-density {
+    display: none;
+}
+
+#week-rankings-section {
+    display: none;
+}
+
+#card-week-density {
+    display: none;
+}
+
+.btn-inventory-link {
+    background-color: var(--bi-brand-hover);
+    color: var(--bi-on-brand);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 10px;
+}
+
+.inventory-age-chart {
+    height: 400px;
+}
+
+.grid-rankings {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (min-width: 768px) {
+    .grid-rankings {
+        grid-template-columns: repeat(3, 1fr);
+    }
+    .grid-rankings.cols-4 {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+.grid-charts {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+}
+
+@media (min-width: 1024px) {
+    .grid-charts {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+.col-span-3 {
+    grid-column: 1 / -1;
+}
+
+@media (min-width: 1024px) {
+    .col-span-3 {
+        grid-column: span 3 / span 3;
+    }
+}
+
+/* Rankings Podium */
+.ranking-container {
+    height: 15rem; /* Increased height */
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 1rem;
+}
+
+.ranking-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    width: 20%;
+}
+
+.ranking-badge {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem; /* Increased */
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
+.ranking-name {
+    font-size: 13px;
+    color: var(--bi-ink-3);
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+    margin-bottom: 0.25rem;
+}
+
+.ranking-value {
+    font-weight: 800;
+    color: var(--bi-ink);
+    margin-bottom: 0.25rem;
+}
+.ranking-value-lg { font-size: 1.25rem; } /* Increased */
+.ranking-value-sm { font-size: 1rem; } /* Increased */
+
+.ranking-bar-container {
+    width: 100%;
+    border-top-left-radius: 0.5rem;
+    border-top-right-radius: 0.5rem;
+    position: relative;
+    margin: 0 0.125rem;
+    overflow: hidden;
+}
+
+.ranking-bar {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 100%;
+    transition: all 0.3s;
+    opacity: 0.6;
+}
+
+/* Chart Containers */
+.sales-trend-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.sales-trend-header .card-title-lg { text-align: left; }
+.sales-trend-switch {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    background: var(--bi-sunken);
+    border: 1px solid var(--bi-line);
+    border-radius: 8px;
+}
+.sales-trend-switch button {
+    border: 0;
+    border-radius: 6px;
+    padding: 6px 16px;
+    min-height: 34px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--bi-ink-3);
+    background: transparent;
+    cursor: pointer;
+}
+.sales-trend-switch button:hover { color: var(--bi-ink); }
+.sales-trend-switch button[aria-pressed="true"] {
+    background: var(--bi-panel);
+    color: var(--bi-ink);
+    box-shadow: 0 0 0 1px var(--bi-line), 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.sales-trend-switch button:focus-visible { outline: 2px solid var(--bi-brand); outline-offset: 2px; }
+.sales-trend-panel { min-width: 0; }
+.sales-trend-panel[hidden] { display: none !important; }
+#sales-trend-card .chart-container { height: 24rem; }
+
+.chart-container {
+    height: 16rem; /* Reduced height from 20rem */
+    width: 100%;
+}
+
+#trend4WeeksChart {
+    height: 24rem;
+}
+
+#trend7DaysChart {
+    height: 24rem;
+}
+
+#trend30DaysChart {
+    height: 24rem;
+}
+
+#trend4MonthsChart {
+    height: 24rem;
+}
+
+.chart-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#fund-occupation-card {
+    gap: 0;
+}
+
+.fund-chart-body {
+    height: auto;
+}
+
+#fundOccupationChart,
+#jpFundOccupationChart {
+    height: 320px;
+    min-height: 320px !important;
+}
+
+/* Utility */
+.text-gray-400 { color: var(--bi-ink-4); }
+.mt-1 { margin-top: 0.25rem; }
+.mb-2 { margin-bottom: 0.5rem; }
+.mb-4 { margin-bottom: 1rem; }
+.flex { display: flex; }
+.flex-col { flex-direction: column; }
+.items-center { align-items: center; }
+.justify-center { justify-content: center; }
+.w-full { width: 100%; }
+.h-full { height: 100%; }
+.h-full.auto-height { height: auto !important; }
+
+.chart-container.auto-height {
+    height: auto !important;
+}
+
+.chart-center.auto-height {
+    align-items: stretch;
+    justify-content: stretch;
+}
+
+#cumulative-kpi-row,
+#merged-kpi-row {
+    min-width: 0;
+}
+
+#cumulative-kpi-row > .dashboard-card,
+#merged-kpi-row > .dashboard-card {
+    min-width: 0;
+}
+
+@media (max-width: 767px) {
+    .container,
+    .dashboard-layout {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .dashboard-layout {
+        display: block;
+    }
+
+    .main-content {
+        padding-top: 1rem;
+        max-width: none;
+    }
+
+    .header-inner {
+        align-items: stretch;
+    }
+
+    .header-title {
+        text-align: center;
+        font-size: 1.35rem;
+        margin: 0;
+    }
+
+    .header-controls {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.45rem;
+        width: 100%;
+        justify-content: stretch;
+    }
+
+    .header-controls .current-date,
+    .header-controls #last-refresh-time {
+        display: none !important;
+    }
+
+    .header-controls .select-control,
+    .header-controls .btn-refresh,
+    .header-controls input[type="date"] {
+        width: 100%;
+        min-width: 0;
+        padding: 0.48rem 0.7rem;
+        font-size: 0.95rem;
+    }
+
+    .header-controls > div[style*="position:relative"] {
+        justify-content: flex-end;
+        margin-left: 0 !important;
+        padding-left: 0 !important;
+    }
+
+    #cumulative-kpi-row,
+    #merged-kpi-row {
+        display: grid !important;
+        grid-template-columns: 1fr !important;
+        gap: 0.75rem !important;
+    }
+
+    #cumulative-kpi-row > .dashboard-card,
+    #merged-kpi-row > .dashboard-card {
+        width: 100%;
+    }
+
+    #merged-ranking-card {
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #merged-ranking-table {
+        min-width: 640px;
+    }
+
+    #cumulative-kpi-row .bi-kpi-value,
+    #merged-kpi-row .bi-kpi-value {
+        font-size: 2.2rem;
+    }
+
+    .grid-metrics {
+        gap: 0.85rem;
+        margin-bottom: 0.85rem;
+    }
+
+    .grid-metrics .dashboard-card {
+        height: auto;
+        min-height: 7rem;
+    }
+
+    .grid-charts {
+        gap: 0.85rem;
+    }
+
+    .card-title-lg {
+        font-size: 1.28rem;
+        line-height: 1.25;
+        margin-bottom: 0.85rem;
+    }
+
+    .chart-container {
+        height: 18rem;
+    }
+
+    #trend30DaysChart,
+    #trend7DaysChart,
+    #trend4WeeksChart,
+    #trend4MonthsChart,
+    #categorySalesChart,
+    #adsAcosChart {
+        height: 20rem !important;
+    }
+
+    .metric-value {
+        font-size: 2rem;
+    }
+}
+
+/* Specific Colors for Rankings */
+.bg-blue-100 { background-color: #dbeafe; }
+.text-blue-600 { color: #2563eb; }
+.bg-green-100 { background-color: #dcfce7; }
+.text-green-600 { color: #16a34a; }
+.bg-red-100 { background-color: #fee2e2; }
+.text-red-600 { color: #dc2626; }
+.bg-purple-100 { background-color: #f3e8ff; }
+.text-purple-600 { color: #9333ea; }
+.bg-gray-100 { background-color: #f3f4f6; }
+.text-gray-500 { color: #6b7280; }
+
+/* Heights for podium bars */
+.h-32 { height: 8rem; }
+.h-24 { height: 6rem; }
+.h-20 { height: 5rem; }
+.h-16 { height: 4rem; }
+.h-12 { height: 3rem; }
+
+/* Ranking List Mode (Vertical) */
+.ranking-list {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    padding-right: 0.5rem;
+}
+
+.ranking-list-item {
+    display: flex;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--bi-line);
+}
+
+.ranking-list-item:last-child {
+    border-bottom: none;
+}
+
+.ranking-list-rank {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    background-color: var(--bi-sunken);
+    color: var(--bi-ink-3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.875rem;
+    font-weight: 700;
+    margin-right: 0.75rem;
+    flex-shrink: 0;
+}
+
+/* Gold */
+.ranking-list-rank.rank-1 {
+    background-color: #fef9c3; /* yellow-100 */
+    color: #a16207; /* yellow-700 */
+}
+
+/* Silver */
+.ranking-list-rank.rank-2 {
+    background-color: #e5e7eb; /* gray-200 */
+    color: #4b5563; /* gray-600 */
+}
+
+/* Bronze */
+.ranking-list-rank.rank-3 {
+    background-color: #ffedd5; /* orange-100 */
+    color: #c2410c; /* orange-700 */
+}
+
+.ranking-list-name {
+    flex-grow: 1;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--bi-ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-right: 0.5rem;
+}
+
+.ranking-list-value {
+    font-weight: 700;
+    color: var(--bi-ink);
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Adjust container when in list mode */
+.ranking-container.list-mode {
+    display: block; /* Override flex */
+    height: 20rem; /* Give more height for list */
+    padding-top: 0.5rem;
+}
+
+/* Scrollbar for list */
+.ranking-list::-webkit-scrollbar {
+    width: 4px;
+}
+.ranking-list::-webkit-scrollbar-track {
+    background: var(--bi-sunken);
+}
+.ranking-list::-webkit-scrollbar-thumb {
+    background: var(--bi-line-strong);
+    border-radius: 2px;
+}
+.ranking-list::-webkit-scrollbar-thumb:hover {
+    background: var(--bi-ink-4);
+}
+.ranking-total-badge {
+    background: var(--bi-sunken);
+    color: var(--bi-ink);
+    padding: 0.5rem 1rem;
+    border-radius: var(--bi-radius);
+    font-size: 1.25rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+    text-align: center;
+    border: 1px solid var(--bi-line);
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 0.5rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.ranking-total-label {
+    font-size: 14px;
+    color: var(--bi-ink-3);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+}
+
+.ranking-total-value {
+    color: var(--bi-ink);
+}
+
+/* 合计徽章按指标固定色轻染：销售额蓝 / 利润红 / 销量绿；数字统一正文色 */
+.ranking-total-revenue { background: color-mix(in srgb, var(--bi-sales) 8%, var(--bi-panel)); border-color: color-mix(in srgb, var(--bi-sales) 24%, transparent); }
+.ranking-total-revenue .ranking-total-label { color: var(--bi-sales-ink); }
+.ranking-total-profit { background: color-mix(in srgb, var(--bi-profit) 8%, var(--bi-panel)); border-color: color-mix(in srgb, var(--bi-profit) 24%, transparent); }
+.ranking-total-profit .ranking-total-label { color: var(--bi-profit-ink); }
+.ranking-total-sales { background: color-mix(in srgb, var(--bi-units) 8%, var(--bi-panel)); border-color: color-mix(in srgb, var(--bi-units) 24%, transparent); }
+.ranking-total-sales .ranking-total-label { color: var(--bi-units-ink); }
+.ranking-total-density .ranking-total-label { color: var(--bi-ink-3); }
+
+/* FBA超龄库存侧边栏 */
+.aged-inv-header {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+    font-size: 12.5px;
+    color: var(--bi-ink-4);
+    padding: 4px 0 6px;
+    border-bottom: 1px solid var(--bi-line);
+    margin-bottom: 2px;
+}
+.aged-inv-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+    font-size: 14px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--bi-line);
+    align-items: center;
+    font-variant-numeric: tabular-nums;
+}
+.aged-inv-row:last-child { border-bottom: none; }
+.aged-inv-shop { font-weight: 600; color: var(--bi-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aged-inv-num  { color: var(--bi-ink-3); }
+.aged-inv-over { color: var(--bi-warn-ink); font-weight: 500; }
+.aged-inv-rate-warn   { color: var(--bi-warn-ink); font-weight: 700; }
+.aged-inv-rate-danger { color: var(--bi-bad-ink); font-weight: 700; }
+#aged-inv-card { margin-top: 0.75rem; }
+
+/* ── 骨架屏动画 ── */
+@keyframes skeleton-pulse {
+    0% { opacity: 0.6; }
+    50% { opacity: 1; }
+    100% { opacity: 0.6; }
+}
+.skeleton-loading {
+    position: relative;
+    overflow: hidden;
+}
+.skeleton-loading::after {
+    content: '加载中...';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--bi-bg) 85%, transparent);
+    color: var(--bi-ink-4);
+    font-size: 14px;
+    animation: skeleton-pulse 1.5s ease-in-out infinite;
+    z-index: 5;
+    border-radius: inherit;
+}
+
+/* ── API 错误提示 ── */
+.api-error-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--bi-bad-soft);
+    color: var(--bi-bad-ink);
+    font-size: 13px;
+    font-weight: 500;
+}
+.api-error-badge::before { content: '⚠'; }
+
+/* AU merchandising: actual/backtest/future sales and profit forecast */
+.au-forecast-card {
+    /* --au-sales 在这张卡里画的是「销量」（见图例），按指标固定色用绿；利润用红 */
+    --au-sales: var(--bi-units);
+    --au-profit: var(--bi-profit);
+    padding: 22px 24px 18px;
+    min-width: 0;
+    overflow: hidden;
+}
+.au-forecast-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--bi-line);
+}
+.au-forecast-eyebrow {
+    color: var(--bi-ink-3);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+.au-forecast-title { margin: 5px 0 3px; color: var(--bi-ink); }
+.au-forecast-subtitle,
+.au-forecast-note { margin: 0; color: var(--bi-ink-3); font-size: 14px; }
+.au-forecast-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(104px, 1fr));
+    min-width: min(620px, 58%);
+    border: 1px solid var(--bi-line);
+    background: var(--bi-panel);
+}
+.au-forecast-kpi { min-width: 0; padding: 10px 14px; border-left: 1px solid var(--bi-line); }
+.au-forecast-kpi:first-child { border-left: 0; }
+.au-forecast-kpi-label { color: var(--bi-ink-3); font-size: 13.5px; }
+.au-forecast-kpi-value { margin-top: 4px; color: var(--bi-ink); font-size: 24px; font-weight: 800; line-height: 1.1; }
+/* 这张卡的 sales 画的是「销量」→ 销量绿；profit → 利润红 */
+.au-forecast-kpi-value.sales { color: var(--bi-units-ink); }
+.au-forecast-kpi-value.profit { color: var(--bi-profit-ink); }
+.au-forecast-kpi-value.grade-a,
+.au-forecast-kpi-value.grade-b { color: var(--bi-good-ink); }
+.au-forecast-kpi-value.grade-c { color: var(--bi-warn-ink); }
+.au-forecast-kpi-value.grade-d { color: var(--bi-bad-ink); }
+.au-forecast-kpi-sub { margin-top: 3px; color: var(--bi-ink-3); font-size: 13px; }
+.au-forecast-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    padding: 14px 0 0;
+    color: var(--bi-ink-2);
+    font-size: 13.5px;
+}
+.au-forecast-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.au-legend-color { width: 9px; height: 9px; border-radius: 2px; }
+.au-legend-color.sales { background: var(--au-sales); }
+.au-legend-color.profit { background: var(--au-profit); }
+.au-legend-line { width: 22px; border-top: 2px solid var(--bi-ink-3); }
+.au-legend-line.dotted { border-top-style: dotted; }
+.au-legend-line.dashed { border-top-style: dashed; }
+.au-legend-band { width: 22px; height: 10px; background: color-mix(in srgb, var(--bi-ink-4) 22%, transparent); }
+.au-forecast-chart { min-height: 520px; height: 56vh; max-height: 640px; }
+.au-forecast-note { padding-top: 10px; border-top: 1px solid var(--bi-line); }
+@media (max-width: 1180px) {
+    .au-forecast-head { flex-direction: column; }
+    .au-forecast-kpis { width: 100%; min-width: 0; }
+}
+@media (max-width: 720px) {
+    .au-forecast-card { padding: 18px 14px 14px; }
+    .au-forecast-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .au-forecast-kpi:nth-child(3) { border-left: 0; border-top: 1px solid var(--bi-line); }
+    .au-forecast-kpi:nth-child(4) { border-top: 1px solid var(--bi-line); }
+    .au-forecast-chart { min-height: 480px; height: 64vh; }
+}
+
+/* ============================================================
+   BI 共享组件（2026-09-24）
+   ============================================================ */
+/* 指标色点：放在卡片标题 / 表头文字前，和图表里同一指标的系列同色 */
+.bi-dot {
+    display: inline-block;
+    flex: none;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--bi-ink-4);
+    vertical-align: 1px;
+}
+.bi-dot.is-sales { background: var(--bi-sales); }
+.bi-dot.is-profit { background: var(--bi-profit); }
+.bi-dot.is-units { background: var(--bi-units); }
+
+/* 变化徽章（好坏色）：is-good / is-bad 由「变好还是变差」决定，不看方向 */
+.bi-delta {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 9px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--bi-ink-3);
+    background: var(--bi-sunken);
+}
+.bi-delta.is-good { color: var(--bi-good-ink); background: color-mix(in srgb, var(--bi-good) 12%, transparent); }
+.bi-delta.is-bad { color: var(--bi-bad-ink); background: color-mix(in srgb, var(--bi-bad) 12%, transparent); }
+.bi-delta-note { margin-left: 6px; font-size: 14.5px; color: var(--bi-ink-3); font-weight: 400; }
+
+/* 状态徽章：好 / 警示 / 差 / 信息 / 中性，一套颜色，文字必带 */
+.bi-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px 2px 9px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    color: var(--bi-ink-2);
+    background: var(--bi-sunken);
+}
+.bi-status::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.bi-status.is-good { color: var(--bi-good-ink); background: color-mix(in srgb, var(--bi-good) 12%, transparent); }
+.bi-status.is-warn { color: var(--bi-warn-ink); background: color-mix(in srgb, var(--bi-warn) 14%, transparent); }
+.bi-status.is-bad { color: var(--bi-bad-ink); background: color-mix(in srgb, var(--bi-bad) 12%, transparent); }
+.bi-status.is-info { color: var(--bi-info-ink); background: color-mix(in srgb, var(--bi-info) 11%, transparent); }
+
+/* 铺货人员四档：所有 BI 页面复用同一组语义色；观察/待核保持中性。 */
+.bi-personnel-tier {
+    display: inline-block;
+    max-width: 100%;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--bi-ink-2);
+    background: var(--bi-sunken);
+}
+.bi-personnel-tier[data-tier="below"] { color: var(--bi-bad-ink); background: var(--bi-bad-soft); }
+.bi-personnel-tier[data-tier="pass"] { color: var(--bi-warn-ink); background: var(--bi-warn-soft); }
+.bi-personnel-tier[data-tier="cultivate"] { color: var(--bi-info-ink); background: var(--bi-info-soft); }
+.bi-personnel-tier[data-tier="head"] { color: var(--bi-good-ink); background: var(--bi-good-soft); }
+
+/* 单值 KPI 卡（昨日 / 累计 / 各页小卡共用）：标签 + 色点、正文色大数字、变化徽章 */
+.bi-kpi {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    padding: 18px 22px;
+    gap: 6px;
+}
+.bi-kpi-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--bi-ink-2);
+}
+.bi-kpi { container-type: inline-size; }
+.bi-kpi-value {
+    font-size: clamp(2rem, 15cqi, 2.9rem);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    color: var(--bi-ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+/* 块级容器：变化徽章 + 说明同一行，JS 追加的「近七日日均 / 周 / 纪录」块各占一行 */
+.bi-kpi-foot {
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--bi-ink-3);
+}
+
+.bi-num { font-variant-numeric: tabular-nums; }
+.fund-pending-detail { border-top: 1px solid var(--bi-line); padding-block: .75rem; color: var(--bi-ink); }
+.fund-pending-detail summary { cursor: pointer; font-size: inherit; line-height: 1.6; }
+.fund-pending-detail > div { overflow-wrap: anywhere; }
+.bi-neg { color: var(--bi-bad-ink); }
+
+/* 合并排行榜（驾驶舱 / 负责人看板 / 店铺经营复盘三页同一模板）：
+   数字右对齐、等宽、正文色；只有亏损用红；小组行中性底色，只留 4px 小组色标。 */
+.bi-rank-head {
+    display: flex;
+    align-items: center;
+    padding: 11px 18px;
+    background: var(--bi-sunken);
+    border-bottom: 1px solid var(--bi-line);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--bi-ink-3);
+}
+.bi-rank-head .bi-dot { margin-right: 6px; }
+.bi-rank-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 9px 18px;
+    background: var(--bi-sunken);
+    border-bottom: 1px solid var(--bi-line);
+    font-size: 14.5px;
+    color: var(--bi-ink-3);
+    font-variant-numeric: tabular-nums;
+}
+.bi-rank-group b { color: var(--bi-ink); font-weight: 700; font-size: 15.5px; }
+.bi-rank-group-mark { width: 4px; height: 14px; border-radius: 2px; flex: none; }
+.bi-rank-row {
+    display: flex;
+    align-items: center;
+    padding: 15px 18px;
+    border-bottom: 1px solid var(--bi-line);
+    transition: background-color 0.15s;
+}
+.bi-rank-row:hover { background: var(--bi-hover); }
+.bi-rank-row.is-loss { background: color-mix(in srgb, var(--bi-bad) 6%, var(--bi-panel)); box-shadow: inset 3px 0 0 var(--bi-bad); }
+.bi-rank-no {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--bi-ink-4);
+    background: var(--bi-sunken);
+    font-variant-numeric: tabular-nums;
+}
+.bi-rank-no.is-top { color: var(--bi-ink); font-weight: 700; background: color-mix(in srgb, var(--bi-ink) 10%, transparent); }
+.bi-rank-name { font-weight: 600; color: var(--bi-ink); font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bi-rank-val { font-size: 22px; font-weight: 700; color: var(--bi-ink); font-variant-numeric: tabular-nums; }
+.bi-rank-val.is-loss { color: var(--bi-bad-ink); }
+.bi-rank-week { font-size: 15px; color: var(--bi-ink-3); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.bi-rank-muted { color: var(--bi-ink-4); font-size: 15px; }
+.bi-rank-meta { font-size: 14px; color: var(--bi-ink-3); font-weight: 500; font-variant-numeric: tabular-nums; }
+.bi-rank-rate { font-weight: 700; font-size: 19px; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--bi-ink); }
+.bi-rank-rate.is-good { color: var(--bi-good-ink); }
+.bi-rank-rate.is-warn { color: var(--bi-warn-ink); }
+.bi-rank-rate.is-bad { color: var(--bi-bad-ink); }
+.bi-rank-bar { height: 3px; background: var(--bi-sunken); border-radius: 2px; margin-top: 3px; overflow: hidden; }
+.bi-rank-bar > i { display: block; height: 100%; border-radius: 2px; background: var(--bi-ink-4); }
+.bi-rank-bar > i.is-good { background: var(--bi-good); }
+.bi-rank-bar > i.is-info { background: var(--bi-info); }
+.bi-rank-bar > i.is-bad { background: var(--bi-bad); }
+.bi-country-chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.bi-country-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 5px;
+    border: 1px solid var(--bi-line);
+    border-radius: 4px;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--bi-ink-3);
+}
+.bi-country-chip i { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+
+/* 指标数字色（2026-09-24 用户定：销售额蓝 / 利润红 / 销量绿，数字本身也按这个上色）。
+   放在文件末尾并带上组件类，保证压过 .bi-kpi-value / .bi-rank-val 的正文色。 */
+.bi-val-sales,
+.metric-value.bi-val-sales,
+.bi-kpi-value.bi-val-sales,
+.bi-rank-val.bi-val-sales { color: var(--bi-sales-ink); }
+.bi-val-profit,
+.metric-value.bi-val-profit,
+.bi-kpi-value.bi-val-profit,
+.bi-rank-val.bi-val-profit { color: var(--bi-profit-ink); }
+.bi-val-units,
+.metric-value.bi-val-units,
+.bi-kpi-value.bi-val-units,
+.bi-rank-val.bi-val-units { color: var(--bi-units-ink); }
+
+/* 纪录徽章留在正文流中，单独占行；窄卡片也不覆盖近七日说明。 */
+.ph-personal-progress { width: 100%; font-size: 14px; color: var(--bi-ink); }
+.ph-personal-progress > strong { display: block; line-height: 1.6; }
+.ph-progress-person { padding: .75em 0; border-bottom: 1px solid var(--bi-line); }
+.ph-progress-date { color: var(--bi-ink-3); font-size: 13.5px; margin-top: .25em; }
+.ph-progress-metric { display: flex; justify-content: space-between; gap: .5em; margin-top: .5em; font-variant-numeric: tabular-nums; }
+.ph-progress-track { background: var(--bi-sunken); height: .3em; border-radius: 1em; margin-top: .25em; overflow: hidden; }
+.ph-progress-track i { display: block; height: 100%; background: currentColor; border-radius: inherit; }
+.ph-site-count { background: var(--bi-sunken); color: var(--bi-ink-2); padding: .15em .5em; border-radius: 1em; font-size: 13.5px; display: inline-block; }
+.bi-kpi { position: relative; }
+.bi-kpi-context {
+    margin-top: 2px;
+    font-size: 15px;
+    color: var(--bi-ink-3);
+    font-variant-numeric: tabular-nums;
+}
+.bi-kpi-context .bi-kpi-sep { margin: 0 7px; color: var(--bi-line-strong); }
+#merged-kpi-row .bi-kpi .record-badge,
+#merged-kpi-row .bi-kpi .record-history-badge {
+    position: static;
+    margin-top: .5em;
+    font-size: 13px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+}
+/* 销售密度只有一个数字：少占一点宽度，把空间让给三张主指标卡；
+   「团队平均」贴卡片底部，与左边三张卡的最后一行对齐，不留一块孤立的空白 */
+#merged-kpi-row #kpi-density { flex: 0.72; }
+#merged-kpi-row #kpi-density .bi-kpi-foot { margin-top: auto; }
+
+/* 经营驾驶舱「趋势与分布分析」首行：各运营销量 / 销售额 / 利润占比合并排名表（2026-09-24 方案 B）。
+   每人一行，三项并排；条形以该项第一名为满格，数字按指标色，#n 是这个人在该项上的名次。 */
+.bi-share-totals {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: 6px 26px;
+    margin: 10px 0 12px;
+    padding: 8px 16px;
+    background: var(--bi-sunken);
+    border: 1px solid var(--bi-line);
+    border-radius: var(--bi-radius);
+    font-size: 15px;
+    color: var(--bi-ink-3);
+    font-variant-numeric: tabular-nums;
+}
+.bi-share-totals .bi-dot { margin-right: 6px; }
+.bi-share-totals b { margin-left: 6px; font-size: 19px; font-weight: 700; }
+.bi-share-table {
+    width: 100%;
+    min-width: 960px;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+.bi-share-col-rank { width: 64px; }
+.bi-share-col-name { width: 132px; }
+.bi-share-table th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 10px 12px;
+    background: var(--bi-sunken);
+    border-bottom: 1px solid var(--bi-line);
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--bi-ink-3);
+    text-align: left;
+    white-space: nowrap;
+}
+.bi-share-table th.bi-share-mh { text-align: center; }
+.bi-share-table th.is-sorted { color: var(--bi-ink); }
+.bi-share-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.bi-share-sort:hover { background: color-mix(in srgb, var(--bi-ink) 6%, transparent); }
+.bi-share-sort:focus-visible { outline: 2px solid var(--bi-brand); outline-offset: 2px; }
+.bi-share-arrow { font-size: 11px; visibility: hidden; }
+.bi-share-table th.is-sorted .bi-share-arrow { visibility: visible; }
+.bi-share-table td {
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--bi-line);
+    vertical-align: middle;
+}
+.bi-share-table tbody tr:hover td { background: var(--bi-hover); }
+.bi-share-table td.is-sorted { background: color-mix(in srgb, var(--bi-ink) 2.5%, transparent); }
+.bi-share-rank { padding-left: 16px !important; }
+.bi-share-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--bi-ink-2);
+}
+.bi-share-cell {
+    display: grid;
+    grid-template-columns: minmax(48px, 1fr) minmax(86px, auto) 62px 40px;
+    align-items: center;
+    column-gap: 10px;
+}
+.bi-share-track { height: 8px; border-radius: 3px; background: var(--bi-sunken); overflow: hidden; }
+.bi-share-track i { display: block; height: 100%; border-radius: 3px; }
+.bi-share-track i.is-sales { background: var(--bi-sales); }
+.bi-share-track i.is-units { background: var(--bi-units); }
+.bi-share-track i.is-profit { background: var(--bi-profit); }
+.bi-share-val { text-align: right; white-space: nowrap; font-size: 16px; font-weight: 700; }
+.bi-share-val.is-loss { color: var(--bi-bad-ink); }
+.bi-share-pct { text-align: right; font-size: 14px; color: var(--bi-ink-3); }
+.bi-share-mrank { text-align: right; font-size: 13.5px; color: var(--bi-ink-4); }
+.bi-share-empty { grid-column: 1 / -1; text-align: center; color: var(--bi-ink-4); }
+.bi-share-none { padding: 28px 12px !important; text-align: center; color: var(--bi-ink-4); font-size: 15px; }
+/* 窄屏：表格在卡片内横向滚动（此时表头不再吸顶，属正常） */
+@media (max-width: 1023px) {
+    .bi-share-scroll { overflow-x: auto; }
+}

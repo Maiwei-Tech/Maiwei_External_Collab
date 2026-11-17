@@ -1,0 +1,19 @@
+.aw-qc-materials { margin: 10px 0; font: inherit; font-size: var(--text-base, 1rem); color: var(--color-text); }
+.aw-qc-materials summary { cursor: pointer; color: var(--color-accent); }
+.aw-qc-results { display: grid; gap: 12px; margin-top: 8px; }
+.aw-qc-results section { min-width: 0; }
+.aw-qc-results p { margin-bottom: 8px; overflow-wrap: anywhere; }
+.aw-qc-materials .detail-image-strip { display: flex; flex-wrap: wrap; gap: 8px; }
+.aw-qc-materials .qc-image-button { position: relative; flex: 0 0 104px; width: 104px; height: 104px; padding: 0; overflow: hidden; border: 1px solid var(--color-border-strong); border-radius: var(--radius-xs); background: var(--color-bg-elevated); color: var(--color-text); font: inherit; cursor: zoom-in; }
+.aw-qc-materials .qc-image-button img { width: 100%; height: 100%; object-fit: contain; }
+.aw-qc-materials .qc-image-button span { position: absolute; right: 4px; bottom: 2px; padding: 0 4px; background: var(--color-bg-elevated); }
+.aw-qc-materials .qc-image-button:focus-visible { outline: 2px solid var(--color-accent); }
+.aw-qc-materials .qc-image-status { display: block; padding: 8px; font: inherit; }
+.aw-qc-materials .qc-image-status:empty, .aw-qc-materials [hidden], .qc-image-viewer [hidden] { display: none !important; }
+.qc-image-viewer { position: fixed; inset: 0; z-index: 10020; display: flex; align-items: center; justify-content: center; background: var(--color-text); color: var(--color-bg-elevated); }
+.qc-image-viewer img { max-width: 85vw; max-height: 85vh; object-fit: contain; }
+.qc-image-viewer button { position: absolute; padding: 12px; border: 1px solid currentColor; border-radius: var(--radius-xs); background: var(--color-text); color: inherit; font: inherit; cursor: pointer; }
+.qc-image-viewer .image-viewer-close { top: 12px; right: 12px; }
+.qc-image-viewer .prev { left: 12px; }
+.qc-image-viewer .next { right: 12px; }
+.qc-image-viewer .image-viewer-counter { position: absolute; bottom: 12px; }

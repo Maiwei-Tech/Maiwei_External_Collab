@@ -1,0 +1,50 @@
+/* Local BI worklist: inherits BI tokens; never styles neighbouring dashboards. */
+#puhuo-supply-alerts { height:auto; margin-top:16px; padding:20px; font-size:inherit; }
+#puhuo-supply-alerts .supply-header,
+#puhuo-supply-alerts .supply-trial-bar,
+#puhuo-supply-alerts .supply-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+#puhuo-supply-alerts .card-title { margin:0; text-align:left; }
+#puhuo-supply-alerts .supply-subtitle { margin:4px 0 0; color:var(--bi-ink-3); font-size:inherit; }
+#puhuo-supply-alerts .sales-trend-switch { display:inline-flex; max-width:100%; flex-wrap:wrap; margin:16px 0 12px; }
+#puhuo-supply-alerts button { font:inherit; font-weight:600; min-height:36px; }
+#puhuo-supply-alerts .btn-refresh { color:var(--bi-ink-2); border:1px solid var(--bi-line-strong); background:var(--bi-panel); border-radius:var(--bi-radius); padding:6px 12px; cursor:pointer; }
+#puhuo-supply-alerts .btn-refresh:hover:not(:disabled) { background:var(--bi-hover); border-color:var(--bi-ink-3); }
+#puhuo-supply-alerts button:disabled { opacity:.45; cursor:not-allowed; }
+#puhuo-supply-alerts button:focus-visible,
+#puhuo-supply-alerts summary:focus-visible { outline:2px solid var(--bi-info); outline-offset:3px; }
+#puhuo-supply-alerts [hidden] { display:none !important; }
+#puhuo-supply-alerts .supply-trial-bar { padding:10px 12px; border:1px solid var(--bi-line); border-radius:var(--bi-radius); background:var(--bi-hover); margin-bottom:12px; }
+#supply-trial-note { flex:1; min-width:220px; margin:0; color:var(--bi-ink-3); line-height:1.6; }
+#supply-action-status:empty { display:none; }
+#supply-action-status { flex-basis:100%; color:var(--bi-ink-2); }
+#supply-meta { color:var(--bi-ink-3); line-height:1.6; margin:8px 0 12px; }
+#puhuo-supply-alerts .supply-table-wrap { overflow:auto; border:1px solid var(--bi-line); border-radius:var(--bi-radius); }
+#puhuo-supply-alerts .supply-table { width:100%; min-width:1100px; border-collapse:collapse; table-layout:fixed; font:inherit; text-align:left; }
+#puhuo-supply-alerts .supply-table th { padding:12px; background:var(--bi-sunken); color:var(--bi-ink-3); font-weight:600; text-align:left; white-space:nowrap; border-bottom:1px solid var(--bi-line); }
+#puhuo-supply-alerts .supply-table td { padding:16px 12px; vertical-align:top; line-height:1.6; border-bottom:1px solid var(--bi-line); overflow-wrap:anywhere; }
+#puhuo-supply-alerts .supply-table tr:last-child td { border-bottom:0; }
+#puhuo-supply-alerts .supply-table tbody tr:hover { background:var(--bi-hover); }
+#puhuo-supply-alerts .supply-table th:nth-child(1) { width:18%; }
+#puhuo-supply-alerts .supply-table th:nth-child(2) { width:10%; }
+#puhuo-supply-alerts .supply-table th:nth-child(3) { width:13%; }
+#puhuo-supply-alerts .supply-table th:nth-child(4) { width:18%; }
+#puhuo-supply-alerts .supply-table th:nth-child(5) { width:11%; }
+#puhuo-supply-alerts .supply-table th:nth-child(6) { width:12%; }
+#puhuo-supply-alerts .supply-table th:nth-child(7) { width:18%; }
+#puhuo-supply-alerts .supply-primary { display:block; font-weight:600; color:var(--bi-ink); }
+#puhuo-supply-alerts .supply-secondary { display:block; color:var(--bi-ink-3); margin-top:4px; }
+#puhuo-supply-alerts .supply-status .supply-primary { display:inline-block; padding:2px 8px; border-radius:var(--bi-radius); color:var(--bi-warn-ink); background:var(--bi-warn-soft); }
+#puhuo-supply-alerts .supply-status.is-danger .supply-primary { color:var(--bi-bad-ink); background:var(--bi-bad-soft); }
+#puhuo-supply-alerts .supply-days { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; margin-bottom:6px; }
+#puhuo-supply-alerts .supply-day { text-align:center; padding:3px 0; border-radius:calc(var(--bi-radius)/2); background:var(--bi-sunken); color:var(--bi-units-ink); font-variant-numeric:tabular-nums; }
+#puhuo-supply-alerts .supply-day.is-unknown { color:var(--bi-ink-3); }
+#puhuo-supply-alerts td .btn-refresh { display:block; margin-top:10px; }
+#puhuo-supply-alerts .supply-footer { margin-top:14px; color:var(--bi-ink-3); }
+#puhuo-supply-alerts .supply-pagination { display:flex; align-items:center; gap:12px; margin-left:auto; }
+#puhuo-supply-alerts .supply-rules { margin-top:14px; color:var(--bi-ink-3); line-height:1.7; }
+#puhuo-supply-alerts .supply-rules summary { cursor:pointer; width:fit-content; }
+#puhuo-supply-alerts .supply-rules p { margin:10px 0 0; padding:12px; background:var(--bi-hover); border-radius:var(--bi-radius); }
+@media (max-width:700px) {
+  #puhuo-supply-alerts { padding:14px; }
+  #puhuo-supply-alerts .supply-pagination { margin-left:0; flex-wrap:wrap; }
+}

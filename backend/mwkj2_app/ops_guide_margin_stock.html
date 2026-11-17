@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AI 铺货广告大脑 · 库存毛利预警 daily</title>
+<style>
+  :root {
+    --bg-grad: linear-gradient(165deg, #eaf0fc 0%, #dde6f7 55%, #c9d6f0 100%);
+    --primary: #2664ff;
+    --primary-dark: #1a4cd8;
+    --purple: #7b5ce6;
+    --green: #14a86a;
+    --orange: #ff8a2e;
+    --red: #e94c4c;
+    --gold: #d39a1c;
+    --ink: #1d2a4d;
+    --ink-2: #4a5680;
+    --ink-3: #8893b3;
+    --card-bg: #ffffff;
+    --shadow: 0 8px 28px -10px rgba(38, 100, 255, .18);
+    --shadow-lg: 0 20px 50px -22px rgba(38, 100, 255, .28);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg-grad);
+    font-family: 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--ink);
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 48px 56px 80px;
+  }
+
+  /* ─── Header ─── */
+  .top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 32px;
+    margin-bottom: 56px;
+  }
+  .top-left { flex: 1; max-width: 540px; }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(38, 100, 255, .08);
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 500;
+    padding: 8px 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(38, 100, 255, .2);
+    margin-bottom: 28px;
+  }
+  .pill::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--primary);
+  }
+  .lead {
+    color: var(--ink-2);
+    font-size: 18px;
+    margin-bottom: 12px;
+  }
+  h1 {
+    font-size: 48px;
+    line-height: 1.15;
+    margin: 0 0 20px;
+    color: var(--primary);
+    font-weight: 800;
+    letter-spacing: -1px;
+  }
+  .tagline {
+    font-size: 15px;
+    color: var(--ink-3);
+    max-width: 460px;
+  }
+  .accent { color: var(--primary); font-weight: 600; }
+
+  /* ─── Hero card 浮窗 ─── */
+  .hero-card {
+    width: 360px;
+    background: var(--card-bg);
+    border-radius: 16px;
+    box-shadow: var(--shadow-lg);
+    padding: 20px;
+    flex-shrink: 0;
+  }
+  .hero-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+  .hero-head .close { color: var(--ink-3); font-size: 16px; }
+  .hero-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px dashed #e5ebf5;
+  }
+  .hero-row:last-child { border-bottom: none; }
+  .hero-time {
+    background: #f0f4fc;
+    color: var(--ink-2);
+    font-size: 12px;
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-weight: 600;
+    min-width: 50px;
+    text-align: center;
+  }
+  .hero-time.red { background: #fde7e7; color: var(--red); }
+  .hero-time.orange { background: #fff1e1; color: var(--orange); }
+  .hero-time.green { background: #e7f7ee; color: var(--green); }
+  .hero-time.purple { background: #f0eaff; color: var(--purple); }
+  .hero-time.gold { background: #fcf3d8; color: var(--gold); }
+  .hero-body { font-size: 13px; }
+  .hero-body .title { font-weight: 600; color: var(--ink); margin-bottom: 2px; }
+  .hero-body .sub { color: var(--ink-3); font-size: 12px; }
+
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: #ffffff;
+    border-radius: 999px;
+    padding: 8px 16px;
+    box-shadow: var(--shadow);
+    font-size: 13px;
+    color: var(--ink-2);
+    margin-top: 14px;
+  }
+  .status-chip .dot {
+    width: 8px; height: 8px;
+    background: var(--green);
+    border-radius: 50%;
+    box-shadow: 0 0 0 4px rgba(20, 168, 106, .15);
+  }
+
+  /* ─── Section ─── */
+  section { margin-bottom: 48px; }
+  .sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 22px;
+  }
+  .sec-head .left { display: flex; align-items: center; gap: 14px; }
+  .num-badge {
+    background: var(--primary);
+    color: white;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 4px 11px;
+    border-radius: 6px;
+    letter-spacing: 0.5px;
+  }
+  .sec-title { font-size: 22px; font-weight: 700; color: var(--ink); }
+  .sec-aside { color: var(--ink-3); font-size: 13px; }
+
+  /* ─── Card grid ─── */
+  .grid-6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+
+  .card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    padding: 20px 18px;
+    box-shadow: var(--shadow);
+  }
+  .card.tiny { padding: 14px 14px; }
+  .card .icon-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px; height: 26px;
+    background: var(--primary);
+    color: white;
+    border-radius: 50%;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+  .card .icon-num.green { background: var(--green); }
+  .card .icon-num.orange { background: var(--orange); }
+  .card .icon-num.red { background: var(--red); }
+  .card .icon-num.purple { background: var(--purple); }
+  .card .icon-num.gold { background: var(--gold); }
+  .card h3 { margin: 0 0 6px; font-size: 15px; color: var(--ink); font-weight: 700; }
+  .card p { margin: 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.55; }
+  .card .tag {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: rgba(38, 100, 255, .08);
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .card .tag.green { background: rgba(20, 168, 106, .1); color: var(--green); }
+  .card .tag.orange { background: rgba(255, 138, 46, .1); color: var(--orange); }
+  .card .tag.red { background: rgba(233, 76, 76, .1); color: var(--red); }
+  .card .tag.purple { background: rgba(123, 92, 230, .1); color: var(--purple); }
+  .card .tag.gold { background: rgba(211, 154, 28, .1); color: var(--gold); }
+  .card.guide { min-height: 178px; }
+  .card.guide .guide-time {
+    display: inline-flex;
+    margin: 0 0 10px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f6f9ff;
+    border: 1px solid #dce6f7;
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .card.guide p { font-size: 13.5px; color: var(--ink-2); }
+
+  /* ─── KPI 大数 ─── */
+  .kpi-card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    box-shadow: var(--shadow);
+  }
+  .kpi-icon {
+    width: 44px; height: 44px;
+    border-radius: 11px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .kpi-num {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--ink);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .kpi-label { font-size: 12px; color: var(--ink-3); }
+  .kpi-label strong { color: var(--ink-2); font-weight: 600; }
+
+  /* ─── Step flow ─── */
+  .flow-row {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    padding: 22px 24px 24px;
+    box-shadow: var(--shadow);
+  }
+  .flow-row .label {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 14px;
+  }
+  .flow-row .chip-purple {
+    background: rgba(123, 92, 230, .12);
+    color: var(--purple);
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: 600;
+  }
+  .flow-row .chip-orange {
+    background: rgba(255, 138, 46, .12);
+    color: var(--orange);
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: 600;
+  }
+  .flow-row h4 { font-size: 16px; margin: 0; color: var(--ink); }
+  .flow-row .desc { color: var(--ink-3); font-size: 12.5px; margin-bottom: 14px; }
+  .flow-steps {
+    display: flex; align-items: stretch; gap: 8px;
+  }
+  .flow-step {
+    flex: 1;
+    background: #f6f9ff;
+    border-radius: 10px;
+    padding: 12px 14px;
+    position: relative;
+    min-height: 92px;
+  }
+  .flow-step .n {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: white;
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    border: 1.5px solid var(--primary);
+    margin-bottom: 8px;
+  }
+  .flow-step .t { font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+  .flow-step .d { font-size: 11.5px; color: var(--ink-3); line-height: 1.5; }
+  .arrow {
+    display: flex; align-items: center; justify-content: center;
+    color: var(--ink-3); font-size: 18px;
+    padding: 0 2px;
+    flex-shrink: 0;
+  }
+
+  /* ─── 守门人 protect banner ─── */
+  .guard {
+    background: linear-gradient(90deg, #fff7e0 0%, #fdf3d4 100%);
+    border: 1px solid #f0d987;
+    border-radius: var(--radius);
+    padding: 18px 22px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    margin-top: 16px;
+  }
+  .guard .gicon {
+    width: 36px; height: 36px;
+    background: var(--gold);
+    border-radius: 9px;
+    color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .guard .gtxt h4 { margin: 0 0 4px; color: var(--gold); font-size: 14px; font-weight: 700; }
+  .guard .gtxt p { margin: 0; font-size: 12.5px; color: #6b5a18; }
+
+  /* ─── Footer CTA ─── */
+  .cta {
+    text-align: center;
+    margin-top: 70px;
+  }
+  .cta .arrow-up { font-size: 28px; color: var(--primary); margin-bottom: 8px; }
+  .cta .big {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--ink);
+    margin-bottom: 10px;
+  }
+  .cta .big .h-blue { color: var(--primary); }
+  .cta .big .h-purple { color: var(--purple); }
+  .cta .sub { font-size: 13px; color: var(--ink-3); }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ── Header ── -->
+  <div class="top">
+    <div class="top-left">
+      <span class="pill">AI 铺货广告大脑 · 库存毛利预警</span>
+      <div class="lead">系统看 6 段链路 · 你审核 · 一键发货</div>
+      <h1>运营每天<br>就做这 3 件事</h1>
+      <div class="tagline">系统每天 08:35 跑全 puhuo <span class="accent">1144 ASIN</span>，识别 EMERGENCY / CATCH_UP / SHIP_NOW / BUY_NOW / REORDER 五档信号，推到你飞书。你只看红黄两色 + 一键回应</div>
+    </div>
+
+    <!-- 飞书卡片 mock -->
+    <div class="hero-card">
+      <div class="hero-head"><span>今日 · 2026-05-19 · 演示人员008</span><span class="close">×</span></div>
+      <div class="hero-row">
+        <div class="hero-time red">EMER</div>
+        <div class="hero-body">
+          <div class="title">🚨 紧急保库存 — 6 个 ASIN</div>
+          <div class="sub">FBA 1.9-6d 见底 · 关广告 + 涨价</div>
+        </div>
+      </div>
+      <div class="hero-row">
+        <div class="hero-time gold">CATCH</div>
+        <div class="hero-body">
+          <div class="title">🟡 入库计划拖延 — 3 个</div>
+          <div class="sub">B0DEMO716B 已建 130 件 · 拖延 6d</div>
+        </div>
+      </div>
+      <div class="hero-row">
+        <div class="hero-time orange">SHIP</div>
+        <div class="hero-body">
+          <div class="title">🟠 本地仓发货 — 2 个</div>
+          <div class="sub">cangku 有现货 · 24h 内 ship</div>
+        </div>
+      </div>
+      <div class="hero-row">
+        <div class="hero-time green">BUY</div>
+        <div class="hero-body">
+          <div class="title">🟢 立刻下采购 — 2 个</div>
+          <div class="sub">PO 排空 · 31d 周期回补</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="status-chip"><span class="dot"></span>系统运行中 · 23 张 DM 今日已送达 · 0 失败</div>
+
+  <!-- ── 01 ── -->
+  <section style="margin-top:48px;">
+    <div class="sec-head">
+      <div class="left">
+        <span class="num-badge">01</span>
+        <span class="sec-title">系统每天替你看 6 段链路</span>
+      </div>
+      <span class="sec-aside">采购 → 本地仓 → 在途 → 接收 → FBA → 拖延信号</span>
+    </div>
+    <div class="grid-6">
+      <div class="card tiny">
+        <div class="icon-num">1</div>
+        <h3>采购在途</h3>
+        <p>已下 PO 未到本地仓 · 7d 周期</p>
+        <span class="tag">cangku.quantity_receive</span>
+      </div>
+      <div class="card tiny">
+        <div class="icon-num green">2</div>
+        <h3>本地仓现货</h3>
+        <p>5 仓 SUM · 跨 SKU 去重</p>
+        <span class="tag green">product_valid_num</span>
+      </div>
+      <div class="card tiny">
+        <div class="icon-num gold">3</div>
+        <h3>入库计划未发</h3>
+        <p>已建计划但运营没发 · ⭐ 拖延</p>
+        <span class="tag gold">working ≥ 3d</span>
+      </div>
+      <div class="card tiny">
+        <div class="icon-num orange">4</div>
+        <h3>空派在途</h3>
+        <p>本地仓 → Amazon · 17d</p>
+        <span class="tag orange">inbound_shipped</span>
+      </div>
+      <div class="card tiny">
+        <div class="icon-num purple">5</div>
+        <h3>Amazon 接收</h3>
+        <p>到仓 → 上架 · 7d</p>
+        <span class="tag purple">inbound_receiving</span>
+      </div>
+      <div class="card tiny">
+        <div class="icon-num red">6</div>
+        <h3>FBA 可售</h3>
+        <p>真实卖货库存 · DoC = / 日均</p>
+        <span class="tag red">fulfillable_qty</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 02 ── -->
+  <section>
+    <div class="sec-head">
+      <div class="left">
+        <span class="num-badge">02</span>
+        <span class="sec-title">系统每天替你算 3 套分级</span>
+      </div>
+      <span class="sec-aside">商业潜力 × 库存风险 × 补货动作</span>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="icon-num">A</div>
+        <h3>🏆 商品等级 S/A/B/C/D</h3>
+        <p>90d S 值 + 90d USD 销售额 + 30d 毛利率 三条件并集 → 5 站点查表</p>
+        <span class="tag">UK/DE/FR/IT/ES/AU</span>
+      </div>
+      <div class="card">
+        <div class="icon-num orange">B</div>
+        <h3>📦 库存信号 7-tier</h3>
+        <p>OUT_OF_STOCK / URGENT / RISK / THIN / NEG_MARGIN / OK / HEALTHY · 自动评级</p>
+        <span class="tag orange">7 档自动评级</span>
+      </div>
+      <div class="card">
+        <div class="icon-num red">C</div>
+        <h3>🎯 补货动作 6-tier</h3>
+        <p>EMERGENCY / CATCH_UP / SHIP_NOW / BUY_NOW / REORDER / HOLD · 全链路 lead time 推导</p>
+        <span class="tag red">6 档行动信号</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 03 ── -->
+  <section>
+    <div class="sec-head">
+      <div class="left">
+        <span class="num-badge">03</span>
+        <span class="sec-title">运营每天就做这 3 件事</span>
+      </div>
+      <span class="sec-aside">看卡 · 取文件 · 走动作</span>
+    </div>
+
+    <!-- ─ Step 1 看卡 ─ -->
+    <div class="flow-row" style="margin-bottom:14px;">
+      <div class="label">
+        <span class="chip-orange">事 1 · 5 分钟</span>
+        <h4>打开飞书卡片，从 上 往下扫</h4>
+      </div>
+      <div class="desc">系统按 EMERGENCY → CATCH_UP → SHIP_NOW → BUY_NOW → REORDER 排好序了 · 红色最紧</div>
+      <div class="flow-steps">
+        <div class="flow-step"><div class="n">1</div><div class="t">先看 🚨 EMERGENCY</div><div class="d">FBA &lt; 7d 见底 · 必须当天处理</div></div>
+        <div class="arrow">→</div>
+        <div class="flow-step"><div class="n">2</div><div class="t">再看 🟡 CATCH_UP</div><div class="d">已建计划没发 · 联系仓库催发</div></div>
+        <div class="arrow">→</div>
+        <div class="flow-step"><div class="n">3</div><div class="t">再看 🟠 SHIP_NOW</div><div class="d">本地仓有货 · 24h 内 ship 到 FBA</div></div>
+        <div class="arrow">→</div>
+        <div class="flow-step"><div class="n">4</div><div class="t">最后看 🟢🔵</div><div class="d">BUY_NOW / REORDER · 当周下单即可</div></div>
+      </div>
+    </div>
+
+    <!-- ─ Step 2 取文件 ─ -->
+    <div class="flow-row" style="margin-bottom:14px;">
+      <div class="label">
+        <span class="chip-purple">事 2 · 2 分钟</span>
+        <h4>去 NAS 取 Excel + 计划书</h4>
+      </div>
+      <div class="desc">每个 ASIN 一份 .md 计划书（生命周期 + 14d 销售/广告/库存表）· 每店一份 .xlsx 31 列汇总</div>
+      <div class="flow-steps">
+        <div class="flow-step"><div class="n">1</div><div class="t">打开 NAS 路径</div><div class="d">运营 NAS · 卡片末尾给路径</div></div>
+        <div class="arrow">→</div>
+        <div class="flow-step"><div class="n">2</div><div class="t">看 xlsx 排序</div><div class="d">商品等级 S→A→B→C→D · 等级第 1 列</div></div>
+        <div class="arrow">→</div>
+        <div class="flow-step"><div class="n">3</div><div class="t">看建议价 + 当前价</div><div class="d">建议涨价 / 降 bid 都给好了</div></div>
+        <div class="arrow">→</div>
+        <div class="flow-step"><div class="n">4</div><div class="t">需要时打开 .md</div><div class="d">某 ASIN 看历史趋势</div></div>
+      </div>
+    </div>
+
+    <!-- ─ Step 3 走动作 ─ -->
+    <div class="flow-row">
+      <div class="label">
+        <span class="chip-orange">事 3 · 10-30 分钟</span>
+        <h4>按 6 档补货动作走亚马逊后台</h4>
+      </div>
+      <div class="desc">每档对应明确的运营动作 · 没把握的 @演示人员049</div>
+      <div class="flow-steps">
+        <div class="flow-step" style="background:#fde7e7;"><div class="n" style="border-color:var(--red);color:var(--red);">🚨</div><div class="t">EMERGENCY</div><div class="d">关广告 + 涨价 5-10% · 保库存吃自然单</div></div>
+        <div class="flow-step" style="background:#fcf3d8;"><div class="n" style="border-color:var(--gold);color:var(--gold);">🟡</div><div class="t">CATCH_UP</div><div class="d">联系仓库尽快发出 working · @客服 @采购</div></div>
+        <div class="flow-step" style="background:#fff1e1;"><div class="n" style="border-color:var(--orange);color:var(--orange);">🟠</div><div class="t">SHIP_NOW</div><div class="d">从本地仓创建 FBA 入库计划 · 当天</div></div>
+        <div class="flow-step" style="background:#e7f7ee;"><div class="n" style="border-color:var(--green);color:var(--green);">🟢</div><div class="t">BUY_NOW</div><div class="d">领星 ERP 下采购单 · 当天</div></div>
+        <div class="flow-step" style="background:#eef3ff;"><div class="n" style="border-color:var(--primary);color:var(--primary);">🔵</div><div class="t">REORDER</div><div class="d">PO 排空 · 本周内补单</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 04 实盘 ── -->
+  <section>
+    <div class="sec-head">
+      <div class="left">
+        <span class="num-badge">04</span>
+        <span class="sec-title">今天 08:35 真实跑出来的数</span>
+      </div>
+      <span class="sec-aside">实盘 · 不是演示</span>
+    </div>
+    <div class="grid-4">
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:#fde7e7;color:var(--red);">🚨</div>
+        <div><div class="kpi-num">501</div><div class="kpi-label">个 ASIN <strong>触发预警</strong><br>占 全 puhuo 44%</div></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:#fcf3d8;color:var(--gold);">⏰</div>
+        <div><div class="kpi-num">3</div><div class="kpi-label">个 ASIN <strong>入库拖延</strong><br>最久 15d 未发</div></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:#eef3ff;color:var(--primary);">📨</div>
+        <div><div class="kpi-num">23</div><div class="kpi-label">张 飞书 DM <strong>已送达</strong><br>11 运营 + 演示人员049</div></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:#e7f7ee;color:var(--green);">📁</div>
+        <div><div class="kpi-num">501</div><div class="kpi-label">份 .md 计划书<br><strong>+ 15 份店汇总 xlsx</strong></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 05 广告定时任务 ── -->
+  <section>
+    <div class="sec-head">
+      <div class="left">
+        <span class="num-badge">05</span>
+        <span class="sec-title">广告定时任务，每天帮你看这些</span>
+      </div>
+      <span class="sec-aside">mwkj2 主项目继续执行 · 门户看板负责汇总分析</span>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:18px;">
+      <div class="card guide">
+        <div class="icon-num red">1</div>
+        <h3>竞价护栏</h3>
+        <div class="guide-time">时间：每天 08:10</div>
+        <p>每天先扫广告花费、销售额、ACOS、点击/订单和商品等级，把 ASIN 分成高 ACOS、有点击无订单、偏低竞价、调价观察期。</p>
+        <span class="tag red">BidRiskGuardScheduler · 08:10</span>
+      </div>
+      <div class="card guide">
+        <div class="icon-num orange">2</div>
+        <h3>否词与补跑</h3>
+        <div class="guide-time">时间：每天 08:00 / 11:00</div>
+        <p>自动找 3 天有花费但无转化的搜索词；上午补跑只补漏，不重复执行。看到异常，先查同一 ASIN 是否已进“已参与BI统计的广告”。</p>
+        <span class="tag orange">NegativeAuto3d · MorningRetry</span>
+      </div>
+      <div class="card guide">
+        <div class="icon-num gold">3</div>
+        <h3>库存联动广告</h3>
+        <div class="guide-time">时间：每天 08:30 / 09:30 / 09:35</div>
+        <p>库存紧张时先保护可售天数，恢复后再看广告是否该重启。低库存关停、库存恢复任务仍由 mwkj2 主项目保留日志，判断以合并后的库存提醒为准。</p>
+        <span class="tag gold">StockGuard · AdLowStockPause</span>
+      </div>
+      <div class="card guide">
+        <div class="icon-num green">4</div>
+        <h3>新品 AUTO 调价</h3>
+        <div class="guide-time">时间：每天 09:30</div>
+        <p>新品保护期内不激进调价；过保护期后结合点击、转化、CPC 与建议竞价，给出“降竞价 / 提高竞价 / 继续观察”。</p>
+        <span class="tag green">NewArrivalBidAdjust · 09:30</span>
+      </div>
+      <div class="card guide">
+        <div class="icon-num">5</div>
+        <h3>新品创建广告</h3>
+        <div class="guide-time">时间：每天 08:40 / 12:10 / 23:00，补漏 09:45</div>
+        <p>按新品监控池生成广告 Bulk 候选，早/午/晚分批处理；09:45 补近 4 天漏跑，避免新品已经上架但广告没有及时入池。</p>
+        <span class="tag">NewArrivalCreate · Backfill</span>
+      </div>
+      <div class="card guide">
+        <div class="icon-num purple">6</div>
+        <h3>A85 共创闭环</h3>
+        <div class="guide-time">时间：每天 09:40（审批执行每小时 :15）</div>
+        <p>DEMO-EFAB-UK 每天 09:40 跑全店共创闭环：先执行已批准/兜底动作，再扫描新机会入池；审批执行器每小时 :15 处理已批准 GO 行。</p>
+        <span class="tag purple">A85Optimizer · A85Approval</span>
+      </div>
+      <div class="card guide">
+        <div class="icon-num gold">7</div>
+        <h3>周一广告复盘</h3>
+        <div class="guide-time">时间：周一 09:00 / 09:10</div>
+        <p>周一汇总 ABA、铺货分析、AUTO 提词和广告周备份。它解决“本周该推广什么、该否什么、哪些词值得转 Exact”。</p>
+        <span class="tag gold">WeeklyAnalyzer · AutoPromote</span>
+      </div>
+    </div>
+
+    <div class="flow-row">
+      <div class="label">
+        <span class="chip-purple">广告排查顺序</span>
+        <h4>不要先猜脚本，先把证据链对上</h4>
+      </div>
+      <div class="desc">广告看板中的 SKU 右侧详情已经把处理建议、BI 统计广告、竞价参考和竞价建议放在一起；按下面顺序核对，最快定位“为什么它被建议处理”。</div>
+      <div class="flow-steps">
+        <div class="flow-step"><div class="n">1</div><div class="t">先看广告概览</div><div class="d">确认店铺、运营、日期范围和风险标签是否正确</div></div>
+        <div class="arrow">→</div>
+        <div class="flow-step"><div class="n">2</div><div class="t">点 SKU 右侧详情</div><div class="d">对 campaign / ad group / ad ID，区分已参与统计和后台候选</div></div>
+        <div class="arrow">→</div>
+        <div class="flow-step"><div class="n">3</div><div class="t">看处理建议</div><div class="d">先按降竞价、提竞价、暂停否词或继续观察执行，再把竞价参考当证据核对</div></div>
+        <div class="arrow">→</div>
+        <div class="flow-step"><div class="n">4</div><div class="t">再查任务日志</div><div class="d">只把 mwkj2 主项目任务日志当证据，不在门户重复触发写广告</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 守门人 ── -->
+  <div class="guard">
+    <div class="gicon">⚖</div>
+    <div class="gtxt">
+      <h4>守门人 · 5 道保护</h4>
+      <p>
+        ① 系统不动你的售价（建议价仅 DM 给）　·　② API 写入默认 OFF（你拍板才生效）　·　③ 节日词 / 黑名单永不调价　·　④ 新品 14 天保护期免调　·　⑤ 同一 ASIN 一天只推 1 次防刷屏
+      </p>
+    </div>
+  </div>
+
+  <!-- ── CTA ── -->
+  <div class="cta">
+    <div class="arrow-up">↑</div>
+    <div class="big">让库存补货决策，从 <span class="h-blue">凭感觉</span>，升级为 <span class="h-purple">看 6 段链路</span></div>
+    <div class="sub">系统每天 08:35 自动跑 · 紧急情况飞书第一时间通知你和上级 · 你专心做选品和决策</div>
+  </div>
+
+</div>
+</body>
+</html>

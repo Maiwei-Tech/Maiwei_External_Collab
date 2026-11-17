@@ -1,0 +1,12 @@
+.aw-delivery-time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 10px 0; color: var(--color-text); font-size: 14px; line-height: 1.6; border-top: 1px solid var(--color-border); }
+.aw-delivery-time > span { color: var(--color-text-sec); }
+.aw-delivery-time time { font-weight: 600; font-variant-numeric: tabular-nums; }
+.aw-assign-card > .aw-delivery-time { margin: 0 10px; }
+.bulk-bar .aw-bulk-due { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 14px; }
+.aw-group-due-hint { color: var(--color-text-sec); font-size: 14px; line-height: 1.6; }
+.artwork-sched-row > span { font-size: 14px; }
+.artwork-decision > .artwork-sched-row { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 6px; }
+.artwork-sched-row > .artwork-urgent { grid-column: 2; grid-row: 1; }
+.artwork-sched-row input[type="datetime-local"] { grid-column: 1 / -1; grid-row: 2; }
+.artwork-sched-row input[type="datetime-local"] { width: 100%; min-width: 0; max-width: 100%; padding: 4px 6px; font-size: 14px; color: var(--color-text); background: var(--color-bg-elevated); border: 1px solid var(--color-border-strong); border-radius: var(--radius-xs); }
+.artwork-sched-row input[type="datetime-local"]:disabled { color: var(--color-text-tertiary); background: var(--color-bg); }

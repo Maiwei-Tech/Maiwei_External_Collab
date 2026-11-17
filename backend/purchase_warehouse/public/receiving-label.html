@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>内部收货箱标签</title>
+<link rel="stylesheet" href="./portal-tokens.css?v=5">
+<style>
+:root{--text-base:14px;--text-lg:18px;--text-xl:24px;--radius-control:8px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:var(--text-base)/1.6 sans-serif}main{max-width:520px;margin:auto;padding:20px}h1{font-size:var(--text-lg)}p{overflow-wrap:anywhere}button,a{font:inherit;min-height:44px}button{padding:8px 16px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--brand);color:var(--card);cursor:pointer}button:disabled{opacity:.5;cursor:default}.label{background:var(--card);border:1px solid var(--line);padding:16px;margin-top:16px;text-align:center}.number{font-size:var(--text-lg);font-weight:700;word-break:break-all}#qr svg{width:50mm;height:50mm;max-width:100%}#status{color:var(--ink2)}.screen-only a{color:var(--brand-d)}
+@page{size:100mm 100mm;margin:5mm}@media print{body{background:var(--card)}main{padding:0;max-width:none}.screen-only{display:none}.label{border:0;padding:0;margin:0;break-inside:avoid}.number{font-size:var(--text-lg)}}
+</style></head><body><main><div class="screen-only"><h1>内部收货箱标签</h1><p>打印后贴在当前这一箱。重打仍是同一个箱号，不会新建收货记录。</p><p>手机不能打印时，在连接标签机的电脑上打开质检工作台，输入下方箱号，打开同一箱后打印。不要再次登记。</p><p id="status" role="status">正在读取原收货记录…</p><button id="print" type="button" disabled>打印这箱标签</button><p><a href="./qc-workbench.html">返回质检工作台</a></p></div><div class="label" id="label" hidden><b>内部收货箱号 · 非快递运单</b><div id="qr"></div><div class="number" id="number"></div><p id="place"></p></div></main>
+<script src="/js/auth-helper.js"></script><script src="./lib/zxing-browser.min.js"></script>
+<script>
+(async()=>{
+const status=document.getElementById('status'), button=document.getElementById('print');
+try{
+  const id=new URLSearchParams(location.search).get('package');
+  if(!/^\d+$/.test(id||'')) throw new Error('缺少收货记录，请从原箱的“打印收货标签”重新打开。');
+  const response=await fetch('/api/purchase-warehouse/receiving/packages/'+id+'/internal-label',{credentials:'include'});
+  const data=await response.json();
+  if(!response.ok) throw new Error(typeof data.detail==='string'?data.detail:'无法读取标签，请返回原箱重试。');
+  if(!/^MWRC[A-F0-9]{14}$/.test(data.logistics_no||'')) throw new Error('这条记录不是内部收货箱号，未生成标签。');
+  const writer=new ZXingBrowser.BrowserQRCodeSvgWriter();
+  document.getElementById('qr').appendChild(writer.write(data.logistics_no,1000,1000));
+  document.getElementById('number').textContent=data.logistics_no;
+  document.getElementById('place').textContent='收货位置：'+(data.staging_location||'未记录');
+  document.getElementById('label').hidden=false; button.disabled=false;
+  status.textContent='核对箱号并贴到当前箱。打印失败可重打本页，不要再次登记。';
+  button.onclick=()=>{try{window.print();}catch(error){status.textContent='当前浏览器无法打印，请在连接标签机的电脑上输入本箱号，打开同一箱打印。不要再次登记。';}};
+}catch(error){status.textContent=error.message;}
+})();
+</script></body></html>

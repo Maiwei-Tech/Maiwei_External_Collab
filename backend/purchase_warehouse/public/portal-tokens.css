@@ -1,0 +1,107 @@
+/* 门户 token 映射 —— receive.html / qc.html 共用
+ *
+ * 这两页是 iframe 里的独立文档,拿不到门户 SPA 的样式表。此文件把 H5 原有的绿色
+ * 调色板重新映射到门户蓝;取值来自 pure-admin-thin/src/style/index.scss(唯一真源)。
+ * 两页的 :root 原本逐字相同,已从各自的页内样式块里删除 —— 这里是唯一定义点。
+ * (link 标签必须排在页内样式块之前:同为 :root 时后者胜,留着原 :root 会静默盖掉整个文件。)
+ *
+ * ⚠ 本文件里不要出现字面量的 style 起始标签(连注释里也不行):stylelint.config.js
+ *   的 overrides[0] 把 css / html / vue 三种扩展名都设成 customSyntax: postcss-html,
+ *   .css 也被当 HTML 解析 —— 注释里出现一个 style 标签,它就从那里起把后文全当 CSS
+ *   读,报 CssSyntaxError 并 exit 2(会卡住 lint-staged 的 pre-commit)。
+ *
+ * 暗色触发条件是 html.dark 类 —— 与门户自身同一个驱动(index.scss `html.dark`
+ * / reset.scss `.dark{color-scheme:dark}`,由右上角主题开关 OverallStyle 控制)。
+ * 类名由 pure-admin-thin/src/layout/frame.vue 在 iframe onload 与门户主题切换时
+ * 写进本文档(iframe 与门户同源,可直接改 contentDocument)。
+ *
+ * 为什么不用 @media (prefers-color-scheme: dark)(实测四种组合后否掉):
+ *   Chrome 不把 embedder 的 color-scheme 传给 iframe,子文档只认「操作系统」深浅色;
+ *   而门户主题跟 OS 无关(html.dark 驱动,默认 light)。两者一冲突就双向错配:
+ *     深色 OS + 默认(浅色)门户 → 白门户里嵌一块纯黑 H5(改造前不存在的回归);
+ *     浅色 OS + 深色门户       → 黑门户里嵌一块纯白 H5(要修的原问题依旧没修)。
+ *   跟随 html.dark 则恒与门户一致,且失败模式是安全的:注入失败(iframe 未加载完 /
+ *   跨源 / 被浏览器策略拦)→ 拿不到 .dark → H5 保持浅色 = 与改造前逐像素一致,零回归。
+ */
+
+:root {
+  --brand:   #024eba;       /* brand-600 */
+  --brand-d: #013e95;       /* brand-700 —— 浅底上的品牌文字 */
+  --on-brand: #ffffff;     /* ink-0：品牌主按钮文字，深浅主题均保持白色 */
+  --ink:     #14181f;       /* ink-900 */
+  --ink2:    #5e6472;       /* ink-600 */
+  --ink3:    #8b93a3;       /* ink-500 */
+  --line:    #e5e8ed;       /* ink-200 */
+  --bg:      #f8f9fb;       /* ink-50 = surface-base */
+  --card:    #ffffff;       /* ink-0  = surface-panel */
+  --info-bg: #e6eef9;       /* brand-100 */
+
+  /* 扫码框角标 / 激光线(原 #3ee0ad)。黑色取景框上要够亮,故取 brand-400 而非 brand-600。 */
+  --scan:    #5e90db;
+  /* 图片占位底(原 #f0f0ee / #eee 两个暖灰,统一到冷灰 ink-100) */
+  --fill:    #f1f3f6;
+
+  /* ---- 状态三组(2026-08-18 提升为 token)----
+   * 此前这三对值以字面 hex 散落在 qc-workbench.html 与 receiving.html 各处
+   * (#2e9e5b / #e6f4ea / #1a6b33 / #faeeda / #fbe6e6 ...),改一次要翻遍两个文件,
+   * 且违反 STYLE.md §3.1「不随手硬编码 hex」。语义固定为:
+   *   ok   齐了 / 完成          warn 等货 / 缺件 / 判不了        danger 异常 / 驳回 / 卡死
+   * 前景色都在自己的浅底上过了 WCAG AA(4.5:1):ok 5.9 / warn 6.7 / danger 6.1。
+   * --warn / --danger 的**前景**沿用上面已有的定义,这里只补底色与 ok 一组。 */
+  --ok:        #1a6b33;
+  --ok-bg:     #e6f4ea;
+  --warn-bg:   #faeeda;
+  --danger-bg: #fbe6e6;
+
+  /* --warn / --danger 在这两页里「只」当浅底上的小字用(.tip / .tag.exc),
+   * 而门户的 --warning(#e8a93b)/ --danger(#e0433c)是给填充和圆点定的:
+   * 照搬只有 2.06:1(#e8a93b 压 .tip 的白底)/ 3.60:1(#e0433c 压 .tag.exc 写死的
+   * 浅粉底 #fdeaea),达不到 WCAG AA 正文要求的 4.5:1 —— 故意不按映射表走。
+   * httpsTip 是当前(纯 HTTP、摄像头不可用)唯一的兜底入口,不能变淡到看不见。
+   * → 浅色沿用原压暗值(实测 6.73:1 / 6.10:1);深色下 --warn 落回门户 --warning 原值。 */
+  --warn:   #854f0b;
+  --danger: #a32d2d;
+  --danger-ink: #a32d2d;   /* danger-ink：错误正文，和旧的浅底标签色分别映射 */
+
+  /* UA 控件(光标 / 滚动条 / number 步进器)跟随「门户」主题 —— 与 reset.scss 的
+     `.dark{color-scheme:dark}` 同构。不写 `light dark`:那等于把 UA 控件交还给
+     prefers-color-scheme(即操作系统),深色 OS + 浅色门户下又会单独错配。 */
+  color-scheme: light;
+}
+
+html.dark {
+  --brand:   #3877d6;              /* 门户深色下的 brand-600(提亮);白字填充用 */
+  --brand-d: #5e90db;              /* brand-400 —— 深底上 brand-700 会糊成黑 */
+  --ink:     #f8f9fb;              /* ink-strong */
+  --ink2:    #b8bec9;              /* ink-muted → ink-400 */
+  --ink3:    #8b93a3;              /* ink-faint → ink-500(同浅色) */
+  --line:    rgb(255 255 255 / .08);
+  --bg:      #0a0e14;              /* surface-base → ink-1000 */
+  --card:    #14181f;              /* surface-panel → ink-900 */
+  --info-bg: rgb(56 119 214 / .16);
+  --fill:    #1f2430;              /* ink-800 */
+  --warn:    #e8a93b;              /* 深底上可直接用门户 --warning 原值(卡片底 8.6:1) */
+  --danger-ink: #ff7b73;           /* 门户暗色 danger-ink，供暗底错误正文使用 */
+  /* 深色下三组底色改用低透明度着色 —— 浅底原值(#e6f4ea 等)在深色卡片上会炸成亮块。
+   * 前景则要提亮,否则压在自己的暗底上读不出。 */
+  --ok:        #5cc98a;
+  --ok-bg:     rgb(92 201 138 / .16);
+  --warn-bg:   rgb(232 169 59 / .16);
+  --danger-bg: rgb(224 67 60 / .18);
+
+  /* --danger 深浅同值:它唯一的使用处 .tag.exc 底色是写死的浅粉(#fdeaea),
+   * 深色下若跟着提亮,浅红字压浅粉底会糊掉。--scan 同理(恒在黑色取景框上)。 */
+
+  color-scheme: dark;
+}
+
+/* ---- 内嵌进门户 iframe 时:不画自己的头 ----
+ * .hd 只有「标题 + ×(history.back)」,而在门户里标题和导航本来就由外壳负责:
+ * 顶栏已经显示当前页名、并提供菜单入口。两条头部叠着白白吃掉约 50px,
+ * 而这是扫码页——竖向空间最值钱的地方。
+ *
+ * embedded 类由各页 head 里的同步小脚本按 window.self !== window.top 打上。
+ * 独立打开时(将来挂公网直接访问 receive.html)不打标,.hd 照常显示,两种场景都对。 */
+html.embedded .hd {
+  display: none;
+}

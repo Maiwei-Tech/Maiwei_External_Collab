@@ -1,0 +1,33 @@
+/* Module-owned action classes also apply to its teleported drawers. */
+.el-button.negotiation-action {
+  min-height: 30px;
+  border-color: var(--line-strong);
+  color: var(--ink-body);
+  background: var(--surface-panel);
+}
+.el-button.negotiation-action:not(.is-disabled):hover {
+  border-color: var(--brand-600);
+  color: var(--ink-strong);
+  background: var(--surface-sunken);
+}
+.el-button.negotiation-action:focus-visible,
+.negotiation-record-link:focus-visible {
+  outline: 2px solid var(--brand-600);
+  outline-offset: 2px;
+}
+.negotiation-record-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 3px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-panel);
+  color: var(--ink-body);
+  font-size: var(--text-reading);
+  text-decoration: none;
+}
+.negotiation-record-link:hover {
+  border-color: var(--brand-600);
+  background: var(--surface-sunken);
+}

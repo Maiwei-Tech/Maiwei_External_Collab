@@ -1,0 +1,17 @@
+.git
+.local-test
+**/.env*
+!pure-admin-thin/.env
+!pure-admin-thin/.env.development
+!pure-admin-thin/.env.production
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.venv
+backend/logs
+backend/static
+backend/data
+**/*.log
+**/*.dump
+**/*.sqlite*

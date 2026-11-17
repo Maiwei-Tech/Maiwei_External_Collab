@@ -1,0 +1,1848 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>质检打印台</title>
+<!--
+  质检的三个纸面产出(设计 §5)+ 一个把它们聚合起来的打印台(用户 2026-08-18)。
+
+  ## 为什么有「台」
+
+  现场路径是 **手机上质检 → 走到电脑前打印**。到电脑前时人手上既没有单元号、
+  也不一定记得板号 —— 而这页此前是个**纯渲染器**:不带参数进来只有一个
+  「填板号或填单元号」的表单,填什么全靠人自己记。
+
+  现在无参数进来是**按板分组的待打清单**(搜 SKU / 板号 / PO、筛质检员、
+  标已打未打、刷新)。原来的参数直达仍然有效,但**站内已没有任何页面带参数跳过来**:
+  手机上(质检台、收板页)一律不开打印预览(拍板 18;2026-09-24 起收板页封板也不再开组装单),
+  组装单从本页顶上「最近封板」一条的「打印组装单」进预览(openPreview);
+  `?view=sheet|label|tag` 的几种直达只留给旧书签和手敲地址。
+
+  ## 两层,两套视觉约束
+
+    #hub      屏幕层 —— 跟随门户主题(portal-tokens.css 的 token + html.dark)
+    #preview  纸面层 —— **恒白底黑字、单位全用 mm、不跟主题**
+
+  纸不会因为谁把门户切成暗色就变黑。纸面区的颜色**故意写死**,不要"顺手"
+  换成 var(--ink) —— 那会让深色主题下打出满页黑块。
+
+  ## URL 契约(站内已无调用方,留给旧书签和手敲地址 —— 都别改)
+
+    (无参数)                 打印台
+    ?view=label&ids=1,2      10×10 面单   一**种** SKU 一张(= 一个质检单元)
+    ?view=tag&ids=1          SKU 小标签   一**件**成品一张,按可做套数打 N 张
+    ?view=sheet&board=B-07   组装单       一**块**周转板一张,带免登录二维码
+
+  🔴 三者粒度不同,不要混。条码编的是 warehouse_qc_units.id ——
+     不是点数行的 id(点数行是「包裹 × 子件」级,同一 SKU 分两箱就是两行)。
+-->
+<link rel="stylesheet" href="./portal-tokens.css">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--ink); background: var(--bg);
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-size: 14px; -webkit-text-size-adjust: 100%;
+  }
+  .hidden { display: none !important; }
+
+  /* ══════════════════════════════════════════════════════════════
+     一、打印台(屏幕层)—— 跟随门户主题
+     ══════════════════════════════════════════════════════════════ */
+
+  .bar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    padding: 12px 16px; background: var(--card);
+    border-bottom: 1px solid var(--line);
+  }
+  .bar .title { font-size: 15px; font-weight: 600; margin-right: 4px; }
+  .bar .sp { flex: 1 1 auto; }
+
+  input[type=text], input[type=search], select {
+    height: 36px; padding: 0 10px; font: inherit; font-size: 14px;
+    color: var(--ink); background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px;
+  }
+  input:focus, select:focus { outline: 2px solid var(--brand); outline-offset: -1px; }
+  #q { flex: 1 1 240px; min-width: 180px; }
+
+  button {
+    font: inherit; font-size: 14px; height: 36px; padding: 0 14px;
+    border-radius: 8px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--brand); color: var(--brand-d); }
+  button.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+  button.primary:hover:not(:disabled) { color: #fff; filter: brightness(1.08); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.icon { width: 36px; padding: 0; font-size: 16px; }
+
+  .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 14px;
+         color: var(--ink2); cursor: pointer; user-select: none; white-space: nowrap; }
+  .chk input { width: 16px; height: 16px; accent-color: var(--brand); margin: 0; }
+
+  /* 视角切换(按人 · 按板)—— 两格分段控件 */
+  .seg { display: inline-flex; flex: none; border: 1px solid var(--line);
+         border-radius: 10px; overflow: hidden; }
+  .seg button { height: 34px; padding: 0 14px; font-size: 13.5px;
+                border: none; border-radius: 0; color: var(--ink2); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--info-bg); color: var(--brand-d); font-weight: 600; }
+
+  .wrap { padding: 16px; max-width: 1200px; margin: 0 auto; }
+
+  .notice { padding: 10px 14px; margin-bottom: 14px; border-radius: 10px;
+            font-size: 13.5px; line-height: 1.6;
+            background: var(--warn-bg); color: var(--warn); }
+  .empty { padding: 56px 16px; text-align: center; color: var(--ink2); font-size: 14px; }
+  .empty b { display: block; font-size: 15px; color: var(--ink); margin-bottom: 6px; }
+
+  /* ── 刚封的板:人从手机走两步到电脑,要打的那张 A4 已经在这儿等着 ──
+     它**不在下面的分组里**,也不参与分组排序 —— 组装单是另一种纸、另一条路,
+     按人分组的视角里根本没有板这个东西。 */
+  .jc { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        padding: 12px 14px; margin-bottom: 12px; border-radius: 14px;
+        background: var(--warn-bg); color: var(--warn); }
+  .jc .jctag { flex: none; font-size: 12.5px; font-weight: 600; padding: 2px 8px;
+               border-radius: 999px; background: var(--card); }
+  .jc .jcno { font-size: 16px; font-weight: 700; letter-spacing: .2px; color: var(--ink); }
+  .jc .jcmeta { font-size: 13.5px; }
+  .jc button { margin-left: auto; }
+
+  /* ── 分组 = 一个质检员(默认)或一块周转板(按板视角,「未上板」固定第一组)── */
+  .group { background: var(--card); border: 1px solid var(--line);
+           border-radius: 16px; margin-bottom: 14px; overflow: hidden; }
+  .ghead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+           padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .ghead .bno { font-size: 15px; font-weight: 700; letter-spacing: .2px; }
+  .ghead .bno.none { color: var(--ink2); font-weight: 600; }
+  .ghead .gmeta { font-size: 13px; color: var(--ink2); }
+  .ghead .gacts { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .ghead .gacts button { height: 32px; padding: 0 12px; font-size: 13.5px; }
+
+  .stat { display: inline-block; padding: 2px 8px; border-radius: 999px;
+          font-size: 12.5px; line-height: 1.5; background: var(--fill); color: var(--ink2); }
+
+  /* ── 行:hairline 列表,不做卡片墙(STYLE.md §4.2)── */
+  .row { display: flex; align-items: center; gap: 12px;
+         padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; }
+  .row:first-child { border-top: none; }
+  .row:hover { background: var(--fill); }
+  .row.on { background: var(--info-bg); }
+  .row > input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--brand);
+                                margin: 0; flex: none; }
+  .row .sku { font-family: ui-monospace, Menlo, Consolas, monospace;
+              font-size: 14px; font-weight: 600; flex: 0 0 200px;
+              word-break: break-all; }
+  .row .pname { flex: 1 1 auto; min-width: 0; font-size: 13.5px; color: var(--ink2);
+                overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .qtybox { flex: none; display: flex; align-items: center; gap: 5px;
+                 font-size: 13px; color: var(--ink2); }
+  .row .qtybox input { width: 62px; height: 30px; text-align: right; font-size: 13.5px; }
+  /* 「应到数算不出」的灰标 —— 空框旁边必须有一句话,
+     不然人会以为默认就是 0,打出一张空白还不知道为什么 */
+  .row .qtyna { flex: none; font-size: 13.5px; color: var(--ink3); white-space: nowrap; }
+  .row .marks { flex: 0 0 148px; display: flex; gap: 6px; }
+  /* 「打这两张」—— 一件货两张纸(面单贴箱、小标签贴件),分两次点最容易漏掉一张 */
+  .row .rowgo { flex: none; height: 30px; padding: 0 12px; font-size: 13px; }
+
+  .mk { font-size: 12.5px; padding: 2px 7px; border-radius: 6px;
+        background: var(--fill); color: var(--ink3); white-space: nowrap; }
+  .mk.done { background: var(--ok-bg); color: var(--ok); }
+  /* ── 子件标签(批次 D):预检过的子件,按点数行出纸,不进上面按单元的勾选 / 张数 ── */
+  .krow { cursor: default; }
+  .krow .kst { flex: none; font-size: 13px; white-space: nowrap; color: var(--ok); }
+  .krow .kst.bad { color: var(--danger); }
+  .badge-combo { font-size: 12px; padding: 1px 6px; border-radius: 5px;
+                 border: 1px solid var(--line); color: var(--ink2); margin-left: 6px; }
+  /* #13:质检完成之后改过尺寸、面单待重打 —— 暖色实底,和「组合」那种中性描边标分开 */
+  .relabel { flex: none; font-size: 12.5px; padding: 2px 7px; border-radius: 6px;
+             background: var(--warn-bg); color: var(--warn); white-space: nowrap; }
+
+  /* ══════════════════════════════════════════════════════════════
+     二、打印预览 —— 纸面,恒白底黑字,单位 mm
+     ══════════════════════════════════════════════════════════════ */
+
+  #preview { background: #f4f4f5; min-height: 100vh; }
+  .pbar { position: sticky; top: 0; z-index: 20;
+          display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+          padding: 12px 16px; background: #fff; border-bottom: 1px solid #e4e4e7;
+          color: #111; }
+  .pbar b { font-size: 15px; }
+  .pbar .phint { color: #666; font-size: 13.5px; }
+  .pbar .sp { flex: 1 1 auto; }
+  .pbar button { border-color: #d4d4d8; background: #fff; color: #111; }
+  .pbar button.primary { background: #111; color: #fff; border-color: #111; }
+  .err { padding: 24px 16px; color: #b91c1c; font-size: 15px; }
+  .batch-label-scope { padding: 12px 16px; border-bottom: 1px solid var(--line);
+    background: var(--card); color: var(--ink); line-height: 1.6; }
+  .batch-label-scope > div + div { margin-top: 6px; }
+  .sheetbox { padding: 16px; display: flex; flex-wrap: wrap; gap: 12px;
+              align-items: flex-start; }
+
+  /* ---- ① 10×10 面单:一种 SKU 一张 ----
+     版式(用户 2026-08-18:「最重要的两个信息是条码和 SKU 号」):
+       18mm  横条码
+       74mm  左 16mm 竖条码 ┃ 右 主信息
+        8mm  页脚
+     ─────────────────────────────────────────────────────────────
+     🔴 **为什么一横一竖两个条码**:ZXing 一维码只沿**水平线**扫描,码转 90°
+        必然读不到(收货页实测 0°✅ 90°❌ 180°✅ 270°❌)。货怎么摆、面单怎么贴
+        现场控制不了 —— 横竖各一个,任意朝向都有一个是水平的。
+        两个条码编的是**同一个** unit.id,扫哪个都一样。
+     🔴 竖条码贴**左边**:货堆叠时右侧常被挡,左边缘更容易露出来。
+     🔴 条码下**不印数字**(用户:「条码的 id 不用显示,毫无意义」)——
+        后端 code128_svg(show_text=False)。 */
+  .label {
+    width: 100mm; height: 100mm; background: #fff; border: 1px solid #999;
+    display: flex; flex-direction: column; overflow: hidden; color: #111;
+  }
+  .label .lcode { height: 18mm; padding: 2mm 4mm; flex: none; }
+  .label .lcode svg { width: 100%; height: 100%; display: block; }
+  .label .lbody { height: 64mm; display: flex; flex: none; min-height: 0; }
+  /* 竖条码:整段旋转 90°。容器 16mm 宽 × 64mm 高,内层旋转前是 64mm × 16mm。
+     translateX(16mm) 把旋转后跑到左边界外的部分推回可见区(transform-origin 0 0)。
+     🔴 **.lvcode-in 的 width 必须恒等于 .lbody 的高度** —— 旋转前的 width 就是
+        旋转后的高度。改了 .lbody 不改这里,竖条码要么留白边要么被切尾,直接扫不出。 */
+  .label .lvcode { width: 16mm; flex: none; position: relative; overflow: hidden;
+                   border-right: 1px solid #ddd; }
+  .label .lvcode-in { position: absolute; top: 0; left: 0;
+                      width: 64mm; height: 16mm; padding: 1.5mm 3mm;
+                      transform-origin: 0 0; transform: translateX(16mm) rotate(90deg); }
+  .label .lvcode-in svg { width: 100%; height: 100%; display: block; }
+  .label .lmain { flex: 1 1 auto; min-width: 0; padding: 2.5mm 3mm;
+                  display: flex; flex-direction: column; }
+
+  /* SKU 是这张纸的主角(用户 2026-08-18:「字体还可以更大,可以翻倍」)。
+     🔴 **固定高度 24mm + overflow:hidden 是 fitSku 能工作的前提** —— 高度写死,
+        clientHeight 才恒等于 24mm、scrollHeight 才反映内容真实高度,
+        JS 才量得出「这个字号放不放得下」。改成 auto / max-height 会让两者恒相等,
+        自适应循环立刻退化成「永远取最大字号」,长 SKU 直接被切掉半截。
+     短 SKU 下方留白是**有意**的:占位固定,一叠面单摞起来 SKU 在同一水平线上。
+
+     🔴 **21mm 这个值对单品是硬的、对组合品是软的 —— 这正是要的。**
+        它是这一列里**唯一**可压缩的 item(.lname/.lpo/.lspec 全部 flex:none,
+        .lextra 有 min-height 保底)。于是:
+          单品   内容装得下 → .lsku 拿满 21mm → SKU 能顶到 20mm 大字
+          组合品 子件+说明要地方 → .lsku 自动让位缩到 ~15mm → fitSku 量到压缩后的
+                 clientHeight,自洽地降一档字号
+        2026-08-18 三版重排方案都提议把它写死成 17~18mm 来给组合品腾地方 ——
+        **那是错的**:单品占多数,写死等于让多数纸为少数纸买单,而用户这一轮
+        要的恰恰是「SKU 再大点」。让 flex 自己分,两边都对。
+     🔴 组合品徽章用**绝对定位**挂进来,不做 flex 子元素 —— 它 stretch 满 21mm,
+        一旦参与布局,scrollHeight 就恒等于 clientHeight,fitSku 立刻退化成
+        「永远取最大字号」,长 SKU 被切半截。 */
+  .label .lsku { height: 21mm; overflow: hidden; font-weight: 700; line-height: 1.05;
+                 letter-spacing: .2px; word-break: break-all; position: relative;
+                 display: flex; align-items: center; }
+  /* 组合品时给右侧竖徽章让出宽度(徽章 8mm + 间隙 1.5mm)。
+     fitSku 量的是让出之后的实际空间,所以组合品的 SKU 会自动小半档,不会压到徽章上。 */
+  .label .lsku.combo { padding-right: 9.5mm; }
+  /* ── 组合品徽章:贴 SKU 行右侧的整高黑竖块 ──────────────────────────
+     🔴 **为什么在这里**(2026-08-18 用户:「徽章可以醒目点的位置」):
+       ① 和纸上唯一的大字(SKU)同一水平带,眼睛落到 SKU 必然扫到它;
+          旧位置(品名行开头的 1px 描边 3mm 小字)一米外基本消失。
+       ② 反白实心块是满纸黑白细线里唯一的大面积色块,全纸对比度最高。
+       ③ **零垂直高度成本** —— 吃的是 SKU 行右侧本来就空着的宽度。这点是决定性的:
+          组合品恰恰是最满的那张纸,任何「加一行横条徽章」的做法都要从组合品
+          自己的子件/说明里扣行,本末倒置。
+     单品完全没有这个元素,SKU 独占全宽。 */
+  .label .lbadge { position: absolute; right: 0; top: 0; bottom: 0; width: 8mm;
+                   border-radius: 1mm; background: #111; color: #fff;
+                   font-size: 3.6mm; font-weight: 700; line-height: 1.05;
+                   letter-spacing: 0.8mm; writing-mode: vertical-rl;
+                   white-space: nowrap;
+                   display: flex; align-items: center; justify-content: center; }
+
+  /* 品名 **1 行**就够(2026-08-18 从 2 行收窄):SKU 才是主角,品名只是让人确认
+     「没拿错货」;省下的那行给下面的子件与组装说明。
+     flex:none —— 只允许 .lsku 让位,不允许品名被压扁(line-height 固定但盒子变矮
+     = 文字被静默切,屏幕上看不出、纸上少半行)。 */
+  .label .lname { flex: none; font-size: 3.4mm; color: #555; margin-top: 0.6mm;
+                  line-height: 1.3;
+                  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* PO 号必印(用户 2026-08-15:「PO 和 SKU 这两个东西锁定了到底是哪一票的哪个货」)。
+     等宽字体:仓库要拿它跟纸质单据逐字核对,比例字体的 0/O、1/l 会看错。 */
+  /* 🔴 **PO 全印,字号自动缩**(用户 2026-08-18 定;此前是不限行数、悄悄换行)。
+     生产库 49678 个加工计划实测:一个组合品跨 **2~4 个 PO 占 79.4%**,
+     单 PO 只占 3.8%,p99 ≤ 5,**最多 8 个**(PTP240904004,连起来 109 字符)。
+     旧写法 word-break:break-all 无行数限制 —— 8 个 PO 要换 3 行,把下面的规格和
+     子件区静默顶掉。现在框高写死 8mm、字号由 fitToBox 从 3.4mm 往下量,
+     8 个 PO 落到 2.4mm 两行(内高 6.54mm,实占 6.24mm,余 0.3mm),
+     信息一个不丢(用户:「宁可字号自动缩小」)。
+     ⚠️ 8mm 里有 0.5mm 是**给舍入留的真余量**:7.5mm 时 2.4mm 档正好卡在
+        fitToBox 的 1px 容差上「勉强通过」,纸上第二行下缘会被削掉 0.26mm ——
+        2.4mm 字号下那是 11% 的字高,足够让 6 和 8 分不清。
+     ⚠️ 框高写死同样是 fit 能工作的前提,理由与 .lsku 完全一样。
+     ⚠️ 等宽字体:仓库要拿 PO 跟纸质单据逐字核对,比例字体的 0/O、1/l 会看错。 */
+  .label .lpo { flex: none; height: 8mm; overflow: hidden;
+                margin-top: 1.2mm; padding-top: 1.2mm; border-top: 1px solid #ddd;
+                line-height: 1.3; word-break: break-all;
+                font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .label .lpo i { font-style: normal; font-weight: 400; color: #666; margin-right: 1mm; }
+  /* 规格 2×3 网格 —— 改前是 inline span 一行 wrap,位置随内容长度浮动,
+     现场找「毛重」要扫一遍。位置固定才形成肌肉记忆。 */
+  /* 规格 **3 列 × 2 行**(2026-08-18 从 2 列 × 3 行改)。删掉毛重只剩 5 格,
+     但 5 格塞进 2 列**仍然是 3 行** —— 真正省下那一行的是「2 列改 3 列」,
+     不是删毛重。省出的 5.4mm 全部投给了子件区。
+     🔴 **列宽是按「截断了会怎样」排的,不是按平均长度排的**:
+       尺寸 39mm  截断后是**错误数字**(「120.5×80.5×6…」会被当成合法尺寸读),必须完整
+       打包 54mm  组装工照它装,跨两列给足(最长实测「每栈板 1 套含全部配件」41.5mm)
+       应做 22.2mm  数字,给到最长值("12800 套" 22mm)
+       包材 **整行 + 可折两行**(2026-09-21):原来挤在 22.2mm 里、注释写着「允许截断」,
+             理由是「人看到货就知道是气泡袋还是纸箱」—— 那对**品类**成立、对**规格**
+             不成立(名录 91 条带着「15(开口)*36+4」这种尺寸),拿错规格要返工。
+       特包 **整行**(2026-09-21):标签用两个字「特包」,四个字的「特殊包装」标签 14.30mm,
+             值区只剩 63.40mm,而互斥后的现实最坏 68.17mm,会截。
+       🔴 「等级」格**已删**(2026-09-21):生产 12 条里 9 条填了、其中 8 条都是「3」,
+          纸上不携带信息。省出的 13.5 + 1.5 = 15mm 全给尺寸(39 → 54),
+          顺手治掉两位小数尺寸「120.55x100.55x66.55 cm」在 39mm 里被截成
+          **看起来合法的错误数字**那个隐患。
+     🔴 `> div` 的 nowrap+ellipsis 是**整张纸的高度锁**:没有它,一个长包材就换行 →
+        规格带变 3 行 → 组装带当场少一行 → 纸上静默少一块。有了它,失效退化成
+        「尾部一个可见的省略号」,高度恒定、可验算。
+     🔴 .lspec 自己也要 overflow:hidden —— 只给 `> div` 加,网格被压缩时内容会
+        直接溢出压印到下面的组装带上,纸上是两层字叠印。 */
+  .label .lspec { flex: none; overflow: hidden;
+                  margin-top: 1.2mm; padding-top: 1.2mm; border-top: 1px solid #ddd;
+                  display: grid; grid-template-columns: 54mm 22.2mm;
+                  gap: 0.9mm 1.5mm; font-size: 3.4mm; line-height: 1.3; }
+  .label .lspec > div { min-width: 0; white-space: nowrap;
+                        overflow: hidden; text-overflow: ellipsis; }
+  .label .lspec > div.w2 { grid-column: 1 / span 2; }
+  /* 第9项：分行/分页来自PDF同源计划，包材不截断、不缩小字号。打印纸用物理mm。 */
+  .label .lspec > div.lmat { font-size: 4mm; white-space: normal;
+    display: grid; grid-template-columns: 7.4mm minmax(0, 1fr);
+    overflow: visible; text-overflow: clip; line-height: 1.3; }
+  .label .lspec > div.lmat > i { font-size: 3.2mm; margin: 0; align-self: start; }
+  .label .lspec > div.lmat > b { font-family: SimSun, "Songti SC", serif; font-weight: 700; }
+  .label .lmat-line { display: block; white-space: pre; transform-origin: left center; }
+  .label.material-continuation { position: relative; }
+  .material-continuation .lmat-title { position: absolute; top: 20mm; left: 4mm;
+    font-size: 5mm; line-height: 1.3; font-weight: 700; }
+  .material-continuation .lmat-sku { position: absolute; top: 29mm; left: 4mm;
+    width: 92mm; height: 15mm; font-weight: 700; line-height: 1.05;
+    word-break: break-all; overflow: hidden; }
+  .material-continuation .lmat-sub { position: absolute; top: 45mm; left: 4mm;
+    font-size: 3.2mm; line-height: 1.3; }
+  .material-continuation .lmat-list { position: absolute; top: 51mm; left: 4mm;
+    width: 92mm; padding-top: 2mm; border-top: 1px solid #ddd; }
+  .material-continuation .lmat-row { display: grid; grid-template-columns: 8mm 84mm;
+    font-family: SimSun, "Songti SC", serif; font-size: 4mm; line-height: 1.3; }
+  .material-continuation .lmat-row i { font-size: 3mm; font-style: normal; }
+  .material-continuation .lmat-row b { min-width: 0; font-weight: 700; white-space: pre;
+    transform-origin: left center; }
+  .material-continuation .lmat-foot { position: absolute; bottom: 1mm; left: 4mm;
+    font-size: 2.8mm; line-height: 1.3; color: #555; }
+  .label .lspec > div.lspk { font-size: 3.3mm; }
+  .label .lspec i { font-style: normal; color: #666; margin-right: 1mm; }
+  .label .lspec b { font-weight: 600; }
+  /* 🔴 **只有这一块允许被挤掉。** 100×100 是固定高 + overflow:hidden,内容一多
+     溢出是**静默**的(屏幕上看不出、纸上直接少一块;实测长组装说明 + 4 子件溢出 35px)。
+     条码 / SKU / 规格网格 / 页脚全部钉死,被截的只能是「参考信息」。 */
+  /* 🔴 `min-height: 9.5mm` = 两行(3.3mm × 1.4 × 2 = 9.24mm),**这是结构性的,
+     不是微调出来的余量**。.lsku 是同一个 flex 列里的 item、默认 flex-shrink:1 ——
+     谁从别处挤出 1mm 空隙,它就涨回去 1mm,于是组合品的「子件 + 组装说明」
+     永远差几像素、永远切在半行字上(2026-08-18 连挤三轮才看明白)。
+     给这里保底、让 SKU 让位,才真的把两行钉住;fitSku 量的是压缩后的实际高度,
+     自洽,SKU 只会小 0.5mm 左右。 */
+  /* 🔴 2026-09-21:17.2 → 9.4mm。PDF 侧把这块拆成了子件(9.4)与组装说明(5.3)
+     两个保底,这里的 min-height 只对应**子件**那一半;说明自己的高度由 .lnote
+     的 margin + 行高撑出来(1.0 + 3.3 × 1.3 = 5.29,与 PDF 的 LNOTE_MIN_H 同源)。
+     不改的话两套实现对同一张纸算出不同的 SKU 高度,屏幕和纸上字号不一样大。 */
+  .label .lextra { flex: 1 0 auto; min-height: 9.4mm; overflow: hidden;
+                   margin-top: 1.2mm; padding-top: 1.2mm; border-top: 1px solid #ddd; }
+  /* 🔴 **单品没有子件也没有说明,这一块是空的** —— 不降级的话纸上会印出一条
+     孤儿分隔线,线下面十几毫米全白,看起来像内容漏印。:empty 精确命中
+     (renderLabel 里两块都空时 .lextra 确实无子节点),且**不能改用 JS 加 class**:
+     守卫单测断言的是字面量 `<div class="lextra">`。 */
+  .label .lextra:empty { min-height: 0; margin-top: 0; padding-top: 0; border-top: none; }
+
+  /* 子件 **2 行**、比规格带还大半档、等宽加粗(2026-08-18 用户:「子 sku 的权重可以提高」)。
+     改前是单行省略号 —— 生产库实测子件数 2~4 个占 97%,单行等于只印了第一个。
+     🔴 标签写「子件 N 件」而不是光写「子件」:第 4 个之后会被 clamp 吃掉,
+        但件数取自**未截断**的 kids.length,组装工仍知道「应该有几件」。
+     🔴 子件号走等宽 —— 和 PO 同一个理由:要逐字核对,0/O、1/l 不能看错。
+     完整清单仍在组装单上(那张纸不限高,组装工照着它配件)。 */
+  .label .lkids { font-size: 3.6mm; line-height: 1.3; color: #111;
+                  display: -webkit-box; -webkit-line-clamp: 2;
+                  -webkit-box-orient: vertical; overflow: hidden; }
+  .label .lkids i { font-style: normal; font-size: 3mm; font-weight: 400;
+                    color: #555; margin-right: 1.2mm; }
+  .label .lkids b { font-family: ui-monospace, Menlo, Consolas, monospace;
+                    font-weight: 700; }
+  .label .lkids em { font-style: normal; font-weight: 700; }
+  /* 组装说明面单上**只给一行**:完整版在组装单(那张纸不限高,而且它才是
+     组装工手里照着做的那张)。面单贴在货上,这行只是提醒「这个 SKU 有特殊要求」。 */
+  .label .lnote { margin-top: 1mm; border-left: 0.7mm solid #111; padding-left: 1.5mm;
+                  font-size: 3.3mm; line-height: 1.3; color: #333;
+                  display: -webkit-box; -webkit-line-clamp: 1;
+                  -webkit-box-orient: vertical; overflow: hidden; }
+  /* 页脚 18mm(2026-08-18 从 16 加高,.lbody 相应 66→64):左边质检留痕**压成一行**,
+     右下角是给组装工手写「组装套数」的框。
+     一行化的收益不是省高度(一行反而更宽),而是**把页脚整块高度让给手写框** ——
+     用户同一轮里既要「质检、板号弄成一行」又要「填写的地方大点」,两条是一笔交易。 */
+  .label .lfoot { height: 18mm; flex: none; padding: 1.5mm 3mm;
+                  border-top: 1px solid #ddd; display: flex; align-items: stretch; gap: 2mm; }
+  /* 🔴 2026-09-21 页脚改成两行:**仓名在上**(目的仓,现场反馈 #11),
+     质检留痕 + 板号仍然**同一行**在下。
+     ⚠️ `.linfo` 改成 column 之后,里面那两个元素必须再包一层 `.lrow` ——
+        直接 column 会把「质检、板号」拆成上下两行,那是 2026-08-18 明确定过的
+        一笔交易(既要一行、又要手写框大点),不能顺手拆掉。 */
+  .label .linfo { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
+                  justify-content: center; gap: 0.6mm; font-size: 3mm; color: #666; }
+  .label .linfo .lrow { display: flex; align-items: center; gap: 2mm; min-width: 0; }
+  /* 仓名:去前缀、放大。8mm 是页脚左块 54 × 15 的上限(「演示业务组08」6 字 48mm)。
+     ⚠️ CSS 给不了「长名自动降字号」——那靠 `fitAllWh` 量出来,与 PDF 的
+        WH_MAX_MM / WH_MIN_MM 同一套档位。 */
+  .label .lwh { font-size: 8mm; line-height: 1.1; font-weight: 700; color: #111;
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 降级顺序是**故意**的:板号 > 质检员 > 时间。板号是一米外找货的第二个抓手,
+     flex:none 保证它任何情况下不被省略号吃掉;挤的时候先截时间尾巴。 */
+  .label .linfo .lqc { flex: 0 1 auto; min-width: 0;
+                       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .label .linfo .lboard { flex: none; font-size: 3.6mm; font-weight: 700; color: #111;
+                          white-space: nowrap; }
+  /* 30 → 38mm 宽(用户:「填写组装套数的地方可以大点」)。书写区实测 37.2 × 9.1mm,
+     比改前 29.2 × 7.7mm 大 51%,戴手套用粗笔写三位数够用。
+     ⚠️ 38mm 是**上限**:再宽,最坏的姓名+板号组合就会开始截时间戳。 */
+  .label .lsets { flex: none; width: 38mm; border: 0.4mm solid #111; border-radius: 1mm;
+                  display: flex; flex-direction: column; overflow: hidden; }
+  .label .lsets em { font-style: normal; font-size: 3mm; line-height: 1.5;
+                     text-align: center; color: #111; background: #f0f0f0;
+                     border-bottom: 0.3mm solid #999; }
+  .label .lsets span { flex: 1; }        /* 故意留白 —— 组装工往这儿写 */
+  .assy .sheet-identity { overflow-wrap: anywhere; }
+  .assy .sheet-sku { font-size: 1.25em; font-weight: 700; }
+  .assy .sheet-kind { white-space: nowrap; }
+
+  /* ---- ② SKU 小标签:一件一张,30×15mm,只印 SKU ----
+     用户 2026-08-15:「只要有 SKU 号就行」「不是直接给亚马逊入仓用的,
+     是我们内部对货品做个标识」—— 不印条码、不印 FNSKU、不做件级唯一号。
+     字号由 JS 按 SKU 长度分档(见 tagSize):写死一个值的话,长 SKU 会换行糊成两行。
+
+     🔴 尺寸 2026-08-20 从 50×30 改成 **30×15**(用户给的真实尺寸)。
+        padding 2mm 与 line-height 1.15 **保持不动** —— pdf.py 正是按
+        `TAG_W-4.0` 和 `line_h=1.15` 算的,动一个就两套版式漂开
+        (test_pdf_and_html_agree_on_the_key_dimensions 钉着宽和高)。
+     🔴 **不加 overflow:hidden** —— 加了就把「看得见的撑破」换成「静默削掉」,
+        而截断已经由 tagSize 尾档的 tagText() 显式做掉了。 */
+  .tag {
+    width: 30mm; height: 15mm; background: #fff; border: 1px solid #999; color: #111;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; letter-spacing: .3px; word-break: break-all;
+    padding: 2mm; text-align: center; line-height: 1.15;
+  }
+  /* SKU 与 SKU 之间的空白隔断(2026-09-17 现场反馈 #8)。屏幕上画成虚线空格
+     让人看出这是**有意的分隔**而不是漏了一张;纸上什么都不印,见 @media print。
+     🔴 选择器是 `.tag.sep` 而不是 `.sep` —— 它必须仍然是一个 `.tag`,
+        打印分页规则 `.tag:not(:last-child)` 才认得它。 */
+  .tag.sep { background: #f4f4f5; border: 1px dashed #bbb; }
+
+  /* ---- ③ 组装单:一块板一张,横版 A4 297×210mm ----
+     横过来的收益是**逐行手写列终于有宽度** —— 竖版只在页脚给一块通用手写区,
+     组装工没处写每一行的实完成数(用户 2026-08-18)。
+
+     ## ⚠️ 2026-08-25 试过改竖版,又退回来了 —— 别再试第三次
+
+     动机是「一张纸装不下几个 SKU」。竖版确实能多装(实测 7 → 11 个独立品),
+     但代价是:品名列 53mm → 25mm(**必须限 2 行**否则长品名换 3-5 行、
+     收益全被吃回去)、**备注(手写)列 64.5mm → 34.8mm 腰斩**。
+     用户看过样张后选择留在横版。
+
+     🔴 真要再动这个念头,先看清楚空间花在哪:一个独立品 19.8mm 里,
+        **手写空行 8mm(40%)+ 条码 9mm 撑起来的行高(45%)**,真正印字的内容只占 15%。
+        换纸张方向省的是固定开销那几毫米,动不了这两个大头。 */
+  /* 🔴 **这里必须是 block,不许改回 flex**(2026-08-25 真机打印验出来的)。
+
+     原来是 `display: flex; flex-direction: column` + 页脚 `margin-top: auto`,
+     为的是让签名栏贴在页底。单页时没问题;**一旦分页就出事** —— 那个 auto 会
+     吃掉 flex 容器里所有剩余空间,而容器高度是**跨了几页的总高**,于是它把页脚
+     一路顶过最后一个分页点,签名栏自己占掉一整张纸。
+     实测 20 个 SKU:本该 4 页,打出来 5 页,第 5 页上只有三条签名线。
+
+     代价:单页时签名栏不再贴页底,而是跟在表格下面。换来的是页数是对的。 */
+  .assy {
+    width: 297mm; min-height: 210mm; padding: 8mm; background: #fff;
+    border: 1px solid #999; color: #111;
+  }
+  .assy header { display: flex; align-items: center; gap: 6mm;
+                 border-bottom: 2px solid #111; padding-bottom: 2mm; }
+  /* 🔴 表头横排、不再竖着堆(用户 2026-08-25:「表头能否想办法不要这么空?
+     这样这个板单根本写不了几个 sku」)。竖堆时左边一小条文字 + 右边一个二维码,
+     中间一整片空白,整块吃掉 39.3mm —— 而一张 A4 横版总共才 210mm。 */
+  .assy .hleft { display: flex; align-items: baseline; gap: 4mm; flex-wrap: wrap; }
+  .assy .board { font-size: 8mm; font-weight: 700; line-height: 1; }
+  .assy .htitle { font-size: 3.8mm; color: #555; }
+  .assy .meta { font-size: 3.2mm; color: #555; line-height: 1.5; }
+  .assy .qr { margin-left: auto; text-align: center; }
+  /* 标称尺寸给 **1000** —— 给 240 时纸面黑块只有 37.6mm,低于可扫下限。 */
+  /* 🔴 **二维码保持 32mm,压表头不许拿它开刀。**
+     它编的是「组装页 URL + 64 位 token」,内容密、模块多,而它是**扫码开工/完工的
+     唯一入口** —— 扫不出等于整条组装线停在那儿。实测缩到 26mm 只省 6mm 表头
+     (34.5 → 28.5),换算下来不到半个产品行,拿这个去赌现场扫不扫得出不划算。
+     真要更多行数,从行内边距 / 空白行高上省。
+     ⚠️ 想动它必须先拿打印出来的样张实扫验证,和面单条码同一条纪律。 */
+  .assy .qr { display: flex; align-items: center; gap: 2mm; }
+  .assy .qr svg { width: 32mm; height: 32mm; display: block; }
+  /* 说明放二维码**左边**、横排 —— 竖排会比二维码本身还高,把表头又顶起来。
+     放左边正好填掉表头中间那片空白(用户嫌空的就是那里)。 */
+  .assy .qr small { font-size: 2.8mm; color: #555; max-width: 20mm;
+                    text-align: right; line-height: 1.4; }
+  .assy table { width: 100%; border-collapse: collapse; margin-top: 3mm;
+                font-size: 3.6mm; table-layout: fixed; }
+  .assy th, .assy td { border: 1px solid #999; padding: 1mm 2mm; text-align: left;
+                       vertical-align: top; word-break: break-word; }
+  .assy th { background: #f4f4f5; font-weight: 600; white-space: nowrap; }
+  /* 🔴 这一格装的是板号 + 二维码,**放进 thead 是为了让浏览器分页时每页重复**
+     (2026-08-25)。此前 <header> 在表格外面只印第 1 页,一块板超过一页的话第 2 页
+     就是一张认不出属于哪块板、也扫不了码的散纸 —— 在仓库里这比装得少危险得多。
+
+     它不是数据格:去掉表头灰底和边框,让它看起来还是原来那条页眉。
+     ⚠️ 要显式写回 `white-space: normal` —— 上面那条 .assy th 的 nowrap 会落到
+        它头上,而里面是一整块要换行的页眉。 */
+  .assy thead th.sheethead { background: #fff; border: none; padding: 0;
+                             white-space: normal; }
+  .assy td.num { text-align: center; font-weight: 600; }
+  /* 序号:只编**产品行**(用户 2026-08-25),子件行 / 说明行 / 手写空行都不编 ——
+     它答的是「这块板上第几个产品」,把子件也编进去这句话就不成立了。 */
+  .assy td.seq { text-align: center; font-weight: 700; color: #111; }
+  /* ⚠️ 2026-08-25 竖版那一版给品名加过 2 行截断 —— 那是**竖版的前提条件**
+     (竖版品名列只有 25mm、每行 7 个字,不截断长品名会换 3-5 行)。
+     横版品名列 53mm、每行 14 个字,不需要,所以撤掉了,**不要照搬回来**。
+     真要在横版加它的收益:品名 37 字那一档能从 5 个 SKU 回到 7 个(实测)。 */
+  /* SKU 条码 —— 给**报异常的人**扫的(用户 2026-08-25:10×10 面单已经贴在货箱上,
+     报异常的人手里只有这张纸)。**组装工不用管它**。
+     编的是质检单元 id,与 10×10 面单同一串(Code128-C,2026-08-14/18 实扫验证过)。
+
+     🔴 **9mm 这个高度是算过的,不是随手填的**:后端 `code128_svg` 出的是
+        height_px=60 / module_px=2,缩到 9mm 后每模块 = 9 × 2/60 = **0.30mm**,
+        高于 `board_labels_pdf.MIN_MODULE_MM`(0.25mm)。模块宽只跟这个缩放比有关,
+        跟单元 id 有几位无关(位数只改总宽)。**改这个高度要重新实扫**。 */
+  /* 条码**单独一列**(用户 2026-08-25 拍板)。
+
+     🔴 **绝不能另起一行放在 SKU 下方** —— 那是页数问题不是审美问题:实测生产板
+        A03(4 个 SKU、含 2 个组合品)在浏览器里量,条码另起一行整张要 211.6mm,
+        超 A4 横版的 210mm,当场翻第二页;单独占一列则是 187.9mm。
+        单开一列吃的是**宽度**不是高度 —— 行高取本行最高的那格(条码 9mm + 内边距
+        ≈ 12mm),跟 SKU 那格并排,不叠加。
+     ⚠️ 列宽 12%(≈35mm)是按**最坏情况**留的:6 位单元 id 的码实测 28.5mm。 */
+  /* 条码 + 它自己那串数字(HRI)。**数字印在码右边,不占额外行高** ——
+     条码列 33.6mm、码本身 19.8mm,横向还剩 10.8mm,正好放下。
+
+     🔴 为什么要印这串数字:一整列十几个码上下只隔 ~2mm,全向扫码枪一次投多条线,
+        很容易读到**邻行**那个码。印出来之后,扫完拿屏幕上回来的数字跟纸上这一行
+        一对就知道扫没扫串。这就是条码行业 HRI(human-readable interpretation)
+        本来的用途。
+        ⚠️ 2026-08-18 用户说过面单上「条码的 id 不用显示,毫无意义」—— 那是**一张纸
+        一个码**的场景,不存在扫串行的问题;这里是一列十几个码,场景不同。
+
+     🔴 **不走 code128_svg(show_text=True)。** 那个把数字画进 SVG 里、总高变成
+        60+14px,而 CSS 定的是整块 9mm —— 条本身会被压到 ~7.3mm,模块宽掉到
+        0.24mm,低于 0.25mm 下限。必须用 HTML 文字另放,条码几何一个像素都不动。 */
+  .assy td.bc { padding: 1mm 1.5mm; }
+  .assy td.bc .bcwrap { display: flex; align-items: center; gap: 1.5mm; }
+  .assy td.bc svg { display: block; height: 9mm; width: auto; max-width: 100%; }
+  .assy td.bc i { font-style: normal; font-family: ui-monospace, Consolas, monospace;
+                  font-size: 2.8mm; color: #555; letter-spacing: .2mm; }
+  /* 手写列:留白 + 足够行高,组装工要在上面写字 */
+  .assy td.hand { background: #fff; height: 9mm; }
+  /* 组合品下面的手写空行:一个子件一行(用户 2026-08-21)。保留 6 列格线,
+     写哪列都有格对位;8mm 是手写下限,再矮字就叠行了 */
+  .assy tr.blank td { height: 8mm; }
+  /* 🔴 分页:**一个产品一组,组不分家;行不腰斩**(2026-08-25)。
+
+     组 = 产品行 + 子件行 + 组装说明行 + 手写空行,靠 renderSheet 把它们包进
+     同一个 <tbody>。少了这条,分页会把产品行留在上一页底、把它的手写空行推到
+     下一页顶,组装工在错的地方写字 —— 打出来才看得见,而且看见了也未必知道是 bug。
+
+     两层各管一件事:tbody 管「组不分家」,tr 管「单行不被从中间劈开」。
+     ⚠️ 组合品整组超过一页高时浏览器仍会断 —— 那种情况没法避免也不该避免。
+     ⚠️ `page-break-inside` 是老拼写,一起写着 —— 现场那台打印机接的浏览器版本
+        我们控制不了。 */
+  .assy tbody { break-inside: avoid; page-break-inside: avoid; }
+  .assy tr { break-inside: avoid; page-break-inside: avoid; }
+  .assy tr.kids td { background: #fafafa; padding: 1.4mm 2mm 1.4mm 4mm; border-top: none; }
+  .assy tr.kids.warn td { background: #fff7ed; }
+  .assy tr.kids.warn .kt { color: #b45309; font-weight: 600; }
+  .assy .kt { font-size: 3.1mm; color: #555; margin-right: 2mm; }
+  .assy .ki { display: inline-block; margin-right: 5mm; font-size: 3.4mm; }
+  .assy .ki i { font-style: normal; color: #555; }
+  /* ⚠️ **不许再加 `margin-top: auto`** —— 理由见上面 .assy 那段:分页时它会把
+     签名栏顶到单独一页去。要留白就用固定的 margin-top。 */
+  .assy .foot { margin-top: 6mm; padding-top: 5mm; font-size: 3.6mm;
+                display: flex; gap: 12mm; }
+  .assy .foot span { flex: 1; border-bottom: 1px solid #111; padding-bottom: 1mm; }
+
+  /* ══════════════════════════════════════════════════════════════
+     三、打印
+     纸张尺寸由 JS 按当前视图写进 #pagesize(三种纸差别太大,交给
+     「打印机的纸张设置」等于赌人没忘记换 —— 忘了就是一整批废纸)。
+     ══════════════════════════════════════════════════════════════ */
+  @media print {
+    body { background: #fff; }
+    #hub, .pbar, #batchLabelScope { display: none !important; }
+    /* 🔴 min-height 必须在打印时清掉。屏幕态给了 #preview 一个 100vh,而打印时
+       vh 在部分 Blink 版本里仍解析成**屏幕视口**高度 —— 在一张 100mm 的标签纸上,
+       这个盒子会被撑到两三倍纸高,于是每张标签后面白白多吐一张空白纸。
+       屏幕上完全看不出来,只有纸上才发现(2026-08-18 补)。 */
+    #preview { background: #fff; min-height: 0; }
+    .sheetbox { padding: 0; gap: 0; display: block; }
+    .label, .tag, .assy { border: none; }
+    /* 🔴 隔断在纸上必须是**全白**。这条不能省:`.tag.sep`(0,2,0)比上面那条
+       `.tag`(0,1,0)更特殊,不显式清掉的话那圈虚线会真的印在热敏纸上。 */
+    .tag.sep { border: none; background: #fff; }
+    /* :not(:last-child) —— 给最后一张也 break 会多吐一页空白纸 */
+    .label:not(:last-child), .tag:not(:last-child), .assy:not(:last-child) {
+      page-break-after: always; break-after: page;
+    }
+  }
+</style>
+<style id="pagesize">@page { margin: 0; }</style>
+</head>
+<body>
+
+<!-- ═══════════ 打印台(屏幕层) ═══════════ -->
+<div id="hub" class="hidden">
+  <div class="bar">
+    <span class="title">质检打印台</span>
+    <input type="search" id="q" placeholder="搜 SKU / 品名 / 板号 / PO 号" autocomplete="off">
+    <!-- 视角切换。默认**按人** —— 新流程是「做完一件打一件」,人走到打印机前想的是
+         「我刚做完的这几件」,板号这时候多半还不存在。「按板」是攒板 / 补打 / 对板
+         时才用的旧视角,留着不删。选择记在 localStorage,换台机器各记各的。 -->
+    <div class="seg" id="gseg">
+      <button data-gb="person">按人</button>
+      <button data-gb="board">按板</button>
+    </div>
+    <select id="fuser"><option value="">全部质检员</option></select>
+    <select id="fdays">
+      <option value="1">今天</option>
+      <option value="3">近 3 天</option>
+      <option value="7" selected>近 7 天</option>
+      <option value="30">近 30 天</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="fnew" checked>仅看未打印</label>
+    <button class="icon" id="refresh" title="刷新">⟳</button>
+    <span class="sp"></span>
+    <span class="chk" id="selinfo"></span>
+    <button id="pAll">打印面单</button>
+    <button id="pTags">打印小标签</button>
+  </div>
+  <div class="wrap">
+    <div id="notice" class="notice hidden"></div>
+    <div id="justclosed" class="hidden"></div>
+    <div id="kids" class="hidden"></div>
+    <div id="groups"></div>
+  </div>
+</div>
+
+<!-- ═══════════ 打印预览(纸面层) ═══════════ -->
+<div id="preview" class="hidden">
+  <div class="pbar">
+    <button id="back">← 打印台</button>
+    <b id="ptitle">打印</b>
+    <span class="phint" id="psub"></span>
+    <span class="sp"></span>
+    <!-- 🔴 三种纸都走**后端 PDF**,并且都在**新标签页打开**(2026-08-26)。
+         两个标签是为了把纸张尺寸 / 方向 / 边距定死在文件里,不依赖人把打印对话框
+         设对;组装单是为了分页不腰斩 / 每页认得出板号 / 有页码(见 sheet_pdf.py)。
+
+         ⚠️ 原来这里写的是「热敏机 + Chrome 打出来只有 1/3,因为 203dpi × 600dpi
+            光栅化」—— **2026-08-25 已推翻**,真因是打印机驱动没装对。
+            页面上那条「请用 Windows 自带的 PDF 阅读器打开再打印」的橙色横幅
+            也在 2026-08-26 一并撤掉了。「浏览器打印」仍留着作退路。 -->
+    <button class="primary" id="dopdf">打开 PDF 打印</button>
+    <!-- 一件货两张纸(面单贴箱、小标签贴件)。打完一张直接把人带到另一张的预览,
+         ⚠️ **只带到、不自动下载** —— 浏览器对没有手势的程序化下载有拦截,
+         而一次误触就是一卷标签纸。 -->
+    <button id="donext" class="hidden"></button>
+    <button id="doprint">浏览器打印</button>
+  </div>
+  <div id="batchLabelScope" class="batch-label-scope hidden"></div>
+  <div id="paper" class="sheetbox"></div>
+</div>
+
+<script src="/js/auth-helper.js"></script>
+<script src="./lib/zxing-browser.min.js"></script>
+<script>
+const QC = '/api/purchase-warehouse/qc';
+const ASSY = '/api/purchase-warehouse/assembly';
+const qs = new URLSearchParams(location.search);
+
+/* 三种纸的尺寸。写死而不是「交给打印机的纸张设置」—— 见 @media print 上方注释。 */
+const PAGE = {
+  label: '100mm 100mm',
+  tag:   '30mm 15mm',
+  sheet: '297mm 210mm',
+};
+const VIEW_NAME = { label: '10×10 面单', tag: 'SKU 小标签', sheet: '组装单' };
+
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+function $(id){ return document.getElementById(id); }
+function short(t){ return String(t || '').slice(5, 16).replace('T', ' '); }
+
+async function api(path, opts){
+  const r = await fetch(path, Object.assign(
+    {credentials: 'include', referrerPolicy: 'no-referrer'}, opts || {}));
+  let d = null;
+  try{ d = await r.json(); }catch(e){}
+  if(!r.ok) throw new Error((d && d.detail) || ('请求失败 ' + r.status));
+  return d;
+}
+/* 条码 SVG 拉满容器。Code128 的解码只看**相对**宽度比,均匀缩放不影响可读性;
+   保持比例反而会在 100mm 的框里缩成一小条,把最窄条压到打印精度以下。 */
+function fitSvg(svg){
+  return String(svg || '').replace('<svg ', '<svg preserveAspectRatio="none" ');
+}
+function dims(u){
+  const v = [u.length_cm, u.width_cm, u.height_cm];
+  return v.every(x => x != null) ? v.join('×') + ' cm' : '';
+}
+
+/* ══════════════ 一、打印台 ══════════════ */
+
+let QUEUE = null;                 // 最近一次 print-queue 的响应
+const SEL = new Set();            // 勾选的 unit id
+const QTY = new Map();            // unit id → 要打几张小标签(默认 = 采购应到 sets_expected)
+
+function selUnits(){
+  return [...SEL];
+}
+function syncSelInfo(){
+  const n = SEL.size;
+  $('selinfo').textContent = n ? `已选 ${n} 个 SKU` : '';
+  $('pAll').disabled = !n;
+  $('pTags').disabled = !n;
+}
+
+/* 视角(person / board)记在 localStorage —— 打印台是固定的一台机器,
+   人换了视角不该每次刷新都被打回默认。localStorage 在隐私模式下会抛,包起来。 */
+const GROUP_BY_KEY = 'qcPrintGroupBy';
+function groupBy(){
+  let v = null;
+  try{ v = localStorage.getItem(GROUP_BY_KEY); }catch(e){}
+  return v === 'board' ? 'board' : 'person';
+}
+function syncSeg(){
+  const cur = groupBy();
+  $('gseg').querySelectorAll('[data-gb]').forEach(b =>
+    b.classList.toggle('on', b.dataset.gb === cur));
+}
+$('gseg').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-gb]');
+  if(!b || b.dataset.gb === groupBy()) return;
+  try{ localStorage.setItem(GROUP_BY_KEY, b.dataset.gb); }catch(e){}
+  syncSeg();
+  loadHub();
+});
+
+/* 「3 分钟前」这种话由**服务端给的分钟数**换算,不拿本地时间去减 ISO ——
+   打印台那台机器的钟对不对没人保证,把「刚封的」说成「8 小时前」比不写更糟。 */
+function ago(mins){
+  const n = Number(mins);
+  if(!isFinite(n) || n < 1) return '刚刚';
+  if(n < 60) return n + ' 分钟前';
+  const h = Math.floor(n / 60);
+  return h < 24 ? h + ' 小时前' : Math.floor(h / 24) + ' 天前';
+}
+
+async function loadHub(){
+  $('groups').innerHTML = '<div class="empty">加载中…</div>';
+  const p = new URLSearchParams({
+    q: $('q').value.trim(),
+    qc_user: $('fuser').value,
+    days: $('fdays').value,
+    only_unprinted: $('fnew').checked ? 'true' : 'false',
+    group_by: groupBy(),
+  });
+  try{
+    QUEUE = await api(`${QC}/print-queue?${p}`);
+  }catch(e){
+    $('groups').innerHTML = `<div class="empty"><b>获取失败</b>${esc(e.message || e)}</div>`;
+    return;
+  }
+  // 质检员下拉:保住当前选中项(刷新后不该被重置)
+  const cur = $('fuser').value;
+  $('fuser').innerHTML = '<option value="">全部质检员</option>' +
+    (QUEUE.qc_users || []).map(n =>
+      `<option value="${esc(n)}"${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('');
+
+  $('notice').classList.toggle('hidden', !QUEUE.truncated);
+  if(QUEUE.truncated){
+    $('notice').textContent =
+      '结果过多，仅显示前 500 个 SKU，以下并非全部。请缩小时间范围或使用搜索框。';
+  }
+  renderHub();
+}
+
+/* 刚封的板 —— 顶上常驻一条,不进分组也不参与分组排序。
+   现场是「手机上封板 → 走两步到电脑 → 打组装单」:人到了电脑前手上没有板号,
+   这块板必须已经在最显眼的位置等着(用户 2026-08-20 定死)。
+   🔴 它在**两种视角下都在**:按人分组时页面上根本没有板这个东西,
+      把它做成「groups 里的一组排第一」等于在默认视角里彻底看不见。 */
+function renderJustClosed(){
+  const list = (QUEUE && QUEUE.just_closed) || [];
+  const box = $('justclosed');
+  box.classList.toggle('hidden', !list.length);
+  if(!list.length){ box.innerHTML = ''; return; }
+  box.innerHTML = list.map(b => `
+    <div class="jc">
+      <span class="jctag">最近封板</span>
+      <span class="jcno">${esc(b.board_no)}</span>
+      <span class="jcmeta">${esc(ago(b.closed_minutes))}封板${
+        b.closed_by_name ? ' · ' + esc(b.closed_by_name) : ''} · ${
+        b.unit_count} 个 SKU · 组装单未打印</span>
+      <button class="primary" data-sheet="${esc(b.board_no)}">打印组装单</button>
+    </div>`).join('');
+}
+$('justclosed').addEventListener('click', ev => {
+  const s = ev.target.closest('[data-sheet]');
+  if(s) openPreview('sheet', [], s.dataset.sheet);
+});
+
+/* 子件标签(批次 D)—— 手机上预检过的子件,走到电脑前打一张贴上,再放进等货池
+   (拍板 18:手机上不放打印按钮)。
+   🔴 **不进下面的分组**:分组按单元出纸(勾选 / 张数都是单元的),子件按点数行出纸;
+      混进去,勾选集合里就同时有两种 id。四个筛子(搜索 / 质检员 / 天数 / 只看未打)照吃,
+      后端已经按「预检人」对过了。 */
+function renderKids(){
+  const list = (QUEUE && QUEUE.kids) || [];
+  const box = $('kids');
+  box.classList.toggle('hidden', !list.length);
+  if(!list.length){ box.innerHTML = ''; return; }
+  box.innerHTML = `
+    <section class="group">
+      <header class="ghead">
+        <span class="bno">子件标签</span>
+        <span class="gmeta">${list.length} 件</span>
+        <div class="gacts"><button data-kall="1">全部打印</button></div>
+      </header>
+      <div class="rows">${list.map(k => {
+        const bad = !!k.exception_id;
+        const who = (k.precheck_by_name || '（未记录）') + ' ' + short(k.precheck_at);
+        const done = !!k.kid_label_printed_at;
+        return `
+        <div class="row krow">
+          <span class="sku">${esc(k.sku)}</span>
+          <span class="pname">${esc([k.product_name, '所属组合品 ' + (k.target_sku || '')]
+            .filter(Boolean).join(' · '))}</span>
+          <span class="kst${bad ? ' bad' : ''}">${bad ? '预检异常' : '预检通过'} · ${esc(who)}</span>
+          <span class="marks"><span class="mk${done ? ' done' : ''}" title="${
+            done ? esc(short(k.kid_label_printed_at)) : '未打印'}">子件标签 ${done ? '✓' : '—'}</span></span>
+          <button class="rowgo" data-kid="${k.id}">打印</button>
+        </div>`;
+      }).join('')}</div>
+    </section>`;
+}
+$('kids').addEventListener('click', ev => {
+  const one = ev.target.closest('[data-kid]');
+  if(one){ return printKids([Number(one.dataset.kid)]); }
+  if(ev.target.closest('[data-kall]')){
+    return printKids(((QUEUE && QUEUE.kids) || []).map(k => k.id));
+  }
+});
+
+/* 子件标签直接出 PDF,不进预览(纸面版式只有后端 kid_label_pdf.py 一份)。
+   🔴 与 dopdf 同两条纪律:新标签页在任何 await **之前**开(写在后面会被弹窗拦截器静默拦掉);
+      PDF 走 fetch 拿 blob(端点只认 Authorization 头,浏览器导航带不上)。
+   痕迹在生成成功之后记,然后刷新清单 —— 「只看未打」开着时打完的那几行就下去了。 */
+async function printKids(ids){
+  if(!ids.length) return;
+  const tab = window.open('', '_blank');
+  try{
+    const r = await fetch(`${QC}/kid-labels.pdf?ids=${ids.join(',')}`, {credentials: 'include'});
+    if(!r.ok){
+      let msg = '生成失败 ' + r.status;
+      try{ const d = await r.json(); if(d && d.detail) msg = d.detail; }catch(e){}
+      throw new Error(msg);
+    }
+    const href = URL.createObjectURL(await r.blob());
+    if(tab && !tab.closed){
+      tab.location.href = href;
+    }else{
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = 'qc-kid-label.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      alert('新标签页被浏览器拦截，已改为下载');
+    }
+    setTimeout(() => URL.revokeObjectURL(href), 60000);
+    try{
+      await api(`${QC}/print-marks`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({kind: 'kid', item_ids: ids}),
+      });
+    }catch(e){ console.warn('打印痕迹没记上:', e); }
+    loadHub();
+  }catch(e){
+    if(tab && !tab.closed) tab.close();
+    alert('子件标签生成失败:' + (e.message || e));
+  }
+}
+
+/* 🔴 组头按 `g.kind` 分叉,**不是按 `board_no` 是不是空**:按人分组时每一组的
+   board_no 都是空,靠它猜等于把每一组都画成「未上板」。 */
+function boardHead(g){
+  const cell = g.board_no
+    ? `<span class="bno">${esc(g.board_no)}</span>
+       <span class="stat">${esc(g.board_status || '')}</span>
+       <span class="gmeta">${g.closed_by_name
+          ? '封板 ' + esc(g.closed_by_name) + ' · ' + esc(short(g.closed_at))
+          : '未封板'}${g.sheet_printed_at
+          ? ' · 组装单已打印 ' + esc(short(g.sheet_printed_at)) : ''}</span>`
+    : `<span class="bno none">未上板</span>
+       <span class="gmeta">质检完成即可打印面单与小标签，无需等待封板</span>`;
+  return cell + `<span class="gmeta">${(g.units || []).length} 个 SKU</span>`;
+}
+function personHead(g){
+  // 没记到是谁时**说没记到** —— 不许留空白,更不许把 null 打在屏幕上
+  const who = g.qc_user_name ? esc(g.qc_user_name) : '（未记录）';
+  return `<span class="bno">${who}</span>
+    <span class="gmeta">${(g.units || []).length} 个 SKU · 最近 ${
+      esc(ago(g.latest_minutes))}完成</span>`;
+}
+
+function renderHub(){
+  renderJustClosed();
+  renderKids();
+  const groups = (QUEUE && QUEUE.groups) || [];
+  if(!groups.length){
+    // 上面还有子件标签要打时,不能再说「没有要打的东西」
+    $('groups').innerHTML = ((QUEUE && QUEUE.kids) || []).length ? '' :
+      '<div class="empty"><b>无待打印内容</b>' +
+      '请调整时间范围，或取消「仅看未打印」。</div>';
+    SEL.clear(); syncSelInfo();
+    return;
+  }
+  // 已经不在结果里的勾选要丢掉,否则会拿着上一次搜索的 id 去打印
+  const alive = new Set();
+  groups.forEach(g => (g.units || []).forEach(u => alive.add(u.id)));
+  [...SEL].forEach(id => { if(!alive.has(id)) SEL.delete(id); });
+
+  $('groups').innerHTML = groups.map((g, gi) => {
+    const units = g.units || [];
+    const head = g.kind === 'board' ? boardHead(g) : personHead(g);
+    // 组装单只有**封板之后**才有意义(它带的 token 是给整板签的)——
+    // 禁用并把原因写在 title 上,而不是让人点了之后吃一个 400。
+    // 按人分组时没有「板」这回事,这个按钮整个不出现。
+    const sheetBtn = (g.kind === 'board' && g.board_no)
+      ? `<button data-sheet="${esc(g.board_no)}"${g.sheet_printable ? '' :
+          ' disabled title="该板未封板，封板后方可打印组装单"'}>组装单</button>`
+      : '';
+    /* 🔴 组按钮带的是**组下标**,不是 board_no —— 见 printGroup 上方的红字。 */
+    return `
+    <section class="group">
+      <header class="ghead">
+        ${head}
+        <div class="gacts">
+          ${sheetBtn}
+          <button data-gl="${gi}">面单</button>
+          <button data-gt="${gi}">小标签</button>
+        </div>
+      </header>
+      <div class="rows">${units.map(renderRow).join('')}</div>
+    </section>`;
+  }).join('');
+  syncSelInfo();
+}
+
+/* 🔴 默认张数的**来源换了**(2026-08-20 质检不点数):
+     `sets_expected` = 采购应到 —— 现在唯一还有数的那个
+     `sets_available` = 可做套数 —— 由实收算,对新单元恒 null,只当存量兜底
+   ⚠️ 必须 `??` **不能 `||`**:`0` 是合法答案(应到 0 套),`||` 会把它当空值
+      悄悄换成兜底值,而那个值和 0 差着一整卷标签。 */
+function tagDefault(u){
+  if(u.batch_handoff) return u.kind === 'combo' ? null : u.batch_handoff.single_quantity ?? null;
+  const v = u.sets_expected ?? u.sets_available;
+  return v == null ? null : v;
+}
+
+function batchHandoffText(u){
+  if(!u.batch_handoff) return '';
+  const reference = u.sets_expected;
+  const rows = (u.batch_handoff.rows || []).map(row => row.sku + '：'
+    + (row.checked_quantity == null ? '数量未记录' : row.checked_quantity + ' ' + (row.unit_label || '采购单位')));
+  return '采购计划参考' + (reference == null ? '未记录' : reference) + '，非本批作业量'
+    + (rows.length ? '；本批覆盖 ' + rows.join(' / ') : '');
+}
+function renderBatchLabelScope(units){
+  const rows = units.filter(u => u.batch_handoff);
+  if(!rows.length) return '';
+  return '<b>本批资料（核对用）</b>' + rows.map(u =>
+    `<div><b>${esc(u.target_sku)}</b> · ${esc(batchHandoffText(u))}</div>`).join('');
+}
+
+function renderRow(u){
+  const d = tagDefault(u);
+  const qty = QTY.has(u.id) ? QTY.get(u.id) : (d == null ? '' : d);
+  // 算不出就**说算不出**,绝不默默填 0 —— 空框加一句灰字,人一眼知道要自己填
+  const hint = (!QTY.has(u.id) && d == null)
+    ? '<span class="qtyna">' + (u.batch_handoff ? '按本批实物填写' : '应到数无法计算 · 请手动填写') + '</span>' : '';
+  const mk = (on, at, label) =>
+    `<span class="mk${on ? ' done' : ''}" title="${on ? esc(short(at)) : '未打印'}">`
+    + `${label} ${on ? '✓' : '—'}</span>`;
+  // 🔴 行容器**不能是 `<label>`**:点 label 时浏览器会**再合成一次**对内部
+  //    checkbox 的 click,它冒泡到 #groups 又跑一遍 handler —— toggle 两次
+  //    等于没选中(勾选静默失效,按钮永远是禁用的)。用 div,勾选状态一律由
+  //    handler 写回,点行内任何位置都只走一条路径。
+  return `
+  <div class="row${SEL.has(u.id) ? ' on' : ''}" data-id="${u.id}">
+    <input type="checkbox" ${SEL.has(u.id) ? 'checked' : ''}>
+    <span class="sku">${esc(u.target_sku)}${
+      u.kind === 'combo' ? '<span class="badge-combo">组合</span>' : ''}</span>
+    ${u.relabel ? '<span class="relabel" title="质检完成后尺寸已修改，原面单须重打并更换">'
+      + '尺寸已修改 · 需重打</span>' : ''}
+    <span class="pname">${esc(u.target_product_name || '')}</span>
+    <span class="qtybox" title="${u.batch_handoff ? '小标签打印张数，按本批实物数量；未知时手动填写' : '小标签打印张数（默认 = 采购应到套数）'}">
+      标签 <input type="number" min="0" max="500" value="${esc(qty)}" data-qty="${u.id}">${hint}
+    </span>
+    <span class="marks">
+      ${mk(!!u.label_printed_at, u.label_printed_at, '面单')}
+      ${mk(!!u.tag_printed_at, u.tag_printed_at, '标签')}
+    </span>
+    <button class="rowgo" data-both="${u.id}"
+      title="先打印面单，再在预览中继续打印小标签">打印两张</button>
+  </div>`;
+}
+
+/* 事件委托 —— 列表会整块重渲染,逐个绑定会在每次刷新后失效 */
+$('groups').addEventListener('click', ev => {
+  const sheet = ev.target.closest('[data-sheet]');
+  if(sheet){ return openPreview('sheet', [], sheet.dataset.sheet); }
+
+  const gl = ev.target.closest('[data-gl]');
+  if(gl){ return printGroup(gl.dataset.gl, 'label'); }
+  const gt = ev.target.closest('[data-gt]');
+  if(gt){ return printGroup(gt.dataset.gt, 'tag'); }
+
+  // 「打这两张」:先进面单预览,打完由预览条上的 donext 接力打小标签
+  const both = ev.target.closest('[data-both]');
+  if(both){ return openPreview('label', [Number(both.dataset.both)], ''); }
+
+  if(ev.target.matches('input[data-qty]')) return;   // 改数量不该切换勾选
+  const row = ev.target.closest('.row');
+  if(!row) return;
+  const id = Number(row.dataset.id);
+  if(SEL.has(id)) SEL.delete(id); else SEL.add(id);
+  row.classList.toggle('on', SEL.has(id));
+  const box = row.querySelector('input[type=checkbox]');
+  if(box) box.checked = SEL.has(id);
+  syncSelInfo();
+});
+$('groups').addEventListener('input', ev => {
+  const box = ev.target.closest('input[data-qty]');
+  if(!box) return;
+  const n = parseInt(box.value, 10);
+  QTY.set(Number(box.dataset.qty), isNaN(n) ? 0 : Math.max(0, Math.min(500, n)));
+});
+
+/* 🔴 **按组下标找组,绝不按 board_no 找。**
+
+   按人分组时每一组的 board_no 都是空,`find(x => (x.board_no||'') === '')` 会
+   **稳定命中第一个空板的组** —— 点「张三」的小标签,打出来的是李四那堆,
+   而这时候纸已经贴到货上了。下标与视角无关,两种视角下都对。 */
+function printGroup(gk, view){
+  const g = ((QUEUE && QUEUE.groups) || [])[Number(gk)];
+  if(!g || !(g.units || []).length) return;
+  openPreview(view, g.units.map(u => u.id), '');
+}
+
+let timer = null;
+$('q').addEventListener('input', () => {
+  clearTimeout(timer);
+  timer = setTimeout(loadHub, 350);
+});
+$('fuser').onchange = loadHub;
+$('fdays').onchange = loadHub;
+$('fnew').onchange = loadHub;
+$('refresh').onclick = loadHub;
+$('pAll').onclick = () => openPreview('label', selUnits(), '');
+$('pTags').onclick = () => openPreview('tag', selUnits(), '');
+
+/* ── 自动刷新 ──────────────────────────────────────────────────
+   打印台常年开在那台机器上,而货是**别人在手机上**做完的。不轮询的话,人走到
+   电脑前看到的是十分钟前的清单,以为货还没做完又跑回去问一趟。 */
+const HUB_POLL_MS = 30000;
+let hubTimer = null;
+function stopPoll(){ if(hubTimer){ clearInterval(hubTimer); hubTimer = null; } }
+function startPoll(){
+  stopPoll();
+  hubTimer = setInterval(() => {
+    if(document.visibilityState !== 'visible') return;   // 后台标签一律不发请求
+    if($('hub').classList.contains('hidden')) return;    // 人在预览里,别动
+    /* 🔴 有输入框 / 下拉正被操作就跳过这一轮:renderHub 是**整块 innerHTML
+       重渲染**,刷新一次等于把光标和刚敲进去的张数一起抹掉,而人正低头在填。 */
+    const a = document.activeElement;
+    if(a && (a.tagName === 'INPUT' || a.tagName === 'SELECT')) return;
+    loadHub();
+  }, HUB_POLL_MS);
+}
+
+/* ══════════════ 二、打印预览 ══════════════ */
+
+let CUR = null;                   // {view, unitIds, boardNo}
+
+function showHub(){
+  CUR = null;
+  $('preview').classList.add('hidden');
+  $('hub').classList.remove('hidden');
+  $('pagesize').textContent = '@page { margin: 0; }';
+  syncSeg();
+  startPoll();
+}
+
+/* 一件货两张纸。打完一张,把人**带到**另一张的预览 —— 不自动触发下载。
+   已经打过的那种在按钮上标 ✓(重印是常态,不拦着,只是说清楚)。 */
+const NEXT_VIEW = { label: 'tag', tag: 'label' };
+function unitInQueue(id){
+  for(const g of ((QUEUE && QUEUE.groups) || [])){
+    for(const u of (g.units || [])){ if(u.id === id) return u; }
+  }
+  return null;
+}
+function setNext(view){
+  const btn = $('donext');
+  const to = NEXT_VIEW[view];
+  const ids = (CUR && CUR.unitIds) || [];
+  if(!to || !ids.length){ btn.classList.add('hidden'); return; }
+  const key = to === 'tag' ? 'tag_printed_at' : 'label_printed_at';
+  // 打印台以外的入口(?view=label&ids=…)拿不到 QUEUE,查不到就**不标** ——
+  // 「查过了没有」与「没查成」不是一回事,别拿后者冒充前者。
+  const known = ids.map(unitInQueue).filter(Boolean);
+  const done = known.length === ids.length && known.every(u => u[key]);
+  btn.classList.remove('hidden');
+  btn.textContent = (to === 'tag' ? '继续打印 SKU 小标签 →' : '继续打印面单 →')
+    + (done ? ' ✓' : '');
+}
+$('donext').onclick = () => {
+  if(!CUR) return;
+  const to = NEXT_VIEW[CUR.view];
+  if(to) openPreview(to, CUR.unitIds, '');
+};
+$('back').onclick = () => { showHub(); loadHub(); };
+
+async function openPreview(view, unitIds, boardNo){
+  CUR = {view, unitIds: unitIds || [], boardNo: boardNo || ''};
+  stopPoll();          // 预览里不刷新 —— 底下换了数据,纸上这一份就对不上了
+  setNext(view);
+  $('hub').classList.add('hidden');
+  $('preview').classList.remove('hidden');
+  $('ptitle').textContent = VIEW_NAME[view] || '打印';
+  $('psub').textContent = '';
+  $('batchLabelScope').innerHTML = '';
+  $('batchLabelScope').classList.add('hidden');
+  $('paper').innerHTML = '<div class="empty">生成中…</div>';
+  $('doprint').disabled = true;
+  // 纸张尺寸跟着视图走 —— 三种纸差别太大,忘了换设置就是一整批废纸
+  $('pagesize').textContent = `@page { size: ${PAGE[view]}; margin: 0; }`;
+
+  try{
+    if(view === 'sheet'){
+      await renderSheet(CUR.boardNo);
+    }else{
+      const d = await api(`${QC}/labels?ids=${encodeURIComponent(CUR.unitIds.join(','))}`);
+      const units = d.units || [];
+      if(!units.length) throw new Error('无可打印内容');
+      if(view === 'tag'){
+        const html = tagsWithSeparators(units);
+        // 一批里组合品和独立品都可能有,两条路算不出的原因不同 —— 都说出来,
+        //   组合品 = 采购计划上没数 / 没查成;独立品 = 子件没齐 / 来源没查成
+        if(!html) throw new Error(units.some(u => u.batch_handoff)
+          ? '本批小标签张数尚未填写，请返回打印台按本批实物在「标签」一栏填写；不会按整单采购数量打印'
+          : '以下单元无法计算采购应到数（采购计划无数据，'
+            + '或子件未到齐 / 来源查询失败），'
+            + '且未在打印台填写张数，请返回打印台在「标签」一栏填写');
+        $('paper').innerHTML = html;
+        // 🔴 **必须在 innerHTML 之后**:fitAllTags 量的是 DOM 里的实际矩形。
+        //    与下面 fitAllSku 同一条纪律,理由见 fitAllTags 上方注释。
+        fitAllTags($('paper'));
+        const total = units.reduce((a, u) => a + tagCount(u), 0);
+        // 隔断也要吃纸。说了「共 N 张」却吐出 N+M 页,现场会以为打印机出错了。
+        const seps = Math.max(0, units.filter(u => tagCount(u) > 0).length - 1);
+        $('psub').textContent = `共 ${total} 张 · 纸张请选 30×15mm`
+          + (seps ? ` · 另有 ${seps} 张空白隔断` : '');
+      }else{
+        $('paper').innerHTML = units.map(u => renderLabel(u) + renderMaterialContinuations(u)).join('');
+        // 🔴 **必须在 innerHTML 之后**:fitSku 量的是 scrollHeight,没进 DOM 量不出来。
+        fitAllSku($('paper'));
+        fitAllWh($('paper'));
+        fitAllMaterialLines($('paper'));
+        $('paper').querySelectorAll('.lmat-sku').forEach(el => fitToBox(el, 8, 3));
+        const scope = renderBatchLabelScope(units);
+        $('batchLabelScope').innerHTML = scope;
+        $('batchLabelScope').classList.toggle('hidden', !scope);
+        // 文案写成**动作**而不是规格 —— 三种纸走两台机器,选错纸是现场最容易犯的错,
+        // 而选错的后果(整批废纸)远大于多占几个字。
+        const continuations = units.reduce((n, u) => n + (u.material_label?.continuation_pages.length || 0), 0);
+        $('psub').textContent = `共 ${units.length + continuations} 张`
+          + (continuations ? `（${units.length} 张主签 + ${continuations} 张包材续签，一次打印）` : '')
+          + ' · 纸张请选 100×100mm';
+      }
+    }
+    $('doprint').disabled = false;
+    $('dopdf').disabled = false;
+  }catch(e){
+    $('paper').innerHTML = `<div class="err">${esc(e.message || e)}</div>`;
+  }
+}
+
+/* 🔴 **两种纸都走后端 PDF,并且都在新标签页打开**(2026-08-25 / 08-26)。
+
+   ## 为什么按钮不是「下载」
+
+   用户 2026-08-25:「不是点击下载,而是点击下载并直接打开」。下载到文件夹里
+   再让人去翻,多一步且容易找不到;而这台机器是打印台,人就站在打印机前。
+
+   ## 为什么组装单也走 PDF
+
+   `?view=sheet` 那张 HTML **还在,但只是预览**。真正拿去打印的是
+   `GET /qc/boards/{no}/sheet.pdf`(渲染器 backend/purchase_warehouse/qc/sheet_pdf.py)。
+   浏览器排版在那张纸上靠不住,而它上面有三件事错了就是事故:
+     · 一个产品的「主行 + 子件 + 组装说明 + 手写空行」被分页腰斩
+     · 第 2 页认不出是哪块板、也没有二维码
+     · 掉了一页没人发现
+   PDF 里这三件用 NOSPLIT / repeatRows / 两遍页码变成了确定的。
+
+   ⚠️ 这个页面上原本还有一条橙色横幅:「下载后请用 Windows 自带的 PDF 阅读器
+      打开再打印,用 Chrome 打开一样会缩成三分之一」。**2026-08-26 已撤** ——
+      那个归因是错的(真因是打印机驱动没装对,装对之后 Chrome 打印同一份 PDF
+      完全正常)。别再按那句话把「下载」当成必经之路。 */
+$('dopdf').onclick = async () => {
+  if(!CUR) return;
+  const sheet = CUR.view === 'sheet';
+
+  /* 🔴 **新标签页必须在任何 await 之前开出来。** 写在 await 后面,用户手势已经
+       过期,会被弹窗拦截器**静悄悄**拦掉:返回 null,人只看到什么都没发生。 */
+  const tab = window.open('', '_blank');
+
+  const btn = $('dopdf');
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '生成中…';
+  try{
+    let url;
+    if(sheet){
+      url = `${QC}/boards/${encodeURIComponent(CUR.boardNo)}/sheet.pdf`;
+    }else{
+      const p = new URLSearchParams({view: CUR.view, ids: CUR.unitIds.join(',')});
+      if(CUR.view === 'tag'){
+        // 把打印台上手填的张数带过去,后端据此决定每个 SKU 出几页
+        const t = CUR.unitIds
+          .filter(id => QTY.has(id))
+          .map(id => `${id}:${QTY.get(id)}`).join(',');
+        if(t) p.set('tags', t);
+      }
+      url = `${QC}/labels.pdf?${p}`;
+    }
+
+    /* 🔴 **必须走 fetch,不能 `location.href = url` / `window.open(url)`。**
+       后端认证是 OAuth2PasswordBearer —— 只认 `Authorization: Bearer`,不看 cookie;
+       而 token 是 auth-helper.js 通过 **monkey-patch `window.fetch`** 注入的。
+       浏览器导航绕过 fetch,拿不到那个 header,后端直接回 Not authenticated。
+       2026-08-18 上线当天就撞了这个。 */
+    const r = await fetch(url, {credentials: 'include'});
+    if(!r.ok){
+      let msg = '生成失败 ' + r.status;
+      try{ const d = await r.json(); if(d && d.detail) msg = d.detail; }catch(e){}
+      throw new Error(msg);
+    }
+    const blob = await r.blob();
+    const href = URL.createObjectURL(blob);
+    if(tab && !tab.closed){
+      tab.location.href = href;
+    }else{
+      // 弹窗被拦 / 人手快关掉了 —— 别把人卡住,退回下载那条
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = sheet
+        ? `assembly-${CUR.boardNo}.pdf`
+        : ((CUR.view === 'label' ? 'qc-label' : 'qc-tag') + '.pdf');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      alert('新标签页被浏览器拦截，已改为下载');
+    }
+    // 立刻 revoke 会让新标签页 / 下载中途断掉,给它一分钟
+    setTimeout(() => URL.revokeObjectURL(href), 60000);
+
+    // 痕迹照记 —— 人确实把这批打出去了,与走哪条打印链路无关。
+    // 放在生成**成功之后**:生成失败时不该记成已打。
+    try{
+      await api(`${QC}/print-marks`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(sheet
+          ? {kind: 'sheet', board_no: CUR.boardNo}
+          : {kind: CUR.view, unit_ids: CUR.unitIds}),
+      });
+    }catch(e){ console.warn('打印痕迹没记上:', e); }
+  }catch(e){
+    if(tab && !tab.closed) tab.close();   // 别留一个空白标签页在那儿
+    alert('PDF 生成失败:' + (e.message || e));
+  }finally{
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+};
+
+/* 🔴 痕迹在点「确认打印」这一刻写,**不挂 afterprint** ——
+   浏览器在用户**取消**打印时同样触发 afterprint,挂上去会记出假的「已打」。 */
+$('doprint').onclick = async () => {
+  if(!CUR) return;
+  const body = CUR.view === 'sheet'
+    ? {kind: 'sheet', board_no: CUR.boardNo}
+    : {kind: CUR.view, unit_ids: CUR.unitIds};
+  try{
+    await api(`${QC}/print-marks`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body),
+    });
+  }catch(e){
+    // 标记失败不该挡着打印 —— 纸比痕迹重要,人已经站在打印机前了
+    console.warn('打印痕迹没记上:', e);
+  }
+  window.print();
+};
+
+/* ---------- ① 10×10 面单 ---------- */
+/* 字号**量出来**,不按长度查表(用户 2026-08-18:「字体还可以更大,可以翻倍」)。
+   查表的问题是同一档里的内容一样大,而 "ATH-40" 和 "ATH-4090-BK" 明明差很多空间 ——
+   短的白白浪费,而它恰恰是最该看清的那个。从上限往下试,取**第一个装得下的**。
+
+   ⚠️ 两个前提,少一个就静默退化:
+     ① 必须在元素**进了 DOM 之后**调 —— 量的是 scrollHeight,没上屏量不出来
+     ② 目标元素必须是**写死高度 + overflow:hidden** —— 高度 auto 时 scrollHeight
+        恒等于 clientHeight,循环永远在第一档就"通过",长内容被切掉半截 */
+function fitToBox(el, maxMM, minMM, stepMM){
+  const step = stepMM || 0.5;
+  for(let mm = maxMM; mm >= minMM; mm -= step){
+    el.style.fontSize = mm + 'mm';
+    if(el.scrollHeight <= el.clientHeight + 1) return mm;
+  }
+  el.style.fontSize = minMM + 'mm';
+  return minMM;
+}
+
+/* 上限 20mm:.lsku 框高 21mm,20 × line-height 1.05 = 21mm 正好单行放下。
+   调大这个数而不同步调高框高 = 白跑循环(第一档就溢出,直接掉到下一档)。 */
+const SKU_MAX_MM = 20, SKU_MIN_MM = 5;
+/* PO 行:框高 7mm。上限 3.4mm(与规格带同档),下限 2.2mm ——
+   生产库最坏 8 个 PO / 109 字符,实测落在 2.4mm 两行。用户 2026-08-18 选的是
+   「全印,宁可字号自动缩小」,所以这里**不截断、不加省略号**。 */
+const PO_MAX_MM = 3.4, PO_MIN_MM = 2.2;
+
+function fitAllSku(root){
+  root.querySelectorAll('.lsku').forEach(el => fitToBox(el, SKU_MAX_MM, SKU_MIN_MM));
+  root.querySelectorAll('.lpo').forEach(el => fitToBox(el, PO_MAX_MM, PO_MIN_MM, 0.2));
+  // 与PDF同样只写“组合”；SKU让位后，徽章也必须按实际高度适配。
+  root.querySelectorAll('.lbadge').forEach(el => {
+    el.style.fontSize = Math.min(3.6, (el.clientHeight * 25.4 / 96 - 2.6) / 2.1) + 'mm';
+  });
+}
+function fitAllMaterialLines(root){
+  // 各系统宋体字宽略有差别：只收拢行宽，保留4mm字号和后端共同分行。
+  root.querySelectorAll('.lmat-line,.lmat-row b').forEach(el => {
+    const scale = el.scrollWidth > el.clientWidth ? el.clientWidth / el.scrollWidth : 1;
+    el.style.transform = scale < 1 ? `scaleX(${scale})` : '';
+  });
+}
+/* v102 多选版的取值 —— 面单和组装单两张纸共用,返回的是**未转义的原文**,
+   转义由调用处的 esc() 做(两边的插值方式不一样)。
+
+   🔴 同一条拼接规则有四份实现:本函数 / packBlocks / qc/pdf.py 的
+      `_pack_materials` / qc/sheet_pdf.py 的 `_pack_blocks`。纸是同一张纸,
+      改一处就得改四处,否则屏幕预览和真打出来的那份会悄悄不一样。 */
+function packMaterials(u){
+  const rows = (u.package_materials || []).filter(r => r && r.name);
+  /* 用量为空**不补 0** —— 0 会被现场读成「这个包材不用」,那是另一回事
+     (与后端 normalize_pack_materials 同一条口径)。 */
+  const qty = q => (q == null || q === '') ? '' : ' ×' + q;
+  if(rows.length)
+    return rows.map(r => String(r.name).trim() + qty(r.qty)).join(' / ');
+  /* 改版前那批单元只有自由文本 package_material,历史值还在库里,重打老面单
+     时必须照样印得出来。⚠️ 组装单走的是 _unit_brief,那份 dict 里没有这两列,
+     所以这条回落**只在面单上**会真的命中。 */
+  const mat = (u.package_material || '').trim();
+  return mat ? mat + qty(u.package_material_qty) : '';
+}
+/* 🔴 **2026-09-21 改了**:面单现在印**包材 + 特殊包装**两块,组装单仍是三块全印。
+   原来的决定(2026-09-15)是「面单只印包材」,理由是「特殊包装是要照着做的动作,
+   做的人手里拿的恰恰是组装单」—— 用户 2026-09-21 推翻:贴在货上的那张纸也要能
+   一眼看见该怎么包,不能只有组装工手里那份知道。
+   🔴 「特殊情况」(`special_cases`)**仍然只在组装单上**,同一轮里单独定的 ——
+      别看见「特殊包装上了面单」就顺手把它也加上去。
+   🔴 本函数是**组装单**用的,三块照旧全出;面单那两块由 `renderLabel` 自己拼。 */
+function packBlocks(u){
+  const out = [];
+  const mats = packMaterials(u);
+  if(mats) out.push(['包材', mats]);
+  [['特殊包装', u.special_packings], ['特殊情况', u.special_cases]].forEach(([k, v]) => {
+    const names = (v || []).map(n => String(n || '').trim()).filter(Boolean);
+    if(names.length) out.push([k, names.join(' / ')]);
+  });
+  return out;
+}
+function renderLabel(u){
+  const code = fitSvg(u.barcode_svg);
+  const kids = (u.children || []).filter(c => c && c.sku);
+  // 🔴 件数用**未截断**的 kids.length:第 4 个之后会被 2 行 clamp 吃掉,
+  //    但组装工仍得知道「应该有几件」,否则他不知道纸上印全了没有。
+  const kidBlock = u.kind === 'combo' && kids.length
+    ? `<div class="lkids"><i>子件 ${kids.length} 件</i>${kids.map(c =>
+        `<b>${esc(c.sku)}</b>` + (c.rate > 1 ? `<em> ×${c.rate}</em>` : '')
+      ).join(' · ')}</div>`
+    : '';
+  const noteBlock = u.assembly_note && u.material_label?.show_note !== false
+    ? `<div class="lnote">${esc(u.assembly_note)}</div>` : '';
+  // 一个质检单元可能跨多个 PO(组合品的子件各有各的采购单)。生产库实测 2~4 个占
+  // 79.4%、最多 8 个 —— **全印出来,不截断成第一个**,放不下由 fitToBox 缩字号。
+  const pos = (u.order_sns || []).filter(Boolean);
+  // 🔴 规格带那一格的**来源换了**(2026-08-20 质检不点数):`sets_available` 由实收
+  //    点数算,而 `quantity_actual` 对新单元不再有人填 —— 这一格于是在纸上**静默
+  //    变空**,2026-09-17 现场反馈 #9「100*100 的标签上没显示组装数量」就是它。
+  //    直接复用 `tagDefault`(小标签用的同一口径:应到优先、可做兜底),**不另写
+  //    一份** —— 两处口径分开写就是下一次漂移。
+  //    ⚠ PDF 侧 `draw_label` 的 cells_row1 必须同步:尺寸有守卫钉着、
+  //    **取数策略没有**,只改一边纸上和屏幕上会印出两个不同的数。
+  const sets = tagDefault(u);
+  const mats = packMaterials(u);
+  const matLines = u.material_label ? u.material_label.main_lines : (mats ? [mats] : []);
+  /* 特殊包装 2026-09-21 起印在面单上(推翻 2026-09-15「面单只印包材」)。
+     ⚠️ 「特殊情况」(`special_cases`)**不上面单**,同一轮里单独定的,别顺手加。 */
+  const spk = (u.special_packings || []).map(x => String(x).trim())
+    .filter(Boolean).join(' / ');
+  const cell = (label, val, cls) => val
+    ? `<div${cls ? ` class="${cls}"` : ''}><i>${label}</i><b>${esc(val)}</b></div>`
+    : `<div${cls ? ` class="${cls}"` : ''}></div>`;
+  return `
+  <div class="label">
+    <div class="lcode">${code}</div>
+    <div class="lbody">
+      <div class="lvcode"><div class="lvcode-in">${code}</div></div>
+      <div class="lmain">
+        <div class="lsku${u.kind === 'combo' ? ' combo' : ''}">${esc(u.target_sku)}${
+          u.kind === 'combo' ? '<b class="lbadge">组合</b>' : ''}</div>
+        <div class="lname">${esc(u.target_product_name || '')}</div>
+        ${pos.length ? `<div class="lpo"><i>PO</i>${esc(pos.join(' / '))}</div>` : ''}
+        <!-- 2 列 1 行 + 三个整行(2026-09-21 重排)。毛重 2026-08-18 删掉、
+             等级 2026-09-21 删掉,两者都是「数据还在、只是这张纸不需要」。
+             ⚠️ 整行那三格**值为空就整行不出** —— 「cell()」 对空值回的是一个空 div,
+                它照样占一个网格行、照样吃 0.9mm 的 row-gap,纸上就多一条空白带。 -->
+        <div class="lspec">
+          ${cell('尺寸', dims(u))}
+          ${u.batch_handoff ? (sets == null ? cell('', '按本批实物') : cell('本批', String(sets))) : cell('应做', sets == null ? '' : sets + ' 套')}
+          ${u.package_spec ? cell('打包', u.package_spec, 'w2') : ''}
+          ${matLines.length ? `<div class="w2 lmat"><i>包材</i><b>${matLines.map(line => `<span class="lmat-line">${esc(line)}</span>`).join('')}</b></div>` : ''}
+          ${spk ? cell('特包', spk, 'w2 lspk') : ''}
+        </div>
+        <div class="lextra">${kidBlock}${noteBlock}</div>
+      </div>
+    </div>
+    <div class="lfoot">
+      <div class="linfo">
+        ${u.warehouse_name ? `<b class="lwh">${esc(u.warehouse_name)}</b>` : ''}
+        <div class="lrow">
+          <span class="lqc">质检 ${esc(u.qc_user_name || '')} ${esc(short(u.qc_at))}</span>
+          ${u.board_no ? `<b class="lboard">板 ${esc(u.board_no)}</b>` : ''}
+        </div>
+      </div>
+      <!-- 组装工手写「这批实际组了几套」。**故意留白,系统不预填** ——
+           预填了就变成核对题(人倾向于照抄),而这个数的意义正是「实际做了多少」。 -->
+      <div class="lsets"><em>组装套数</em><span></span></div>
+    </div>
+  </div>`;
+}
+
+function renderMaterialContinuations(u){
+  const layout = u.material_label;
+  const pages = layout?.continuation_pages || [];
+  return pages.map((rows, n) => `<div class="label material-continuation">
+    <div class="lcode">${fitSvg(u.barcode_svg)}</div>
+    <div class="lmat-title">包材续签 ${n + 1}/${pages.length}</div>
+    <div class="lmat-sku">${esc(u.target_sku)}</div>
+    <div class="lmat-sub">包材共${layout.item_count}项 · 与同SKU主签一起使用</div>
+    <div class="lmat-list">${rows.map(row => `<div class="lmat-row"><i>${esc(row.number)}</i><b>${esc(row.text)}</b></div>`).join('')}</div>
+    <div class="lmat-foot">包材续签 · 纸张100×100mm</div>
+  </div>`).join('');
+}
+
+/* ---------- ② SKU 小标签 ---------- */
+/* 🔴 2026-08-20 纸从 50×30 改成 30×15,原来那张分档表(7 / 5.5 / 4.5 / 3.6)整张作废 ——
+   在 26mm 宽上,3.6mm 的 12 字符两行就已经溢出。改成**按几何算**,不再查表:
+
+     内容框 = (30−2×2) × (15−2×2) = 26.0 × 11.0mm      padding 与 pdf.py 的 TAG_W−4.0 同源
+     高度上限 = 11.0 / (2 × 1.15) = 4.78mm             两行是硬约束,不是可调参数
+     宽度上限 = 26.0 / (每行字数 × 最宽字形比)
+
+   最宽字形比 0.944 是**量出来的**:Helvetica-Bold 的 'W' 在 4.50mm 下 6 字符宽 25.49mm。
+   按最宽字形标定 = 对任何 SKU 都不溢出;代价是纯数字 SKU 偏保守一点,值得。
+
+   ⚠️ **函数名 `tagSize` 不能改也不能删** —— test_label_page_prints_po_and_assembly_note
+      用 `html.index("function tagSize")` 当 renderLabel 切片的右边界,改名会 ValueError,
+      而报错信息跟 PO 毫无关系,极难定位。新加的 tagText 必须放在它**后面**。 */
+const TAG_INNER_W = 26.0;      // mm,与 pdf.py 的 TAG_W - 4.0 同源
+const TAG_INNER_H = 11.0;      // mm,与 pdf.py 的 TAG_H - 4.0 同源
+const TAG_LINE_H  = 1.15;      // 与 .tag 的 line-height、pdf.py 的 line_h 同源
+const TAG_MAX_LINES = 2;
+const TAG_WIDEST_RATIO = 0.944; // 最宽字形('W')宽度 ÷ 字号,实测
+const TAG_MIN_MM = 2.5;        // 热敏纸上再小就认不出来了,到这儿改用截断。
+                               // 🔴 与 pdf.py 的 TAG_MIN_MM 同值,两边策略必须一致
+// 起手字号:两行的几何上限(11.0 / (2 × 1.15)),再高也不可能装下两行。
+// 声明在 fitAllTags **之前** —— const 有 TDZ,虽然当前调用时序安全,但别给以后埋雷。
+const TAG_MAX_START_MM = 4.78;
+// 单行没有那个天花板:高度只占一行,可以一直长到 11.0 / 1.15。
+const TAG_ONE_LINE_MAX_MM = 9.56;
+/* 🔴 **优先单行**(用户 2026-08-20:「就不能强制一行吗？」)。
+
+   两行模式被 4.78mm 的高度上限压着,横向 26mm 根本用不满;单行没有这个上限。
+   实测真实 SKU:
+
+     ckcs004      (7)  单行 6.75 / 两行 4.78  →  单行大 41%
+     ATH-4090     (8)  单行 5.25 / 两行 4.78  →  单行大 10%
+     DEMO-SKU-557acfad    (9)  单行 4.35 / 两行 4.53  →  基本持平
+     PHN26S0092-1 (12) 单行 3.40 / 两行 4.59  →  单行小 26%
+     PHMHX...0013 (14) 单行 2.70 / 两行 3.93  →  单行小 31%
+
+   所以不是二选一:**先试单行,单行会小到这个门槛以下才退回两行**。
+   3.0mm ≈ 8.5pt,203dpi 热敏机上约 24 点高 —— 再小就不该指望现场认得出来了。 */
+const TAG_ONE_LINE_MIN_MM = 3.0;
+
+/* 🔴 **这只是初值,真正的字号是量出来的**(见下面的 fitAllTags)。
+
+   2026-08-20 实机验证抓到:纯算的话必然错,因为 `TAG_WIDEST_RATIO` 量自 PDF 的
+   **Helvetica-Bold**,而浏览器用的是**微软雅黑 / Segoe UI 粗体**,同一个 'W' 更宽。
+   实测 `WWWWWWWWWWWW`(12 字符)按算出来的 4.59mm 渲染,浏览器换成了**3 行**、
+   竖向溢出 2.94mm —— 而 `.tag` 是 flex 居中,溢出**不会**撑大 scrollHeight,
+   所以连 `scrollHeight > clientHeight` 都测不出来,是彻底静默的。
+
+   本文件对面单 SKU 早就是「**字号量出来,不按长度查表**」(见 fitToBox / fitAllSku),
+   小标签沿用同一套。初值只用来少跑几轮循环。 */
+function tagSize(sku){
+  const n = String(sku || '').length || 1;
+  const perLine = Math.ceil(n / TAG_MAX_LINES);
+  const byWidth  = TAG_INNER_W / (perLine * TAG_WIDEST_RATIO);
+  const byHeight = TAG_INNER_H / (TAG_MAX_LINES * TAG_LINE_H);
+  // 向下取整,不能用 Math.round —— 四舍五入会向上多出百分之几毫米刚好溢出
+  return Math.max(TAG_MIN_MM, Math.floor(Math.min(byHeight, byWidth) * 100) / 100);
+}
+
+/* 逐张量着缩。**必须在 innerHTML 之后调** —— 同 fitAllSku 那条注释,没进 DOM 量不出来。
+
+   ⚠️ 不能用 fitToBox:那个判据是 `scrollHeight <= clientHeight`,而 `.tag` 是
+      flex + align-items:center,居中溢出时 scrollHeight 恒等于 clientHeight,
+      判据永远为真 —— 会静默放行所有溢出。所以这里量的是**内层 span 的实际矩形**。 */
+function fitAllWh(root){
+  /* 仓名一行装不下就降一档,与 PDF 的 WH_MAX_MM(8.0)/ WH_MIN_MM(3.5)同一套档位。
+     🔴 判据是 **scrollWidth vs clientWidth**(横向),不能照抄 `fitToBox` ——
+        那个只看 `scrollHeight`(纵向),而 nowrap 的单行盒**永远不会纵向溢出**,
+        循环会在第一档就「通过」,字号一次都不降。 */
+  root.querySelectorAll('.lwh').forEach(el => {
+    for(let mm = 8.0; mm >= 3.5; mm -= 0.5){
+      el.style.fontSize = mm + 'mm';
+      if(el.scrollWidth <= el.clientWidth + 1) return;
+    }
+  });
+}
+
+function fitAllTags(root){
+  // 从 start 往下找第一个装得进 box 的字号;找不到回 null
+  const shrink = (el, span, boxW, boxH, start) => {
+    for(let mm = start; mm >= TAG_MIN_MM; mm -= 0.25){
+      el.style.fontSize = mm + 'mm';
+      const r = span.getBoundingClientRect();
+      if(r.width <= boxW + 0.5 && r.height <= boxH + 0.5) return mm;
+    }
+    return null;
+  };
+  root.querySelectorAll('.tag').forEach(el => {
+    const span = el.firstElementChild;
+    if(!span) return;
+    const cs = getComputedStyle(el);
+    const boxW = el.clientWidth
+      - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const boxH = el.clientHeight
+      - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    // 量不到(容器还没显示)就保留初值,别把字号缩成最小
+    if(!(boxW > 0 && boxH > 0)) return;
+
+    // ① 先试**单行** —— 对 ≤10 字符的 SKU 它比两行还大,见上方注释的实测表
+    span.style.whiteSpace = 'nowrap';
+    const one = shrink(el, span, boxW, boxH, TAG_ONE_LINE_MAX_MM);
+    if(one !== null && one >= TAG_ONE_LINE_MIN_MM){
+      el.style.fontSize = one + 'mm';
+      return;
+    }
+    // ② 单行会小到看不清 → 允许折行,取两条路里**大的那个**
+    span.style.whiteSpace = '';
+    const two = shrink(el, span, boxW, boxH, TAG_MAX_START_MM);
+    if(two !== null && (one === null || two >= one)){
+      el.style.fontSize = two + 'mm';
+      return;
+    }
+    // 折行没能更大(超长 SKU 两条路都到底)—— 那就别折,不然既小又断
+    span.style.whiteSpace = 'nowrap';
+    el.style.fontSize = (one !== null ? one : TAG_MIN_MM) + 'mm';
+  });
+}
+
+/* 缩到 TAG_MIN_MM 仍放不下 → **可见截断**(尾部 …),与 pdf.py 的 _clip_text 同一条纪律。
+   .tag 故意没有 overflow:hidden —— 静默削掉是这张纸最阴的失效模式,
+   屏幕上正常、纸上少一块、没人知道。宁可显式截断。 */
+function tagText(sku){
+  const s = String(sku || '');
+  const maxChars = Math.floor(TAG_INNER_W / (TAG_MIN_MM * TAG_WIDEST_RATIO)) * TAG_MAX_LINES;
+  return s.length <= maxChars ? s : s.slice(0, maxChars - 1) + '…';
+}
+/* ⚠️ **已知的边界差异,不是 bug**:本页在**拟合之前**按 maxChars(当前 22)截断,
+   而 pdf.py 是**拟合之后**用 _clip_text 截。所以 22 字符以内两条路逐字一致,
+   超过 22 字符时网页会两行、PDF 会单行加省略号 —— 两边都装得下、都看得见截断。
+   现实中最长的 SKU 是 14 字符(PHMHX2603L0013),这一档撞不到;
+   而 30×15 的正式打印走的是 PDF(浏览器打印是备用路)。留着这行是给下一个人看的。 */
+function tagCount(u){
+  // 打印台上手填的张数优先 —— 「采购应到」只是默认值,现场常常只补打几张
+  if(QTY.has(u.id)) return Math.max(0, Math.min(500, QTY.get(u.id)));
+  const n = tagDefault(u);
+  return n == null || n <= 0 ? 0 : Math.min(n, 500);
+}
+function renderTags(u){
+  const n = tagCount(u);
+  if(!n) return '';
+  const size = tagSize(u.target_sku);
+  const text = tagText(u.target_sku);
+  // 内层 span 是量字号用的 —— fitAllTags 量它的矩形,不能量 .tag 自己(flex 居中会骗人)
+  return Array.from({length: n},
+    () => `<div class="tag" style="font-size:${size}mm"><span>${esc(text)}</span></div>`).join('');
+}
+
+/* SKU 与 SKU 之间插一张**空白标签**当隔断 —— 2026-09-17 现场反馈 #8:
+   「打印多个 SKU 的小标签,SKU 中间没有隔断」,原因栏写「打印多个标签时需要
+   一条一条的看,耽误时间」。
+
+   🔴 只在**中间**插:前面已经出过标签才插。所以第一组前面不插、
+      只打一个 SKU 时一张都不多 —— 面单上踩过「`.lextra` 为空还印出一条
+      孤儿黑线」的坑,隔断同样必须处理这种退化情形。
+   🔴 判据是「前面出没出过标签」而**不是数组下标**:张数算成 0 的单元
+      `renderTags` 返回空串、根本不出标签,按下标插会连出两张空白、
+      或者在开头留一张。
+   🔴 隔断是**兄弟节点**,不许把每组包进容器:打印分页靠
+      `.tag:not(:last-child)`,一旦包起来,每组最后一张就成了容器的
+      last-child 拿不到分页,下一个 SKU 的第一张会和它挤在同一页。
+   ⚠ PDF 侧 `qc/pdf.py::build_pdf` 必须同步 —— 现场正式打印走的是 PDF,
+      浏览器打印只是退路;两套版式各写各的,**尺寸有守卫钉着、策略没有**,
+      改一边会静默漂。 */
+function tagsWithSeparators(units){
+  const parts = [];
+  for(const u of units){
+    const h = renderTags(u);
+    if(!h) continue;
+    if(parts.length) parts.push('<div class="tag sep"></div>');
+    parts.push(h);
+  }
+  return parts.join('');
+}
+
+/* ---------- ③ 组装单 ---------- */
+async function renderSheet(boardNo){
+  const board = await api(`${QC}/boards/${encodeURIComponent(boardNo)}`);
+  let token = null, tokenErr = '';
+  try{
+    const t = await fetch(`${ASSY}/boards/${encodeURIComponent(boardNo)}/token`,
+      {method: 'POST', credentials: 'include', referrerPolicy: 'no-referrer'});
+    const d = await t.json().catch(() => null);
+    if(t.ok) token = d && (d.token || (d.data && d.data.token));
+    else tokenErr = (d && d.detail) || ('签发失败 ' + t.status);
+  }catch(e){ tokenErr = String(e.message || e); }
+
+  const b = board.board || {};
+  const units = board.units || [];
+
+  /* SKU 条码 —— **一次按板取全**,不逐单元请求(GET /labels 支持 board_no)。
+     板详情那个响应刻意不带 barcode_svg(每行一段 SVG,几十行能把响应撑大几十倍),
+     所以条码得单独走这一趟。
+
+     🔴 **取不到不挡打印**:这张纸的主职是组装,条码是给报异常的人用的附加项。
+        为了它让整张组装单打不出来,是把主次搞反了。 */
+  const bc = {};
+  try{
+    const lab = await api(`${QC}/labels?board_no=${encodeURIComponent(boardNo)}`);
+    (lab.units || []).forEach(u => { if(u && u.barcode_svg) bc[u.id] = u.barcode_svg; });
+  }catch(e){ /* 条码取不到照常打印,纸上那格留空 */ }
+  // 🔴 token 放 URL **fragment**(#t=),不是 query —— 浏览器不把 # 后面的内容
+  //    发给服务端,一次断掉 access_log / error_log / Referer 三条泄漏路径。
+  //    board 故意留在 query:板号不是凭证,进日志有排障价值。
+  const url = token
+    ? `${location.origin}/purchase-warehouse-app/assembly.html?board=${encodeURIComponent(boardNo)}#t=${encodeURIComponent(token)}`
+    : '';
+  // 🔴 二维码**本地生成**,不调任何在线 API —— 内网访问不到外网。
+  //    打包的 zxing-browser 只导出了 BrowserQRCodeSvgWriter(没有一维码 writer,
+  //    所以面单的 Code128 才在后端手写)。标称尺寸给 1000:给 240 时纸面黑块
+  //    只有 37.6mm,低于可扫下限。
+  let qrSvg = '';
+  if(url){
+    try{
+      const w = new ZXingBrowser.BrowserQRCodeSvgWriter();
+      const el = w.write(url, 1000, 1000);
+      qrSvg = el.outerHTML || new XMLSerializer().serializeToString(el);
+    }catch(e){ tokenErr = tokenErr || ('二维码生成失败: ' + (e.message || e)); }
+  }
+
+  $('paper').innerHTML = `
+  <div class="assy">
+    <table>
+      <!-- 🔴 **条码列的约束是毫米,不是百分比** —— 百分比跟着纸张方向变。
+           14% × (297-16)mm = **39.3mm**,够到 5 位单元 id 的码 + 右边那串 HRI 数字。
+
+           ⚠️ 原来给的 12% 只有 33.7mm,**只够 3 位 id** —— 生产现在才 18 个单元,
+              但按试点速度几个月就到 4 位,那时 CSS 上那句 max-width:100% 会把码
+              **静默压扁**:不报错、打出来也像条码,只有现场扫不出才知道。
+              2026-08-25 被按毫米算的守卫单测抓出来,这才加宽的。
+           多出来的 2% 从品名(19→18%)和备注(23→22%)各匀了 1%。 -->
+      <colgroup>
+        <col style="width:5%"><col style="width:15%"><col style="width:14%">
+        <col style="width:18%"><col style="width:12%"><col style="width:6%">
+        <col style="width:8%"><col style="width:22%">
+      </colgroup>
+      <thead>
+        <!-- 🔴 板号 + 二维码放在 thead 里,浏览器分页时会**自动每页重复** ——
+             此前它在表格外面只印第 1 页,第 2 页是一张认不出属于哪块板、也扫不了
+             码的散纸。
+             ⚠️ 这一格**带属性**,所以既有那些按「不带属性的表头格」计数的守卫
+                仍然只数到 8 个列名,不受影响。
+             ⚠️ **这条注释里不许出现不带属性的表头标签字面量** —— 注释是跟着
+                模板一起进渲染结果的,那些守卫用正则数,会把注释里的也数进去。
+                2026-08-25 就是这么把自己绊了一跤。 -->
+        <tr><th colspan="8" class="sheethead">
+          <header>
+            <div class="hleft">
+              <span class="board">${esc(b.board_no || boardNo)}</span>
+              <span class="htitle">周转板组装单</span>
+              <span class="meta">封板 ${esc(b.closed_by_name || '—')} ·
+                ${esc(short(b.closed_at) || '—')} · 打印
+                ${esc(new Date().toLocaleString('zh-CN'))}</span>
+            </div>
+            <div class="qr">
+              ${qrSvg
+                ? `${qrSvg}<small>扫码开始 / 完成组装</small>`
+                : `<small style="color:#b91c1c">二维码未生成<br>${esc(tokenErr || '无 token')}</small>`}
+            </div>
+          </header>
+        </th></tr>
+        <tr>
+          <th>序号</th><th>主 SKU</th><th>条码</th><th>品名</th><th>打包规格</th>
+          <th>采购参考</th><th>实完成</th><th>备注（手写）</th>
+        </tr>
+      </thead>
+      ${units.length ? units.map((u, i) => {
+          const kids = (u.children || []).filter(c => c && c.sku);
+          // 组合品把子件清单印在纸上:组装工手上是一板混着几种 SKU 的货,
+          // 他得知道这个主 SKU 要拿哪几个零件配(用户 2026-08-15)。
+          // 🔴 子件清单**以 PTP(加工计划)为准**。退回产品档案配方的那种
+          //    (plan_source != ptp)要在纸上标出来 —— 两者会不一样(档案只展开一层、
+          //    且配方改过之后档案是新的而 PTP 留的是下计划那一刻的快照;
+          //    实测 714 个活跃计划里 6 个不同)。印出来长得一样,组装工分不出。
+          const fromPtp = u.plan_source === 'ptp';
+          const kidRows = u.kind === 'combo' && kids.length
+            ? `<tr class="kids ${fromPtp ? '' : 'warn'}"><td colspan="8">
+                 <span class="kt">${fromPtp
+                    ? '子件'
+                    : '⚠ 缺加工计划(PTP),请联系采购补建。下列为产品档案配方,仅供核对'}</span>
+                 ${kids.map(c =>
+                   `<span class="ki"><b>${esc(c.sku)}</b>`
+                   + `${c.rate > 1 ? ' ×' + c.rate : ''}`
+                   + `${c.product_name ? ' <i>' + esc(c.product_name) + '</i>' : ''}</span>`
+                 ).join('')}
+               </td></tr>`
+            : (u.kind === 'combo'
+                ? `<tr class="kids warn"><td colspan="8">
+                     <span class="kt">⚠ 组合品子件清单获取失败,请联系质检确认</span></td></tr>`
+                : '');
+          // 包材 / 特殊包装 / 特殊情况 —— 有哪块印哪块,各占一行。面单贴在货上、
+          // 这张在组装工手里,这几项只印在面单上等于没说(质检选它们就是为了让组装照做)。
+          const packRows = packBlocks(u).map(([k, v]) =>
+            `<tr class="kids"><td colspan="8">
+               <span class="kt">${k}</span>${esc(v)}</td></tr>`).join('');
+          // 老单子的自由文本组装说明 —— v102 之后不再往这一列写,但改版前那批
+          // 单元的历史值还在库里,重打它们的组装单时照样要印出来。
+          const noteRow = (u.assembly_note
+            ? `<tr class="kids"><td colspan="8">
+                 <span class="kt">组装说明</span>${esc(u.assembly_note)}</td></tr>`
+            : '');
+          // 有几个子件留几行手写空行(用户 2026-08-21)。取不到子件清单的组合品
+          // 子件数未知,不加 —— 上面那行 ⚠ 已经把人指去找质检了。
+          // 手写空行:组合品**一个子件一行**(用户 2026-08-21),独立品**一行**
+          // (用户 2026-08-25:「非组合产品的也给一行空行」)。
+          // ⚠️ 取不到子件清单的组合品子件数未知,不给 —— 上面那行 ⚠ 已经把人
+          //    指去找质检了,凭空给一行反而像是「就这一件」。
+          const blankN = u.kind === 'combo' ? (kids.length ? kids.length : 0) : 1;
+          // 组装参考统一显示采购量，不受部分质检、本批点数或小标签张数影响。
+          // 采购量缺失时明确写未记录；0 是已记录的采购量。
+          const sets = u.sets_expected;
+          const blankRows =
+            `<tr class="blank">${'<td></td>'.repeat(8)}</tr>`.repeat(blankN);
+          // 🔴 **不过 fitSvg** —— 那个函数塞的是 preserveAspectRatio="none",
+          //    是给面单/小标签用的(那两处 CSS 把宽高都写死了)。条码这里只定高、
+          //    宽度按 viewBox 比例自适应,拉伸会把模块宽改掉,而模块宽正是扫得出扫不出的命门。
+          // 🔴 一个产品一个 <tbody> —— 产品行 + 子件行 + 组装说明行 + 手写空行
+          //    绑成一组,分页时不分家(CSS 里 .assy tbody 的 break-inside)。
+          const kindLabel = u.kind === 'combo' ? '组合品' : '单品';
+          const poLines = (u.sheet_po_lines || [])
+            .map(line => `<div>${esc(line)}</div>`).join('');
+          return `<tbody><tr>
+            <td class="seq">${i + 1}</td>
+            <td class="sheet-identity"><strong class="sheet-sku">${esc(u.target_sku)}</strong> <span class="sheet-kind">${kindLabel}</span>${poLines}</td>
+            <td class="bc">${bc[u.id]
+              ? `<span class="bcwrap">${bc[u.id]}<i>${u.id}</i></span>` : ''}</td>
+            <td>${esc(u.target_product_name || '')}</td>
+            <td>${esc(u.package_spec || '')}</td>
+            <td class="num">${sets == null ? '未记录' : sets}</td>
+            <td class="hand"></td>
+            <td class="hand"></td>
+          </tr>${kidRows}${packRows}${noteRow}${blankRows}</tbody>`;
+        }).join('')
+          // ⚠️ 空板那一行也要自成一组 —— 一张表里既有裸 <tr> 又有分组 <tbody>,
+          //    是最容易漏改的形状。
+          : '<tbody><tr><td colspan="8">（板上无货）</td></tr></tbody>'}
+    </table>
+
+    <div class="foot">
+      <span>组装拉线</span><span>完成时间</span><span>组装员签名</span>
+    </div>
+  </div>`;
+  $('psub').textContent = `板 ${boardNo} · ${units.length} 个 SKU · A4 横版`;
+}
+
+/* ══════════════ 入口 ══════════════ */
+/* 带参数进来 = 直接进预览。站内已没有页面带参数跳过来(手机上一律不开打印预览,拍板 18;
+   2026-09-24 起收板页封板也不开),`?view=sheet|label|tag` 只剩旧书签和手敲地址在用。
+   不带参数 = 从侧栏菜单进来的人,给打印台;组装单走顶上「最近封板」→「打印组装单」。 */
+(async function(){
+  const view = (qs.get('view') || '').toLowerCase();
+  const ids = (qs.get('ids') || '').split(',').map(s => parseInt(s, 10)).filter(n => n > 0);
+  const board = qs.get('board') || '';
+
+  if(view === 'sheet' && board) return openPreview('sheet', [], board);
+  if((view === 'label' || view === 'tag') && ids.length) return openPreview(view, ids, '');
+  if((view === 'label' || view === 'tag') && board){
+    // 老入口允许按板取(?view=label&board=B-07)——先换成 id 列表再进预览
+    try{
+      const d = await api(`${QC}/labels?board_no=${encodeURIComponent(board)}`);
+      const list = (d.units || []).map(u => u.id);
+      if(list.length) return openPreview(view, list, '');
+    }catch(e){ /* 落回打印台,人可以自己搜这块板 */ }
+  }
+  showHub();
+  loadHub();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1811 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多平台数据驾驶舱</title>
+
+    <script src="/js/auth-helper.js?v=20260622-portal-auth"></script>
+    <script src="/js/echarts.min.js"></script>
+
+    <script src="/js/chart.min.js"></script>
+
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+
+        .grid-charts {
+            display: grid;
+            grid-template-columns: 1fr !important;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        @media (min-width: 1024px) {
+            .grid-charts {
+                grid-template-columns: repeat(2, 1fr) !important;
+            }
+        }
+
+
+        .col-span-3 {
+            grid-column: span 1 !important;
+        }
+
+
+        .chart-container {
+            height: 400px !important;
+            width: 100% !important;
+        }
+
+        .target-card {
+            padding: 24px !important;
+        }
+        .target-title {
+            text-align: center;
+            font-size: 1.5rem !important;
+            font-weight: 800;
+            color: #111827;
+            margin-bottom: 20px !important;
+        }
+        .target-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 10px !important;
+        }
+        .target-label {
+            font-size: 1.1rem !important;
+            color: #4b5563;
+            font-weight: 600;
+        }
+        .target-percent {
+            font-size: 1.8rem !important;
+            font-weight: 800;
+            color: #111827;
+            line-height: 1;
+        }
+        .progress-bg {
+            width: 100%;
+            height: 12px !important;
+            border-radius: 6px;
+            overflow: hidden;
+            margin-bottom: 10px !important;
+        }
+        .progress-bar {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 1s ease;
+        }
+        .target-details {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1rem !important;
+            color: #6b7280;
+            font-weight: 500;
+        }
+        .target-divider {
+            height: 1px;
+            background-color: #f3f4f6;
+            margin: 24px 0 !important;
+        }
+
+        .page-duopingtai .main-content {
+            max-width: 100% !important;
+        }
+
+        @media (min-width: 1024px) {
+            .page-duopingtai .grid-metrics {
+                grid-template-columns: repeat(3, 1fr) !important;
+            }
+        }
+    </style>
+</head>
+<body class="page-duopingtai">
+
+    <header class="dashboard-header">
+        <div class="container header-inner">
+            <h1 class="header-title">多平台数据驾驶舱</h1>
+            <div class="header-controls">
+
+                <div class="group-switcher">
+                    <button onclick="switchGroupType('all')" id="btn-all" class="btn-switch active">全部</button>
+                    <button onclick="switchGroupType('jp')" id="btn-jp" class="btn-switch">temu</button>
+                    <button onclick="switchGroupType('ph')" id="btn-ph" class="btn-switch">shein</button>
+                </div>
+
+                <span id="current-date" class="current-date"></span>
+                <select id="shop-select" class="select-control" onchange="switchShop(this.value)">
+                    <option value="">全部站点</option>
+                </select>
+
+
+                <select id="date-select" class="select-control" onchange="switchDate(this.value)">
+                    <option value="month">本月</option>
+                    <option value="last_month">上月</option>
+                    <option value="year">本年</option>
+                    <option value="last_year">上年</option>
+                </select>
+
+                <button onclick="refreshAll()" class="btn-refresh">刷新数据</button>
+            </div>
+        </div>
+    </header>
+
+
+    <div class="dashboard-layout container">
+
+        <main class="main-content">
+
+            <div class="grid-metrics">
+
+            <div class="dashboard-card">
+                <h3 id="sales-period-title" class="card-title">本月销量（件）</h3>
+                <div class="metric-row">
+                    <span id="total-sales" class="metric-value text-orange">0</span>
+                    <span id="sales-growth" class="growth-badge growth-down">0% 环比</span>
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <h3 class="card-title">当前库存周转天数</h3>
+                <div style="margin-top:10px;display:flex;gap:8px;">
+                    <div style="flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 4px;background:#f0f9ff;border-radius:8px;gap:2px;min-width:0;">
+                        <span style="font-size:0.85rem;font-weight:600;color:#6b7280;">Temu</span>
+                        <span id="temu-turnover-days" style="font-size:1.4rem;font-weight:700;color:#3b82f6;">-</span>
+                        <span id="temu-inventory-sub" style="font-size:0.7rem;color:#9ca3af;">-</span>
+                    </div>
+                    <div style="flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 4px;background:#fdf4ff;border-radius:8px;gap:2px;min-width:0;">
+                        <span style="font-size:0.85rem;font-weight:600;color:#6b7280;">Shein</span>
+                        <span id="shein-turnover-days" style="font-size:1.4rem;font-weight:700;color:#a855f7;">-</span>
+                        <span id="shein-inventory-sub" style="font-size:0.7rem;color:#9ca3af;">-</span>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="dashboard-card">
+                <h3 class="card-title">近7天日均单量</h3>
+                <div class="metric-row">
+                    <span id="avg-daily-sales" class="metric-value text-teal">0</span>
+                    <span id="avg-sales-growth" class="growth-badge">0% 环比</span>
+                </div>
+                <div class="metric-sub" id="avg-sales-date-range"></div>
+            </div>
+        </div>
+
+
+
+        <div class="grid-targets" id="grid-targets">
+
+        </div>
+
+
+        <div class="grid-charts">
+
+
+            <div class="dashboard-card col-span-3">
+                <h3 class="card-title-lg">近30天销量趋势</h3>
+                <div class="h-full">
+                    <div id="orderTrendChart" class="chart-container" style="height: 400px;"></div>
+                </div>
+            </div>
+
+
+            <div class="dashboard-card col-span-3">
+                <h3 class="card-title-lg">近7天销售趋势</h3>
+                <div class="h-full">
+                    <div id="trend7DaysChart" class="chart-container" style="height: 400px;"></div>
+                </div>
+            </div>
+
+
+            <div class="dashboard-card col-span-3">
+                <h3 class="card-title-lg">近4周销售趋势</h3>
+                <div class="h-full">
+                    <div id="trend4WeeksChart" class="chart-container" style="height: 400px;"></div>
+                </div>
+            </div>
+
+
+            <div class="dashboard-card col-span-3">
+                <h3 class="card-title-lg">近4月销售趋势</h3>
+                <div class="h-full">
+                    <div id="trend4MonthsChart" class="chart-container" style="height: 400px;"></div>
+                </div>
+            </div>
+           
+        </div>
+        </main>
+    </div>
+    
+    <script>
+
+
+        const dateElement = document.getElementById('current-date');
+        const today = new Date();
+        dateElement.textContent = today.toLocaleDateString('zh-CN', { 
+            year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' 
+        });
+
+
+        let currentGroupType = 'all';
+
+        let currentDateRange = 'month';
+
+        let gmvChart = null;
+        let trendChart = null;
+        let trend7DaysChart = null;
+        let trend4WeeksChart = null;
+        let trend4MonthsChart = null;
+        let profitChart = null;
+        let categoryChart = null;
+        let inventoryAgeChart = null;
+
+
+        let currentShop = '';
+        let currentAvgDailySales = 0;
+        let currentListingCount = 0;
+        let isInventoryMode = false;
+        let currentLocalInventory = 0;
+
+        async function fetchJsonWithTimeout(url, timeoutMs = 8000) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const response = await fetch(url, { signal: controller.signal });
+                if (!response.ok) throw new Error(`${response.status} ${url}`);
+                return await response.json();
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        function normalizeShopValue(shop) {
+            const value = String(shop || '').trim();
+            return value === '全部站点' ? '' : value;
+        }
+
+
+
+        function switchShop(shop) {
+            currentShop = normalizeShopValue(shop);
+            refreshAll();
+        }
+
+
+
+        function switchDate(range) {
+            currentDateRange = range;
+            
+
+
+            const select = document.getElementById('date-select');
+            if (select && select.value !== range) {
+                select.value = range;
+            }
+
+
+
+            refreshAll();
+        }
+
+        function getDateRange() {
+            const now = new Date();
+            now.setDate(now.getDate() - 2);
+
+            let startDate, endDate;
+            
+            if (currentDateRange === 'month') {
+                const year = now.getFullYear();
+                const month = now.getMonth() + 1;
+                startDate = `${year}-${String(month).padStart(2, '0')}-01 00:00:00`;
+                const lastDay = new Date(year, month, 0).getDate();
+                endDate = `${year}-${String(month).padStart(2, '0')}-${lastDay} 23:59:59`;
+            } else if (currentDateRange === 'last_month') {
+                let year = now.getFullYear();
+                let month = now.getMonth();
+                if (month === 0) {
+                    month = 12;
+                    year -= 1;
+                }
+                startDate = `${year}-${String(month).padStart(2, '0')}-01 00:00:00`;
+                const lastDay = new Date(year, month, 0).getDate();
+                endDate = `${year}-${String(month).padStart(2, '0')}-${lastDay} 23:59:59`;
+            } else if (currentDateRange === 'year') {
+                const year = now.getFullYear();
+                startDate = `${year}-01-01 00:00:00`;
+                endDate = `${year}-12-31 23:59:59`;
+            } else if (currentDateRange === 'last_year') {
+                const year = now.getFullYear() - 1;
+                startDate = `${year}-01-01 00:00:00`;
+                endDate = `${year}-12-31 23:59:59`;
+            }
+            return { startDate, endDate };
+        }
+
+
+
+        function switchGroupType(type) {
+            currentGroupType = type;
+            
+
+
+            const btns = ['all', 'jp', 'ph'];
+            btns.forEach(btnType => {
+                const btn = document.getElementById(`btn-${btnType}`);
+                if (btnType === type) {
+                    btn.className = "btn-switch active";
+                } else {
+                    btn.className = "btn-switch";
+                }
+            });
+
+
+            refreshAll();
+        }
+
+
+        async function refreshAll() {
+            try {
+                currentShop = normalizeShopValue(currentShop);
+
+                updateLocalTurnoverDays().catch(err => {
+                    console.warn('updateLocalTurnoverDays skipped:', err);
+                });
+
+                await Promise.allSettled([
+                    updateGMV(),
+                    updateAvgDailySales(),
+                    initSalesTrendChart(),
+                    initTrend7DaysChart(),
+                    initTrend4WeeksChart(),
+                    initTrend4MonthsChart(),
+                ]);
+            } catch (e) {
+                console.error('refreshAll 出错:', e);
+            }
+        }
+
+
+        function updateTurnoverDays() {
+            const container = document.getElementById('turnover-container');
+            const daysEl = document.getElementById('turnover-days');
+            
+            if (isInventoryMode && currentListingCount > 0 && currentAvgDailySales > 0) {
+                const days = (currentListingCount / currentAvgDailySales).toFixed(1);
+                daysEl.textContent = days;
+                container.style.display = 'block';
+            } else {
+                container.style.display = 'none';
+            }
+        }
+
+
+
+        async function updateListingCount() {
+            try {
+                const response = await fetch(`/api/listing-count?group_type=${currentGroupType}&shop=${currentShop}&source=zhz`);
+                const data = await response.json();
+
+                if (data.error) {
+                    console.error('获取Listing数量失败:', data.error);
+                    return;
+                }
+
+                currentListingCount = parseInt(data.count);
+                document.getElementById('listing-count').textContent = currentListingCount.toLocaleString();
+                
+
+                const titleEl = document.getElementById('listing-title');
+                const unitEl = document.getElementById('listing-unit');
+                
+                if (data.type === 'inventory') {
+                    titleEl.textContent = 'FBA总库存';
+                    unitEl.textContent = '件';
+                    isInventoryMode = true;
+                } else {
+                    titleEl.textContent = '在售链接数量';
+                    unitEl.textContent = '条';
+                    isInventoryMode = false;
+                }
+
+                updateTurnoverDays();
+
+            } catch (err) {
+                console.error('更新Listing数量失败:', err);
+            }
+        }
+
+
+        async function updateSalesTargets() {
+            const container = document.getElementById('grid-targets');
+            
+
+            if (currentGroupType !== 'jp') {
+                container.style.display = 'none';
+                return;
+            }
+            container.style.display = 'grid';
+
+            try {
+
+
+                const { startDate } = getDateRange();
+                const d = new Date(startDate);
+                const year = d.getFullYear();
+                const month = d.getMonth() + 1;
+
+                const response = await fetch(`/api/sales-targets?year=${year}&month=${month}&source=zhz`);
+                const data = await response.json();
+                
+                if (!data || data.length === 0) {
+                    container.innerHTML = '<span class="text-gray-400">暂无目标数据</span>';
+                    return;
+                }
+
+
+                const colors = [
+                    { bar: '#3b82f6', bg: '#dbeafe' },
+                    { bar: '#8b5cf6', bg: '#ede9fe' },
+                    { bar: '#10b981', bg: '#d1fae5' },
+                    { bar: '#f59e0b', bg: '#fef3c7' }
+                ];
+
+
+                const html = data.map((item, index) => {
+                    const color = colors[index % colors.length];
+                    
+
+                    const fmtUSD = val => '$' + Math.round(val).toLocaleString();
+                    
+
+
+                    const monthWidth = Math.min(item.monthRate, 100) + '%';
+                    const yearWidth = Math.min(item.yearRate, 100) + '%';
+
+                    return `
+                        <div class="dashboard-card target-card">
+                            <h3 class="target-title">${item.name}</h3>
+                            
+                            <div class="target-row">
+                                <span class="target-label">当月达成</span>
+                                <span class="target-percent">${item.monthRate}%</span>
+                            </div>
+                            <div class="progress-bg" style="background-color: ${color.bg}">
+                                <div class="progress-bar" style="width: ${monthWidth}; background-color: ${color.bar}"></div>
+                            </div>
+                            <div class="target-details">
+                                <span>已完成 ${fmtUSD(item.monthActual)}</span>
+                                <span>目标 ${fmtUSD(item.monthTarget)}</span>
+                            </div>
+
+                            <div class="target-divider"></div>
+
+                            <div class="target-row">
+                                <span class="target-label">全年进度</span>
+                                <span class="target-percent">${item.yearRate}%</span>
+                            </div>
+                            <div class="progress-bg" style="background-color: ${color.bg}">
+                                <div class="progress-bar" style="width: ${yearWidth}; background-color: ${color.bar}"></div>
+                            </div>
+                            <div class="target-details">
+                                <span>已完成 ${fmtUSD(item.yearActual)}</span>
+                                <span>目标 ${fmtUSD(item.yearTarget)}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                container.innerHTML = html;
+
+            } catch (err) {
+                console.error('更新销售目标失败', err);
+            }
+        }
+
+
+        async function updateRankings() {
+            try {
+                const response = await fetch(`/api/yesterday-rankings?group_type=${currentGroupType}&shop=${currentShop}&source=zhz`);
+                const data = await response.json();
+                
+                const renderPodium = (items, containerId, formatter, totalValue) => {
+                    const container = document.getElementById(containerId);
+                    
+
+
+                    let totalEl = document.getElementById(containerId + '-total');
+                    if (!totalEl) {
+                        totalEl = document.createElement('div');
+                        totalEl.id = containerId + '-total';
+                        
+
+
+                        let themeClass = '';
+                        if (containerId === 'ranking-revenue') themeClass = 'ranking-total-revenue';
+                        else if (containerId === 'ranking-profit') themeClass = 'ranking-total-profit';
+                        else if (containerId === 'ranking-sales') themeClass = 'ranking-total-sales';
+                        else if (containerId === 'ranking-density') themeClass = 'ranking-total-density';
+
+                        totalEl.className = `ranking-total-badge ${themeClass}`;
+
+                        container.parentNode.insertBefore(totalEl, container);
+                    }
+                    if (totalValue !== undefined) {
+                        const label = containerId === 'ranking-density' ? '平均' : '总计';
+                        totalEl.innerHTML = `<span class="ranking-total-label">${label}</span><span class="ranking-total-value">${formatter(totalValue)}</span>`;
+                    }
+
+                    if (!items || items.length === 0) {
+                        container.innerHTML = '<span class="text-gray-400">暂无数据</span>';
+                        return;
+                    }
+
+
+                    const podiumOrder = [];
+
+                    if (items[3]) podiumOrder.push({ ...items[3], rank: 4 });
+                    if (items[1]) podiumOrder.push({ ...items[1], rank: 2 });
+                    if (items[0]) podiumOrder.push({ ...items[0], rank: 1 });
+                    if (items[2]) podiumOrder.push({ ...items[2], rank: 3 });
+                    if (items[4]) podiumOrder.push({ ...items[4], rank: 5 });
+
+                    const html = podiumOrder.map(item => {
+                        let icon, iconColor, barColor, barBgColor;
+                        
+
+                        if (containerId === 'ranking-revenue') {
+
+                            if (item.rank === 1) {
+                                barColor = '#165DFF';
+                                barBgColor = 'rgba(22, 93, 255, 0.2)';
+                                iconColor = 'bg-blue-100 text-blue-600';
+                            } else {
+                                barColor = '#94BFFF';
+                                barBgColor = 'rgba(22, 93, 255, 0.1)';
+                                iconColor = 'bg-gray-100 text-gray-500';
+                            }
+                        } else if (containerId === 'ranking-sales') {
+
+                            if (item.rank === 1) {
+                                barColor = '#00B42A';
+                                barBgColor = 'rgba(0, 180, 42, 0.2)';
+                                iconColor = 'bg-green-100 text-green-600';
+                            } else {
+                                barColor = '#86E0A4';
+                                barBgColor = 'rgba(0, 180, 42, 0.1)';
+                                iconColor = 'bg-gray-100 text-gray-500';
+                            }
+                        } else if (containerId === 'ranking-density') {
+
+                            if (item.rank === 1) {
+                                barColor = '#722ED1';
+                                barBgColor = 'rgba(114, 46, 209, 0.2)';
+                                iconColor = 'bg-purple-100 text-purple-600';
+                            } else {
+                                barColor = '#B37FEB';
+                                barBgColor = 'rgba(114, 46, 209, 0.1)';
+                                iconColor = 'bg-gray-100 text-gray-500';
+                            }
+                        } else {
+
+                            if (item.rank === 1) {
+                                barColor = '#F53F3F';
+                                barBgColor = 'rgba(245, 63, 63, 0.2)';
+                                iconColor = 'bg-red-100 text-red-600';
+                            } else {
+                                barColor = '#FFB6B6';
+                                barBgColor = 'rgba(245, 63, 63, 0.1)';
+                                iconColor = 'bg-gray-100 text-gray-500';
+                            }
+                        }
+
+                        let heightClass = 'h-12';
+                        if (item.rank === 1) heightClass = 'h-32';
+                        else if (item.rank === 2) heightClass = 'h-24';
+                        else if (item.rank === 3) heightClass = 'h-20';
+                        else if (item.rank === 4) heightClass = 'h-16';
+
+
+
+                        const isSales = containerId === 'ranking-sales';
+                        const valueClass = isSales ? 'ranking-value ranking-value-lg' : 'ranking-value ranking-value-sm';
+
+                        return `
+                            <div class="ranking-item">
+                                <div class="flex flex-col items-center mb-2 w-full">
+                                    <div class="ranking-badge ${iconColor}">
+                                        ${item.rank}
+                                    </div>
+                                    <span class="ranking-name">${item.name}</span>
+                                    <span class="${valueClass}">${formatter(item.value)}</span>
+                                </div>
+                                <div class="ranking-bar-container ${heightClass}" style="background-color: ${barBgColor}">
+
+                                    <div class="ranking-bar" style="background-color: ${barColor};"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+
+                    container.innerHTML = html;
+                };
+
+
+                const fmtUSD = val => {
+                    const absVal = Math.abs(val);
+                    if (absVal > 10000) return '$' + (val / 10000).toFixed(2) + 'W';
+                    return '$' + Math.round(val).toLocaleString();
+                };
+                const fmtCNY = val => {
+                    const absVal = Math.abs(val);
+                    if (absVal > 10000) return '¥' + (val / 10000).toFixed(2) + 'W';
+                    return '¥' + Math.round(val).toLocaleString();
+                };
+                const fmtInt = val => {
+                    const absVal = Math.abs(val);
+                    if (absVal > 10000) return (val / 10000).toFixed(2) + 'W';
+                    return Math.round(val).toLocaleString();
+                };
+                const fmtDensity = val => {
+                    return (val * 100).toFixed(2) + '%';
+                };
+
+                renderPodium(data.rankings.sales_amount, 'ranking-revenue', fmtUSD, data.totals?.sales_amount);
+                renderPodium(data.rankings.profit, 'ranking-profit', fmtCNY, data.totals?.profit);
+                renderPodium(data.rankings.sales_volume, 'ranking-sales', fmtInt, data.totals?.sales_volume);
+                
+
+                const densityCard = document.getElementById('card-density');
+                const rankingsGrid = document.querySelector('.grid-rankings');
+                
+                if (data.isPh) {
+                    densityCard.style.display = 'flex';
+                    rankingsGrid.classList.add('cols-4');
+                    renderPodium(data.rankings.density, 'ranking-density', fmtDensity, data.totals?.density);
+                } else {
+                    densityCard.style.display = 'none';
+                    rankingsGrid.classList.remove('cols-4');
+                }
+
+            } catch (err) {
+                console.error('更新排名失败:', err);
+            }
+        }
+
+
+        async function updateAvgDailySales() {
+            try {
+                const response = await fetch(`/api/avg-daily-sales-7days?group_type=${currentGroupType}&shop=${currentShop}&source=zhz`);
+                const data = await response.json();
+                
+                if (data.error) {
+                    console.error('获取日均单量失败:', data.error);
+                    return;
+                }
+
+                currentAvgDailySales = parseFloat(data.avgDailySales) || 0;
+                document.getElementById('avg-daily-sales').textContent = data.avgDailySales;
+                document.getElementById('avg-sales-date-range').textContent = `${data.startDate} ~ ${data.endDate}`;
+
+                const growthEl = document.getElementById('avg-sales-growth');
+                const growth = parseFloat(data.growth);
+                
+                growthEl.textContent = (growth >= 0 ? '+' : '') + growth + '% 环比';
+                growthEl.className = growth >= 0 ? 'growth-badge growth-up' : 'growth-badge growth-down';
+
+            } catch (err) {
+                console.error('更新日均单量失败:', err);
+            }
+        }
+
+        async function updateLocalTurnoverDays() {
+            try {
+                const [temuInv, sheinInv, temuSales, sheinSales] = await Promise.all([
+                    fetchJsonWithTimeout(`/api/local-inventory?group_type=jp&source=zhz`, 8000),
+                    fetchJsonWithTimeout(`/api/local-inventory?group_type=ph&source=zhz`, 8000),
+                    fetchJsonWithTimeout(`/api/avg-daily-sales-7days?group_type=jp&source=zhz`, 8000),
+                    fetchJsonWithTimeout(`/api/avg-daily-sales-7days?group_type=ph&source=zhz`, 8000)
+                ]);
+
+                const renderPlatform = (prefix, inv, sales) => {
+                    const daysEl = document.getElementById(`${prefix}-turnover-days`);
+                    const subEl  = document.getElementById(`${prefix}-inventory-sub`);
+                    if (!daysEl || !subEl) return;
+                    const inventory = parseInt(inv.inventory) || 0;
+                    const avgSales  = parseFloat(sales.avgDailySales) || 0;
+                    subEl.textContent = `${inventory.toLocaleString()} 件`;
+                    daysEl.textContent = avgSales > 0 ? `${(inventory / avgSales).toFixed(1)} 天` : '-';
+                };
+
+                renderPlatform('temu',  temuInv,  temuSales);
+                renderPlatform('shein', sheinInv, sheinSales);
+            } catch (err) {
+                console.error('更新销售目标失败', err);
+            }
+        }
+
+
+
+        async function updateGMV() {
+            try {
+                const { startDate, endDate } = getDateRange();
+                const range = currentDateRange;
+                const response = await fetch(`/api/gmv?group_type=${currentGroupType}&shop=${currentShop}&source=zhz&startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`);
+                if (!response.ok) throw new Error('销量查询失败');
+                const data = await response.json();
+                
+                if (data.error) {
+                    console.error('获取数据失败:', data.error);
+                    return;
+                }
+
+                const gmvUsdEl = document.getElementById('gmv-usd');
+                if (gmvUsdEl) {
+                    gmvUsdEl.textContent = '$' + (parseFloat(data.gmvUsd) / 10000).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'W';
+                }
+
+                const gmvCnyEl = document.getElementById('gmv-cny');
+                if (gmvCnyEl) {
+                    gmvCnyEl.textContent = `≈ ¥${(parseFloat(data.gmvCny) / 10000).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}W (汇率 ${data.usdToCnyRate})`;
+                }
+
+                const totalSalesEl = document.getElementById('total-sales');
+                if (totalSalesEl) {
+                    totalSalesEl.textContent = (data.totalSales || 0).toLocaleString();
+                    document.getElementById('sales-period-title').textContent = ({month:'本月', last_month:'上月', year:'本年', last_year:'上年'}[range]) + '销量（件）';
+                }
+
+                const salesGrowthEl = document.getElementById('sales-growth');
+                if (salesGrowthEl) {
+                    const numVal = parseFloat(data.salesGrowth);
+                    salesGrowthEl.textContent = (numVal >= 0 ? '+' : '') + data.salesGrowth + '% 环比';
+                    salesGrowthEl.className = numVal >= 0 ? 'growth-badge growth-up' : 'growth-badge growth-down';
+                }
+
+                const gmvGrowthEl = document.getElementById('gmv-growth');
+                if (gmvGrowthEl) {
+                    const numVal = parseFloat(data.gmvGrowth);
+                    gmvGrowthEl.textContent = (numVal >= 0 ? '+' : '') + data.gmvGrowth + '% 环比';
+                    gmvGrowthEl.className = numVal >= 0 ? 'growth-badge growth-up mt-1' : 'growth-badge growth-down mt-1';
+                }
+
+                const totalProfitEl = document.getElementById('total-profit');
+                if (totalProfitEl) {
+                    const profitVal = parseFloat(data.totalProfitCny);
+                    totalProfitEl.textContent = '¥' + (profitVal / 10000).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'W';
+                }
+
+                const profitGrowthEl = document.getElementById('profit-growth');
+                if (profitGrowthEl) {
+                    const numVal = parseFloat(data.profitGrowth);
+                    profitGrowthEl.textContent = (numVal >= 0 ? '+' : '') + data.profitGrowth + '% 环比';
+                    profitGrowthEl.className = numVal >= 0 ? 'growth-badge growth-up mt-1' : 'growth-badge growth-down mt-1';
+                }
+            } catch (err) {
+                console.error('更新 GMV 失败:', err);
+            }
+        }
+
+
+        async function loadShops() {
+            try {
+                const response = await fetch('/api/get-all-shops?source=zhz');
+                const shops = await response.json();
+                const select = document.getElementById('shop-select');
+                
+                shops.forEach(shop => {
+                    const option = document.createElement('option');
+                    option.value = shop;
+                    option.textContent = shop;
+                    select.appendChild(option);
+                });
+            } catch (err) {
+                console.error('加载店铺列表失败:', err);
+            }
+        }
+
+        loadShops();
+
+
+
+        async function initGroupChart() {
+            try {
+                const { startDate, endDate } = getDateRange();
+                const response = await fetch(`/api/gmv-by-group?group_type=${currentGroupType}&startDate=${startDate}&endDate=${endDate}&shop=${currentShop}&source=zhz`);
+                let data = await response.json();
+                
+                const chartDom = document.getElementById('groupSalesChart');
+                if (!gmvChart) {
+                    gmvChart = echarts.init(chartDom);
+                    window.addEventListener('resize', () => gmvChart.resize());
+                }
+
+
+                const colorMap = {
+                    '???': '#4f46e5',
+                    '???': '#f97316',
+                    '??': '#8b5cf6',
+                    '???': '#14b8a6',
+                    '??': '#ef4444'
+                };
+                const defaultColors = ['#10b981', '#f59e0b', '#3b82f6', '#ec4899', '#6366f1'];
+
+
+                data = data.map((item, index) => {
+                    let color = defaultColors[index % defaultColors.length];
+                    for (const key in colorMap) {
+                        if (item.name.indexOf(key) !== -1) {
+                            color = colorMap[key];
+                            break;
+                        }
+                    }
+                    return {
+                        ...item,
+                        itemStyle: { color: color }
+                    };
+                });
+                
+                const option = {
+                    tooltip: {
+                        trigger: 'item',
+                        formatter: function(params) {
+                            const val = params.value;
+                            const formattedVal = val > 10000 
+                                ? '$' + (val / 10000).toFixed(2) + 'W' 
+                                : '$' + Math.round(val).toLocaleString();
+                            return `${params.name}: ${formattedVal} (${params.percent}%)`;
+                        }
+                    },
+                    legend: {
+                        bottom: '0%',
+                        left: 'center',
+                        itemGap: 10,
+                        textStyle: {
+                            fontSize: 14
+                        },
+                        data: data.map(item => item.name)
+                    },
+                    series: [
+                        {
+                            name: '各小组GMV',
+                            type: 'pie',
+                            radius: ['35%', '60%'],
+                            center: ['50%', '45%'],
+                            avoidLabelOverlap: true,
+                            itemStyle: {
+                                borderRadius: 10,
+                                borderColor: '#fff',
+                                borderWidth: 2
+                            },
+                            label: {
+                                show: true,
+                                fontSize: 16,
+                                formatter: function(params) {
+                                    const val = params.value;
+                                    const formattedVal = val > 10000 
+                                        ? '$' + (val / 10000).toFixed(2) + 'W' 
+                                        : '$' + Math.round(val).toLocaleString();
+                                    return `${formattedVal}\n(${params.percent}%)`;
+                                }
+                            },
+                            labelLine: {
+                                show: true,
+                                length: 15,
+                                length2: 10
+                            },
+                            data: data
+                        }
+                    ]
+                };
+
+                option && gmvChart.setOption(option);
+                
+            } catch (err) {
+                console.error('更新销售目标失败', err);
+            }
+        }
+
+
+
+        async function initSalesTrendChart() {
+            try {
+                const response = await fetch(`/api/daily-sales-trend?group_type=${currentGroupType}&shop=${currentShop}&source=zhz`);
+                const data = await response.json();
+                
+                const chartDom = document.getElementById('orderTrendChart');
+                if (!trendChart) {
+                    trendChart = echarts.init(chartDom);
+                    window.addEventListener('resize', () => trendChart.resize());
+                }
+                
+
+
+                const dates = data.map(item => item.date);
+                const sales = data.map(item => item.sales);
+                const lastYearSales = data.map(item => item.lastYearSales);
+                
+
+                const maxSales = Math.max(...sales);
+                const minSales = Math.min(...sales);
+                const maxIndex = sales.indexOf(maxSales);
+                const minIndex = sales.indexOf(minSales);
+
+
+
+                const createMarkLineData = (index, type, name) => {
+                    const currentSales = sales[index];
+                    const lastSales = lastYearSales[index];
+                    let labelText = `{main|${name}: ${currentSales}}`;
+
+
+                    if (index > 0) {
+                        const prevSales = sales[index - 1];
+                        if (prevSales > 0) {
+                            const growth = ((currentSales - prevSales) / prevSales * 100).toFixed(1);
+                            const isUp = growth > 0;
+                            const style = isUp ? 'up' : 'down';
+                            const arrow = isUp ? '↑' : (growth < 0 ? '↓' : '');
+                            labelText += `\n{${style}|环比${arrow}${growth}%}`;
+                        }
+                    }
+
+
+                    if (lastSales > 0) {
+                        const yoy = ((currentSales - lastSales) / lastSales * 100).toFixed(1);
+                        const isUp = yoy > 0;
+                        const style = isUp ? 'up' : 'down';
+                        const arrow = isUp ? '↑' : (yoy < 0 ? '↓' : '');
+                        labelText += `\n{${style}|同比${arrow}${yoy}%}`;
+                    }
+
+                    return {
+                        xAxis: index,
+                        label: {
+                            show: true,
+                            position: 'end',
+                            formatter: function() {
+                                return labelText;
+                            },
+                            rich: {
+                                main: {
+                                    fontSize: 16,
+                                    fontWeight: '900',
+                                    color: '#000',
+                                    align: 'center',
+                                    lineHeight: 20,
+                                    padding: [4, 0]
+                                },
+                                up: {
+                                    fontSize: 14,
+                                    fontWeight: 'bold',
+                                    color: '#dc2626',
+                                    align: 'center',
+                                    lineHeight: 16
+                                },
+                                down: {
+                                    fontSize: 14,
+                                    fontWeight: 'bold',
+                                    color: '#16a34a',
+                                    align: 'center',
+                                    lineHeight: 16
+                                }
+                            }
+                        },
+                        lineStyle: {
+                            type: 'dashed',
+                            color: type === 'max' ? '#ef4444' : '#10b981'
+                        }
+                    };
+                };
+
+                const option = {
+                    tooltip: {
+                        trigger: 'axis',
+                        formatter: function(params) {
+                            const index = params[0].dataIndex;
+                            const currentSales = sales[index];
+                            const lastSales = lastYearSales[index];
+                            const date = dates[index];
+                            
+                            let growthHtml = '';
+                            if (index > 0) {
+                                const prevSales = sales[index - 1];
+                                if (prevSales > 0) {
+                                    const growth = ((currentSales - prevSales) / prevSales * 100).toFixed(2);
+                                    const isUp = growth > 0;
+                                    const color = isUp ? '#ef4444' : '#22c55e'; 
+                                    const arrow = isUp ? '↑' : (growth < 0 ? '↓' : '');
+                                    growthHtml = `<br/><span style="color:${color}">环比: ${arrow}${growth}%</span>`;
+                                } else {
+                                    growthHtml = '<br/><span>环比: -</span>';
+                                }
+                            }
+
+
+
+                            let yoyHtml = '';
+                            if (lastSales > 0) {
+                                const yoy = ((currentSales - lastSales) / lastSales * 100).toFixed(2);
+                                const isUp = yoy > 0;
+                                const color = isUp ? '#ef4444' : '#22c55e';
+                                const arrow = isUp ? '↑' : (yoy < 0 ? '↓' : '');
+                                yoyHtml = `<br/><span style="color:${color}">同比: ${arrow}${yoy}% (去年: ${lastSales})</span>`;
+                            } else {
+                                yoyHtml = `<br/><span>同比: - (去年: ${lastSales})</span>`;
+                            }
+                            
+                            return `${date}<br/>销量: ${currentSales}${growthHtml}${yoyHtml}`;
+                        }
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '15%', 
+                        bottom: '10%',
+                        top: '25%', 
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'category',
+                        boundaryGap: false,
+                        data: dates,
+                        axisLine: { lineStyle: { color: '#9ca3af' } },
+                        axisLabel: { 
+                            color: '#6b7280',
+                            fontSize: 14,
+                            formatter: function(value) {
+
+                                return value.substring(5);
+                            }
+                        }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        axisLine: { show: false },
+                        axisTick: { show: false },
+                        splitLine: { lineStyle: { color: '#f3f4f6' } },
+                        axisLabel: { 
+                            color: '#6b7280',
+                            fontSize: 14
+                        }
+                    },
+                    series: [
+                        {
+                            name: '销量',
+                            type: 'line',
+                            data: sales,
+                            smooth: true,
+                            showSymbol: true, 
+                            label: {
+                                show: false 
+                            },
+                            itemStyle: { color: '#4f46e5' },
+                            areaStyle: {
+                                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                    { offset: 0, color: 'rgba(79, 70, 229, 0.5)' },
+                                    { offset: 1, color: 'rgba(79, 70, 229, 0.05)' }
+                                ])
+                            },
+                            lineStyle: { width: 3 },
+                            markLine: {
+                                symbol: ['none', 'none'],
+                                label: {
+                                    show: true,
+                                    position: 'start',
+                                    formatter: '{b}'
+                                },
+                                data: [
+                                    createMarkLineData(maxIndex, 'max', '最高'),
+                                    createMarkLineData(minIndex, 'min', '最低')
+                                ]
+                            }
+                        }
+                    ]
+                };
+
+                option && trendChart.setOption(option);
+                
+            } catch (err) {
+                console.error('更新销售目标失败', err);
+            }
+        }
+
+
+
+        async function initProfitChart() {
+            try {
+                const { startDate, endDate } = getDateRange();
+                const response = await fetch(`/api/profit-by-group?group_type=${currentGroupType}&startDate=${startDate}&endDate=${endDate}&shop=${currentShop}`);
+                let rawData = await response.json();
+
+                const chartDom = document.getElementById('profitChart');
+
+                let data = rawData.filter(item => item.value > 0);
+                const hasNegative = rawData.some(item => item.value < 0);
+                
+                if (data.length === 0) {
+                    if (profitChart) {
+                        profitChart.dispose();
+                        profitChart = null;
+                    }
+                    chartDom.innerHTML = `<div class="flex items-center justify-center h-full text-gray-400" style="height: 100%; display: flex; align-items: center; justify-content: center;">
+                        ${hasNegative ? '当前利润均为负数，无法显示占比' : '暂无利润数据'}
+                    </div>`;
+                    return;
+                }
+
+                if (!profitChart) {
+                    chartDom.innerHTML = '';
+                    profitChart = echarts.init(chartDom);
+                    window.addEventListener('resize', () => profitChart.resize());
+                }
+                
+
+                const colorMap = {
+                    '???': '#4f46e5',
+                    '???': '#f97316',
+                    '??': '#8b5cf6',
+                    '???': '#14b8a6',
+                    '??': '#ef4444'
+                };
+                const defaultColors = ['#10b981', '#f59e0b', '#3b82f6', '#ec4899', '#6366f1'];
+
+
+                data = data.map((item, index) => {
+                    let color = defaultColors[index % defaultColors.length];
+                    for (const key in colorMap) {
+                        if (item.name.indexOf(key) !== -1) {
+                            color = colorMap[key];
+                            break;
+                        }
+                    }
+                    return {
+                        ...item,
+                        itemStyle: { color: color }
+                    };
+                });
+
+                const option = {
+                    tooltip: {
+                        trigger: 'item',
+                        formatter: function(params) {
+                            const val = params.value;
+                            const formattedVal = val > 10000 
+                                ? '¥' + (val / 10000).toFixed(2) + 'W' 
+                                : '¥' + Math.round(val).toLocaleString();
+                            return `${params.name}: ${formattedVal} (${params.percent}%)`;
+                        }
+                    },
+                    legend: {
+                        bottom: '0%',
+                        left: 'center',
+                        itemGap: 10,
+                        textStyle: { fontSize: 14 }
+                    },
+                    series: [
+                        {
+                            name: '销量',
+                            type: 'pie',
+                            radius: ['35%', '60%'],
+                            center: ['50%', '45%'],
+                            avoidLabelOverlap: true,
+                            itemStyle: {
+                                borderRadius: 10,
+                                borderColor: '#fff',
+                                borderWidth: 2
+                            },
+                            label: {
+                                show: true,
+                                fontSize: 16,
+                                formatter: function(params) {
+                                    const val = params.value;
+                                    const formattedVal = val > 10000 
+                                        ? '¥' + (val / 10000).toFixed(2) + 'w' 
+                                        : '¥' + Math.round(val).toLocaleString();
+                                    return `${formattedVal}\n(${params.percent}%)`;
+                                }
+                            },
+                            labelLine: {
+                                show: true,
+                                length: 15,
+                                length2: 10
+                            },
+                            data: data
+                        }
+                    ]
+                };
+
+                option && profitChart.setOption(option);
+            } catch (err) {
+                console.error('更新销售目标失败', err);
+            }
+        }
+
+
+
+        async function initTrend7DaysChart() {
+            try {
+                const [dataTemu, dataShein] = await Promise.all([
+                    fetch(`/api/daily-trend-7days?group_type=jp&shop=${currentShop}&source=zhz`).then(r => r.json()),
+                    fetch(`/api/daily-trend-7days?group_type=ph&shop=${currentShop}&source=zhz`).then(r => r.json())
+                ]);
+                
+                const chartDom = document.getElementById('trend7DaysChart');
+                if (!trend7DaysChart) {
+                    trend7DaysChart = echarts.init(chartDom);
+                    window.addEventListener('resize', () => trend7DaysChart.resize());
+                }
+
+                const temuMap = new Map((dataTemu || []).map(item => [item.date, item]));
+                const sheinMap = new Map((dataShein || []).map(item => [item.date, item]));
+                const dateSet = new Set([...temuMap.keys(), ...sheinMap.keys()]);
+                const datesFull = Array.from(dateSet).sort();
+                const dates = datesFull.map(d => d.substring(5));
+
+                const temu = datesFull.map(d => (temuMap.get(d)?.sales_volume ?? 0));
+                const shein = datesFull.map(d => (sheinMap.get(d)?.sales_volume ?? 0));
+                const total = datesFull.map((d, i) => (temu[i] ?? 0) + (shein[i] ?? 0));
+
+                const option = {
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'line' },
+                        formatter: function(params) {
+                            let result = `${params[0].axisValue}<br/>`;
+                            params.forEach(item => {
+                                const val = (item.value ?? 0);
+                                result += `${item.marker} ${item.seriesName}: ${val.toLocaleString()}<br/>`;
+                            });
+                            return result;
+                        }
+                    },
+                    legend: {
+                        data: ['合计', 'temu', 'shein'],
+                        textStyle: { fontSize: 14 }
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '3%',
+                        bottom: '3%',
+                        top: '20%',
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: dates,
+                        axisPointer: { type: 'shadow' },
+                        axisLabel: { fontSize: 14 }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        name: '销量',
+                        axisLabel: {
+                            formatter: function(value) {
+                                return value >= 10000 ? (value / 10000).toFixed(0) + 'W' : value;
+                            },
+                            fontSize: 14
+                        },
+                        splitLine: { show: true, lineStyle: { type: 'dashed' } }
+                    },
+                    series: [
+                        {
+                            name: '合计',
+                            type: 'line',
+                            data: total,
+                            itemStyle: { color: '#111827' },
+                            lineStyle: { width: 4 },
+                            symbol: 'circle',
+                            symbolSize: 7,
+                            label: {
+                                show: true,
+                                position: 'top',
+                                distance: 10,
+                                fontSize: 14,
+                                fontWeight: 'bold',
+                                color: '#111827',
+                                hideOverlap: true,
+                                formatter: function(params) {
+                                    return (params.value ?? 0).toLocaleString();
+                                }
+                            }
+                        },
+                        {
+                            name: 'temu',
+                            type: 'line',
+                            data: temu,
+                            itemStyle: { color: '#3b82f6' },
+                            lineStyle: { width: 3 },
+                            symbol: 'circle',
+                            symbolSize: 7,
+                            label: {
+                                show: true,
+                                position: 'top',
+                                distance: 10,
+                                fontSize: 14,
+                                fontWeight: 'bold',
+                                color: '#3b82f6',
+                                hideOverlap: true,
+                                formatter: function(params) {
+                                    return (params.value ?? 0).toLocaleString();
+                                }
+                            }
+                        },
+                        {
+                            name: 'shein',
+                            type: 'line',
+                            data: shein,
+                            itemStyle: { color: '#ef4444' },
+                            lineStyle: { width: 3 },
+                            symbol: 'circle',
+                            symbolSize: 7,
+                            label: {
+                                show: true,
+                                position: 'top',
+                                distance: 10,
+                                fontSize: 14,
+                                fontWeight: 'bold',
+                                color: '#ef4444',
+                                hideOverlap: true,
+                                formatter: function(params) {
+                                    return (params.value ?? 0).toLocaleString();
+                                }
+                            }
+                        },
+                    ]
+                };
+
+                option && trend7DaysChart.setOption(option);
+
+            } catch (err) {
+                console.error('初始化近7天趋势图失败:', err);
+            }
+        }
+
+
+
+        async function initCategoryChart() {
+            try {
+                const { startDate, endDate } = getDateRange();
+                const response = await fetch(`/api/sales-by-category?group_type=${currentGroupType}&startDate=${startDate}&endDate=${endDate}&shop=${currentShop}&source=zhz`);
+                const data = await response.json();
+                
+                const chartDom = document.getElementById('categorySalesChart');
+                if (!categoryChart) {
+                    categoryChart = echarts.init(chartDom);
+                    window.addEventListener('resize', () => categoryChart.resize());
+                }
+                
+                const option = {
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'shadow' },
+                        formatter: function(params) {
+                            return `${params[0].name}: $${params[0].value.toLocaleString()}`;
+                        }
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '3%',
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: data.map(item => item.name),
+                        axisLabel: {
+                            interval: 0,
+                            rotate: 30,
+                            color: '#6b7280',
+                            fontSize: 14,
+                            fontWeight: 'bold'
+                        },
+                        axisLine: { lineStyle: { color: '#9ca3af' } }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        axisLabel: {
+                            formatter: function(value) {
+                                return value > 10000 
+                                    ? '$' + (value / 10000).toFixed(1) + 'w'
+                                    : '$' + Math.round(value).toLocaleString();
+                            },
+                            color: '#6b7280',
+                            fontSize: 14
+                        },
+                        splitLine: { lineStyle: { color: '#f3f4f6' } }
+                    },
+                    series: [
+                        {
+                            name: '销量',
+                            type: 'bar',
+                            data: data.map(item => item.value),
+                            itemStyle: {
+                                borderRadius: [4, 4, 0, 0],
+                                color: function(params) {
+                                    const colors = ['#4f46e5', '#f97316', '#8b5cf6', '#14b8a6', '#ef4444', '#10b981', '#f59e0b'];
+                                    return colors[params.dataIndex % colors.length];
+                                }
+                            },
+                            barWidth: '60%',
+                            label: {
+                                show: true,
+                                position: 'top',
+                                formatter: function(params) {
+                                    const val = params.value;
+                                    return val > 10000 
+                                        ? '$' + (val / 10000).toFixed(2) + 'w' 
+                                        : '$' + Math.round(val).toLocaleString();
+                                },
+                                fontSize: 16,
+                                fontWeight: 'bold'
+                            }
+                        }
+                    ]
+                };
+
+                option && categoryChart.setOption(option);
+                
+            } catch (err) {
+                console.error('更新销售目标失败', err);
+            }
+        }
+
+
+
+        async function initTrend4WeeksChart() {
+            try {
+                const response = await fetch(`/api/weekly-trend-4weeks?group_type=${currentGroupType}&shop=${currentShop}&source=zhz`);
+                const data = await response.json();
+                
+                const chartDom = document.getElementById('trend4WeeksChart');
+                if (!trend4WeeksChart) {
+                    trend4WeeksChart = echarts.init(chartDom);
+                    window.addEventListener('resize', () => trend4WeeksChart.resize());
+                }
+
+                const dates = data.map(item => item.date);
+                const revenue = data.map(item => item.revenue_usd);
+                const profit = data.map(item => item.profit_cny);
+                const volume = data.map(item => item.sales_volume);
+
+                const option = {
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'cross' },
+                        formatter: function(params) {
+                            let result = `${params[0].axisValue}<br/>`;
+                            params.forEach(item => {
+                                let val = item.value;
+                                let unit = '';
+                                if (item.seriesName.includes('销售额')) {
+                                    unit = '$';
+                                    val = val > 10000 ? (val/10000).toFixed(2) + 'W' : val.toLocaleString();
+                                } else if (item.seriesName.includes('利润')) {
+                                    unit = '¥';
+                                    val = val > 10000 ? (val/10000).toFixed(2) + 'W' : val.toLocaleString();
+                                } else {
+                                    unit = '';
+                                    val = val > 10000 ? (val/10000).toFixed(2) + 'W' : val.toLocaleString();
+                                }
+                                result += `${item.marker} ${item.seriesName}: ${unit}${val}<br/>`;
+                            });
+                            return result;
+                        }
+                    },
+                    legend: {
+                        data: ['销售额(USD)', '利润(CNY)', '销量'],
+                        textStyle: { fontSize: 14 }
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '3%',
+                        bottom: '3%',
+                        top: '20%',
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: dates,
+                        axisPointer: { type: 'shadow' },
+                        axisLabel: { fontSize: 14 }
+                    },
+                    yAxis: [
+                        {
+                            type: 'value',
+                            name: '金额',
+                            axisLabel: {
+                                formatter: function(value) {
+                                    return value >= 10000 ? (value / 10000).toFixed(0) + 'W' : value;
+                                },
+                                fontSize: 14
+                            },
+                            splitLine: { show: true, lineStyle: { type: 'dashed' } }
+                        },
+                        {
+                            type: 'value',
+                            name: '销量',
+                            axisLabel: {
+                                formatter: function(value) {
+                                    return value >= 10000 ? (value / 10000).toFixed(0) + 'W' : value;
+                                },
+                                fontSize: 14
+                            },
+                            splitLine: { show: false }
+                        }
+                    ],
+                    series: [
+                        {
+                            name: '销售额(USD)',
+                            type: 'bar',
+                            data: revenue,
+                            itemStyle: { color: '#3b82f6' },
+                            barGap: '30%',
+                            label: {
+                                show: true,
+                                position: 'top',
+                                distance: 5,
+                                fontSize: 14,
+                                fontWeight: 'bold',
+                                color: '#3b82f6',
+                                hideOverlap: true,
+                                formatter: function(params) {
+                                    const val = params.value;
+
+                                    const formatted = val > 10000 ? (val/10000).toFixed(1) + 'W' : val.toFixed(1);
+                                    return '$' + formatted;
+                                }
+                            }
+                        },
+                        {
+                            name: '利润(CNY)',
+                            type: 'bar',
+                            data: profit,
+                            itemStyle: { color: '#ef4444' },
+                            label: {
+                                show: true,
+                                position: 'top',
+                                distance: 5,
+                                fontSize: 14,
+                                fontWeight: 'bold',
+                                color: '#ef4444',
+                                hideOverlap: true,
+                                formatter: function(params) {
+                                    const val = params.value;
+
+                                    const formatted = val > 10000 ? (val/10000).toFixed(1) + 'W' : val.toFixed(1);
+                                    return '¥' + formatted;
+                                }
+                            }
+                        },
+                        {
+                            name: '销量',
+                            type: 'line',
+                            yAxisIndex: 1,
+                            data: volume,
+                            itemStyle: { color: '#10b981' },
+                            lineStyle: { width: 3 },
+                            symbol: 'circle',
+                            symbolSize: 8,
+                            label: {
+                                show: true,
+                                position: 'top',
+                                offset: [-20, 0],
+                                distance: 10,
+                                fontSize: 14, 
+                                fontWeight: 'bold',
+                                color: '#10b981', 
+                                backgroundColor: 'rgba(255,255,255,0.9)',
+                                padding: [4, 6],
+                                borderRadius: 4,
+                                formatter: function(params) {
+                                    let valStr = params.value.toLocaleString();
+                                    
+                                    const index = params.dataIndex;
+                                    if (data[index] && data[index].volume_growth !== undefined) {
+                                        const growth = data[index].volume_growth;
+                                        const sign = growth > 0 ? '+' : '';
+                                        return `{a|${valStr}}\n{${growth >= 0 ? 'up' : 'down'}|${sign}${growth}%}`;
+                                    }
+                                    return '{a|' + valStr + '}';
+                                },
+                                rich: {
+                                    a: {
+                                        fontSize: 16,
+                                        fontWeight: 'bold',
+                                        color: '#10b981',
+                                        align: 'center',
+                                        padding: [0, 0, 4, 0]
+                                    },
+                                    up: {
+                                        color: '#ef4444',
+                                        fontSize: 12,
+                                        align: 'center',
+                                        fontWeight: 'bold'
+                                    },
+                                    down: {
+                                        color: '#10b981',
+                                        fontSize: 12,
+                                        align: 'center',
+                                        fontWeight: 'bold'
+                                    }
+                                }
+                            }
+                        }
+                    ]
+                };
+
+                option && trend4WeeksChart.setOption(option);
+
+            } catch (err) {
+                console.error('初始化近4周趋势图失败:', err);
+            }
+        }
+
+
+
+        async function initTrend4MonthsChart() {
+            try {
+                const response = await fetch(`/api/monthly-trend-4months?group_type=${currentGroupType}&shop=${currentShop}&source=zhz`);
+                const data = await response.json();
+                
+                const chartDom = document.getElementById('trend4MonthsChart');
+                if (!trend4MonthsChart) {
+                    trend4MonthsChart = echarts.init(chartDom);
+                    window.addEventListener('resize', () => trend4MonthsChart.resize());
+                }
+
+                const dates = data.map(item => item.date);
+                const revenue = data.map(item => item.revenue_usd);
+                const profit = data.map(item => item.profit_cny);
+                const volume = data.map(item => item.sales_volume);
+
+                const option = {
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'cross' },
+                        formatter: function(params) {
+                            let result = `${params[0].axisValue}<br/>`;
+                            params.forEach(item => {
+                                let val = item.value;
+                                let unit = '';
+                                if (item.seriesName.includes('销售额')) {
+                                    unit = '$';
+                                    val = val > 10000 ? (val/10000).toFixed(2) + 'W' : val.toLocaleString();
+                                } else if (item.seriesName.includes('利润')) {
+                                    unit = '¥';
+                                    val = val > 10000 ? (val/10000).toFixed(2) + 'W' : val.toLocaleString();
+                                } else {
+                                    unit = '';
+                                    val = val > 10000 ? (val/10000).toFixed(2) + 'W' : val.toLocaleString();
+                                }
+                                result += `${item.marker} ${item.seriesName}: ${unit}${val}<br/>`;
+                            });
+                            return result;
+                        }
+                    },
+                    legend: {
+                        data: ['销售额(USD)', '利润(CNY)', '销量'],
+                        textStyle: { fontSize: 14 }
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '3%',
+                        bottom: '3%',
+                        top: '20%',
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: dates,
+                        axisPointer: { type: 'shadow' },
+                        axisLabel: { fontSize: 14 }
+                    },
+                    yAxis: [
+                        {
+                            type: 'value',
+                            name: '金额',
+                            axisLabel: {
+                                formatter: function(value) {
+                                    return value >= 10000 ? (value / 10000).toFixed(0) + 'W' : value;
+                                },
+                                fontSize: 14
+                            },
+                            splitLine: { show: true, lineStyle: { type: 'dashed' } }
+                        },
+                        {
+                            type: 'value',
+                            name: '销量',
+                            axisLabel: {
+                                formatter: function(value) {
+                                    return value >= 10000 ? (value / 10000).toFixed(0) + 'W' : value;
+                                },
+                                fontSize: 14
+                            },
+                            splitLine: { show: false }
+                        }
+                    ],
+                    series: [
+                        {
+                            name: '销售额(USD)',
+                            type: 'bar',
+                            data: revenue,
+                            itemStyle: { color: '#3b82f6' },
+                            barGap: '30%',
+                            label: {
+                                show: true,
+                                position: 'top',
+                                distance: 5,
+                                fontSize: 14,
+                                fontWeight: 'bold',
+                                color: '#3b82f6',
+                                hideOverlap: true,
+                                formatter: function(params) {
+                                    const val = params.value;
+
+                                    const formatted = val > 10000 ? (val/10000).toFixed(1) + 'W' : val.toFixed(1);
+                                    return '$' + formatted;
+                                }
+                            }
+                        },
+                        {
+                            name: '利润(CNY)',
+                            type: 'bar',
+                            data: profit,
+                            itemStyle: { color: '#ef4444' },
+                            label: {
+                                show: true,
+                                position: 'top',
+                                distance: 5,
+                                fontSize: 14,
+                                fontWeight: 'bold',
+                                color: '#ef4444',
+                                hideOverlap: true,
+                                formatter: function(params) {
+                                    const val = params.value;
+
+                                    const formatted = val > 10000 ? (val/10000).toFixed(1) + 'W' : val.toFixed(1);
+                                    return '¥' + formatted;
+                                }
+                            }
+                        },
+                        {
+                            name: '销量',
+                            type: 'line',
+                            yAxisIndex: 1,
+                            data: volume,
+                            itemStyle: { color: '#10b981' },
+                            lineStyle: { width: 3 },
+                            symbol: 'circle',
+                            symbolSize: 8,
+                            label: {
+                                show: true,
+                                position: 'top',
+                                offset: [-20, 0],
+                                distance: 10,
+                                fontSize: 14, 
+                                fontWeight: 'bold',
+                                color: '#10b981', 
+                                backgroundColor: 'rgba(255,255,255,0.9)', 
+                                padding: [2, 4],
+                                borderRadius: 4,
+                                formatter: function(params) {
+                                    return params.value.toLocaleString();
+                                }
+                            }
+                        }
+                    ]
+                };
+
+                option && trend4MonthsChart.setOption(option);
+
+            } catch (err) {
+                console.error('初始化近4月趋势图失败:', err);
+            }
+        }
+
+       
+
+        refreshAll();
+    </script>
+</body>
+</html>

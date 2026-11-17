@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f4f8ff" />
+    <meta name="description" content="声屿点歌台：和大家分享喜欢的音乐。" />
+    <title>声屿 · 一起点歌</title>
+    <script>
+      // Establish the mount path before relative build assets load, including /join/.
+      const jukeboxBase = document.createElement('base');
+      jukeboxBase.href = location.origin + location.pathname.replace(/\/(?:join\/?|index\.html)$/, '').replace(/\/+$/, '') + '/';
+      document.head.appendChild(jukeboxBase);
+    </script>
+    <style>html[data-jukebox-embedded] .guest-jukebox { min-height: 0; }</style>
+    <script type="module" crossorigin src="./assets/index-DRmrFE6u.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CLNYwU9w.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

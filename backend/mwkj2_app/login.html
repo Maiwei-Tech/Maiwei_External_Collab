@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Redirecting to portal</title>
+  <script>
+    // MWKJ2_LEGACY_SHELL_RETIRED
+    (function () {
+      try {
+        localStorage.removeItem("mwkj_token");
+        localStorage.removeItem("mwkj_user");
+      } catch (err) {}
+      if (window.top && window.top !== window) {
+        window.top.location.replace("/");
+      } else {
+        window.location.replace("/");
+      }
+    })();
+  </script>
+</head>
+<body>
+  <noscript>
+    This legacy mwkj2 login entry has been retired. Open the portal root: <a href="/">/</a>
+  </noscript>
+</body>
+</html>

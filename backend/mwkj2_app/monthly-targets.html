@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>月度目标</title>
+    <link rel="stylesheet" href="/css/style.css?v=20261028-ad-tier-reason-v2">
+    <link rel="stylesheet" href="/css/monthly-targets.css?v=20261106-target-profit-sync&amp;performance=20261105-suspension-review&amp;reward=20261105-monthly-reward-summary&amp;confirmation=20261105-feedback-in-review">
+    <script src="/js/auth-helper.js?v=20260622-portal-auth"></script>
+    <script src="/js/monthly-target-navigation.js?v=20261105-performance-reward"></script>
+</head>
+<body class="mt-workspace">
+    <main>
+        <nav aria-label="返回BI"><a id="mt-back" href="/#/amz/merchandising">返回店铺经营复盘</a></nav>
+        <section id="monthly-targets" class="dashboard-card" data-standalone="true"></section>
+    </main>
+    <script>
+        const targetParams = new URLSearchParams(location.search);
+        let currentPerson = targetParams.get('leader') || 'all';
+        let currentMerchandising = targetParams.get('operator') || 'all';
+        let currentGroupType = 'ph';
+        const targetManagement = targetParams.get('mode') === 'management';
+        document.title = targetManagement ? '月度目标审核'
+            : currentMerchandising !== 'all' ? currentMerchandising + ' · 月度目标' : '我的月度目标';
+        document.getElementById('monthly-targets').dataset.mode = targetManagement ? 'management' : 'operator';
+        const targetBack = document.getElementById('mt-back');
+        if (targetManagement) targetBack.textContent = '返回负责人看板';
+        function syncTargetBack() {
+            const selectedMonth = document.querySelector('#monthly-targets .mt-performance-host:not([hidden]) input[type="month"]')?.value
+                || document.querySelector('#monthly-targets input[type="month"]')?.value
+                || targetParams.get('month') || new Date().toLocaleDateString('sv-SE').slice(0,7);
+            targetBack.href = MonthlyTargetNavigation.backHref({management:targetManagement,
+                who:targetManagement?currentPerson:currentMerchandising,month:selectedMonth,
+                group:targetParams.get('group_type') || currentGroupType});
+        }
+        targetBack.onclick = syncTargetBack;
+        document.getElementById('monthly-targets').addEventListener('change', event => {
+            if (event.target.matches('input[type="month"]')) syncTargetBack();
+        });
+        syncTargetBack();
+    </script>
+    <script src="/js/monthly-performance.js?v=20261105-readonly-daily-sales"></script>
+    <script src="/js/monthly-targets.js?v=20261106-target-profit-sync&amp;reward=20261105-monthly-reward-summary&amp;confirmation=20261105-confirmed-target-lock"></script>
+</body>
+</html>

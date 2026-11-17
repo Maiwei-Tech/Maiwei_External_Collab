@@ -1,0 +1,38 @@
+database:
+  driver: postgresql
+  host: collab-pg
+  port: 5432
+  username: collab_test
+  database: portal_collab_test
+business_db: &business
+  host: collab-mysql
+  port: 3306
+  username: collab_test
+  database: business_collab_test
+board_db: *business
+listing:
+  database: *business
+lingxing_db:
+  host: collab-pg
+  port: 5432
+  username: collab_test
+  database: portal_collab_test
+auth:
+  jwt_algorithm: HS256
+  jwt_access_token_expire_minutes: 480
+cors:
+  allowed_origins:
+    - http://localhost:18980
+    - http://127.0.0.1:18980
+    - http://localhost:18981
+    - http://127.0.0.1:18981
+feishu:
+  card_ws:
+    enabled: false
+lingxing_openapi:
+  enabled: false
+prompt_gen:
+  vnext_enabled: false
+amz_daily_sheet:
+  enabled: false
+  write_back_enabled: false

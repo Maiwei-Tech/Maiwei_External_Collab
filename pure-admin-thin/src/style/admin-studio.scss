@@ -1,0 +1,251 @@
+/* ==========================================================
+ * admin-studio — studio 视觉的全局层(整个 app 只输出一次)
+ *
+ * 职责(与 studio-mixins.scss 分工):
+ *   1. --studio-* 派生变量上 :root —— teleport(drawer/dialog/popper)可达,
+ *      token 在 html.dark 翻转时派生值自动跟随;
+ *   2. 暗黑特调:--studio-topline(卡片顶高光)在暗底降档,
+ *      否则 --ink-0(纯白,不随暗黑翻转)会变成刺眼亮线;
+ *   3. teleport 结构的覆盖类(.studio-drawer / .el-button.studio-*)——
+ *      scoped :deep() 够不到 body 下的 teleport,只能全局类。
+ *
+ * 铁律(STYLE.md §5.6):只允许 .studio- 前缀限定的覆盖,
+ * 禁止新增裸 .el-* 全局规则;不覆盖 popper / MessageBox。
+ *
+ * 注:prompt-gen 组件内有同名 --studio-* 定义(先行实现),就近遮蔽且值相同,
+ * 不冲突;后续可选收口到这里。
+ * ========================================================== */
+@use "studio-mixins" as studio;
+
+:root {
+  --studio-radius: var(--radius-panel);
+  --studio-panel: color-mix(in srgb, var(--surface-panel) 92%, var(--brand-50));
+  --studio-panel-strong: color-mix(
+    in srgb,
+    var(--surface-panel) 96%,
+    var(--brand-50)
+  );
+  --studio-canvas: color-mix(in srgb, var(--surface-base) 88%, var(--brand-50));
+  --studio-line: color-mix(in srgb, var(--line) 94%, var(--brand-600));
+  --studio-shadow: 0 18px 48px
+    color-mix(in srgb, var(--ink-900) 12%, transparent);
+  --studio-soft-shadow: 0 12px 30px
+    color-mix(in srgb, var(--ink-900) 8%, transparent);
+  --studio-glow: 0 16px 34px
+    color-mix(in srgb, var(--brand-600) 18%, transparent);
+  /* 卡片顶部高光(亮色 = 近白 1px 内阴影) */
+  --studio-topline: color-mix(in srgb, var(--ink-0) 82%, transparent);
+  /* 光影按压(动效件 ②):悬停抬起时高光变亮,按下时变暗 */
+  --studio-lift-topline: color-mix(in srgb, var(--ink-0) 96%, transparent);
+  --studio-press-topline: color-mix(in srgb, var(--ink-0) 35%, transparent);
+  /* 加载占位(动效件 ⑥)扫过的那道浅光 */
+  --studio-shimmer: color-mix(in srgb, var(--ink-0) 75%, transparent);
+}
+
+html.dark {
+  /* --ink-0 是纯白且不随暗黑翻转,顶高光在暗底必须降档,否则是刺眼亮线 */
+  --studio-topline: color-mix(in srgb, var(--ink-0) 10%, transparent);
+  /* 深色下投影几乎看不见,抬起主要靠高光变亮来表达 */
+  --studio-lift-topline: color-mix(in srgb, var(--ink-0) 20%, transparent);
+  --studio-press-topline: color-mix(in srgb, var(--ink-0) 4%, transparent);
+  --studio-shimmer: color-mix(in srgb, var(--ink-0) 7%, transparent);
+}
+
+/* ---------- 浮动面板(el-drawer 加 class="studio-drawer";teleport 到 body,只能全局类) ----------
+ * 2026-09-24 用户定:不贴边 —— 离窗口四边 12px、面板圆角 16、柔和投影,浮在页面上;
+ * 不要左侧蓝竖条。窄屏的全局覆盖在 index.scss(≤640px 抽屉 width:100% !important),
+ * 这里用更高特异度 + !important 改成四边 8px 的浮层。 */
+
+.el-drawer.studio-drawer {
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--surface-panel) 97%, var(--brand-50)),
+    var(--surface-panel)
+  );
+  background-color: var(--surface-panel);
+  border: 1px solid var(--studio-line);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--studio-shadow);
+
+  /* 面板进出(动效件 ⑦):Element 默认 transition:all 0.3s,这里只过渡位移和透明度 */
+  transition:
+    opacity var(--motion-slow) var(--ease-out),
+    transform var(--motion-slow) var(--ease-out);
+
+  &.rtl,
+  &.ltr {
+    top: 12px;
+    bottom: 12px;
+    height: auto;
+    max-width: calc(100vw - 24px);
+  }
+
+  &.rtl {
+    right: 12px;
+  }
+
+  &.ltr {
+    left: 12px;
+  }
+
+  &.ttb,
+  &.btt {
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-height: calc(100vh - 24px);
+  }
+
+  &.ttb {
+    top: 12px;
+  }
+
+  &.btt {
+    bottom: 12px;
+  }
+
+  .el-drawer__header {
+    margin-bottom: 0;
+    padding: 16px 20px;
+    color: var(--ink-strong);
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 86%, transparent);
+
+    /* 标题(el-drawer title 或自定义 header 里的首个标题元素),与卡片标题同级 */
+    > :first-child {
+      font-size: var(--text-md);
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+  }
+
+  .el-drawer__body {
+    padding: 20px;
+  }
+
+  .el-drawer__footer {
+    padding: 14px 20px;
+    border-top: 1px solid color-mix(in srgb, var(--line) 86%, transparent);
+    background: color-mix(
+      in srgb,
+      var(--surface-base) 50%,
+      var(--surface-panel)
+    );
+  }
+}
+
+/* 进出场(动效件 ⑦):从外侧 24px 滑进来并淡入,不再整屏横穿;关闭 220ms 慢起快走。
+ * 减少动态效果时 --m-panel-shift 归零,只剩淡入淡出。 */
+.el-drawer-fade-leave-active .el-drawer.studio-drawer {
+  transition-timing-function: var(--ease-in);
+  transition-duration: 220ms;
+}
+
+.el-drawer-fade-enter-from,
+.el-drawer-fade-leave-to {
+  .el-drawer.studio-drawer {
+    opacity: 0;
+  }
+
+  .el-drawer.studio-drawer.rtl {
+    transform: translateX(var(--m-panel-shift));
+  }
+
+  .el-drawer.studio-drawer.ltr {
+    transform: translateX(calc(var(--m-panel-shift) * -1));
+  }
+
+  .el-drawer.studio-drawer.ttb {
+    transform: translateY(calc(var(--m-panel-shift) * -1));
+  }
+
+  .el-drawer.studio-drawer.btt {
+    transform: translateY(var(--m-panel-shift));
+  }
+}
+
+/* 遮罩调淡:面板自己有投影,再压 50% 的黑会显得很沉。
+ * 过渡挂在遮罩上(Vue 按它的时长判断进出场结束),时长要和面板对齐,否则面板动画被截断 */
+.el-overlay:has(> .el-drawer.studio-drawer) {
+  background-color: color-mix(in srgb, var(--ink-1000) 28%, transparent);
+
+  &.el-drawer-fade-enter-active {
+    transition-duration: var(--motion-slow);
+  }
+
+  &.el-drawer-fade-leave-active {
+    transition-duration: 220ms;
+  }
+}
+
+@media (width <= 640px) {
+  .el-drawer.studio-drawer.rtl,
+  .el-drawer.studio-drawer.ltr {
+    top: 8px;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    width: auto !important;
+    max-width: none !important;
+  }
+}
+
+/* ---------- 表格(模板上给 el-table 加 class="studio-table") ----------
+ * 细线行 + 浅表头 + 悬停淡蓝;数字列请自己加 align="right" 并用等宽字体。 */
+
+.el-table.studio-table {
+  @include studio.table-flat;
+}
+
+/* ---------- 按钮覆盖类(drawer footer 等 teleport 区只能全局类) ----------
+ * 特异度 .el-button.studio-* = (0,2,0) > .el-button--primary (0,1,0),免 !important。
+ * 模板上只加 class,不换组件,handler 零变动。 */
+
+.el-button.studio-primary {
+  @include studio.btn-primary;
+  height: auto;
+
+  /* Element 内部 span 间距交给 gap */
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  &:hover:not(.is-disabled),
+  &:focus:not(.is-disabled) {
+    color: var(--ink-0);
+    background: linear-gradient(135deg, var(--brand-500), var(--brand-700));
+    border-color: color-mix(in srgb, var(--brand-600) 72%, var(--brand-300));
+  }
+  &.is-disabled {
+    opacity: 0.42;
+    box-shadow: none;
+  }
+  &.is-loading {
+    opacity: 0.75;
+  }
+}
+
+.el-button.studio-ghost {
+  @include studio.btn-ghost;
+  height: auto;
+
+  &:hover:not(.is-disabled),
+  &:focus:not(.is-disabled) {
+    color: var(--ink-strong);
+    background: color-mix(in srgb, var(--surface-panel) 74%, transparent);
+    border-color: var(--ink-muted);
+  }
+}
+
+.el-button.studio-danger {
+  @include studio.btn-danger-ghost;
+  height: auto;
+
+  &:hover:not(.is-disabled),
+  &:focus:not(.is-disabled) {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 8%, transparent);
+    border-color: var(--danger);
+  }
+}

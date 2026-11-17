@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>发货 · 运营工作台</title>
+<style>
+  :root{--bg:#f5f5f7;--card:#fff;--text:#1d1d1f;--sec:#424245;--ter:#86868b;--border:#e5e5e7;
+    --accent:#0071e3;--accent-soft:#e6f1fb;--green:#30a46c;--amber:#ff9500;--red:#dc2626;--purple:#5e5ce6;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft YaHei',sans-serif;
+    background:var(--bg);color:var(--text);font-size:14px}
+  .wrap{width:100%;max-width:none;margin:0;padding:18px clamp(18px,2.4vw,42px) 40px}
+  .topbar{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+  .topbar h1{font-size:20px;font-weight:600;margin:0}
+  .spacer{flex:1}
+  .btn{padding:8px 16px;border-radius:9px;border:1px solid var(--border);background:#fff;color:var(--text);
+    font-size:13.5px;font-weight:600;cursor:pointer}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn:hover{filter:brightness(.97)}
+  .btn.sm{padding:5px 11px;font-size:12.5px}
+  .approval-workbench{display:grid;grid-template-columns:220px minmax(720px,1fr);gap:14px;align-items:start}
+  .approval-nav{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:8px;position:sticky;top:12px}
+  .approval-search{padding:4px 4px 8px}
+  .approval-search input{height:34px;border-radius:9px;background:#fafafc}
+  .nav-item{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;height:38px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--sec);font:600 14px/1 inherit;cursor:pointer;text-align:left}
+  .nav-item:hover{background:#f7f8fb}
+  .nav-item.active{background:var(--accent-soft);color:#0058b0}
+  .nav-count{min-width:22px;text-align:right;color:var(--ter);font-variant-numeric:tabular-nums;font-size:12.5px}
+  .nav-item.active .nav-count{color:#0058b0}
+  .approval-list-panel{min-width:0}
+  .approval-list-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 10px}
+  .list-title{font-size:16px;font-weight:700;color:var(--text)}
+  .list-subtitle{margin-top:3px;color:var(--ter);font-size:12.5px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer}
+  .row:last-child{border-bottom:0}
+  .row:hover{background:#fafafc}
+  .row .code{font-variant-numeric:tabular-nums;color:var(--ter);font-size:12px;min-width:96px}
+  .row .t{flex:1;font-weight:600}
+  .row .meta{color:var(--ter);font-size:12px}
+  .approval-list-card .row{display:grid;grid-template-columns:120px minmax(260px,1fr)160px 150px 82px;gap:14px;min-height:58px}
+  .approval-list-card .row-main{min-width:0}
+  .approval-list-card .row-title{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .approval-list-card .row-desc{display:block;margin-top:4px;color:var(--ter);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .approval-list-card .badge{justify-self:start}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+  .b-审批中{background:#fff4d6;color:#9a6b00}.b-已通过{background:#e1f5ee;color:#0f6e56}
+  .b-已驳回{background:#fde8e8;color:#c0322b}.b-草稿{background:#f1f1f4;color:#555}
+  .b-待处理{background:#fff4d6;color:#9a6b00}.b-已同意{background:#e1f5ee;color:#0f6e56}
+  .b-已提交{background:#e6f1fb;color:#0058b0}.b-已抄送{background:#f1f1f4;color:#666}.b-未开始{background:#f1f1f4;color:#aaa}
+  .empty{padding:60px 0;text-align:center;color:var(--ter)}
+  /* detail */
+  .sec{margin:18px 0 8px;font-size:13px;font-weight:700;color:var(--sec);border-left:3px solid var(--accent);padding-left:8px}
+  .kv{display:grid;grid-template-columns:120px 1fr;gap:8px 14px;background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+  .kv .k{color:var(--ter)}
+  .kv .v{color:var(--text)}
+  .node{display:grid;grid-template-columns:130px 1fr auto;gap:10px;padding:11px 14px;border-bottom:1px solid var(--border)}
+  .node:last-child{border-bottom:0}
+  .node .nm{font-weight:600;font-size:13px}
+  .node .who{color:var(--ter);font-size:12px;margin-top:2px}
+  .node .op{font-size:12.5px;color:var(--sec);margin-top:3px;white-space:pre-wrap}
+  .node .tm{color:var(--ter);font-size:11.5px;text-align:right;white-space:nowrap}
+  .att{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--accent);text-decoration:none;
+    background:var(--accent-soft);padding:2px 8px;border-radius:7px;margin:3px 4px 0 0}
+  .cmt{padding:11px 14px;border-bottom:1px solid var(--border)}
+  .cmt:last-child{border-bottom:0}
+  .cmt .h{font-size:12px;color:var(--ter);margin-bottom:3px}
+  .actbar{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-top:14px}
+  textarea,input[type=text],input[type=date],select{width:100%;padding:8px 10px;border:1px solid var(--border);
+    border-radius:9px;font-size:13.5px;font-family:inherit;background:#fff}
+  textarea{min-height:64px;resize:vertical}
+  .field{margin-bottom:11px}.field label{display:block;font-size:12.5px;color:var(--sec);margin-bottom:4px;font-weight:600}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .chip{background:#f1f1f4;border-radius:7px;padding:3px 9px;font-size:12px;color:var(--sec)}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:30px 14px}
+  .modal.show{display:flex}
+  .modal .box{background:#fff;border-radius:14px;max-width:640px;width:100%;padding:20px 22px}
+  .modal h2{font-size:17px;margin:0 0 14px}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d1d1f;color:#fff;
+    padding:9px 16px;border-radius:9px;font-size:13px;opacity:0;transition:opacity .2s;z-index:99}
+  .toast.show{opacity:1}
+  .muted{color:var(--ter)}
+  a.dl{color:var(--accent);text-decoration:none;font-size:12.5px}
+  table.xls{border-collapse:collapse;font-size:12.5px;width:max-content}
+  table.xls td{border:1px solid var(--border);padding:3px 8px;white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+  table.xls tr:first-child td{background:#fafafc;font-weight:600}
+  .approval-detail{max-width:1040px;margin:0 auto}
+  .approval-hero{display:flex;align-items:flex-start;gap:12px;margin:4px 0 14px}
+  .approval-title{min-width:0;flex:1}
+  .approval-title h2{margin:0 0 7px;font-size:19px;line-height:1.35;font-weight:700;color:var(--text)}
+  .approval-meta{display:flex;flex-wrap:wrap;gap:6px 12px;color:var(--ter);font-size:12.5px}
+  .approval-actions{display:flex;gap:8px;align-items:center;white-space:nowrap}
+  .approval-shell{display:grid;grid-template-columns:minmax(0,1fr)300px;gap:16px;align-items:start}
+  .approval-main{display:grid;gap:14px;min-width:0}
+  .approval-side{display:grid;gap:12px;position:sticky;top:12px;min-width:0}
+  .approval-section,.approval-side-card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+  .approval-section-head,.approval-side-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;padding:0 14px;border-bottom:1px solid var(--border);font-weight:700;color:var(--text)}
+  .approval-section-head span,.approval-side-head span{font-size:14px}
+  .approval-fields{display:grid;grid-template-columns:1fr 1fr;padding:4px 14px 10px}
+  .approval-field{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;min-height:36px;padding:8px 0;border-bottom:1px solid #f0f0f2}
+  .approval-field:nth-last-child(-n+2){border-bottom:0}
+  .approval-field.wide{grid-column:1/-1}
+  .approval-field.wide:nth-last-child(2){border-bottom:1px solid #f0f0f2}
+  .approval-label{color:var(--ter);font-size:13px}
+  .approval-value{min-width:0;color:var(--text);font-size:14px;line-height:1.45;word-break:break-word}
+  .approval-status-card{padding:14px}
+  .approval-status-card .label{color:var(--ter);font-size:12.5px;margin-bottom:7px}
+  .approval-status-card .current{font-weight:700;color:var(--text);font-size:15px}
+  .approval-status-card .sub{margin-top:5px;color:var(--ter);font-size:12.5px;line-height:1.45}
+  .timeline{padding:4px 0}
+  .timeline-node{display:grid;grid-template-columns:24px minmax(0,1fr)128px;gap:10px;padding:12px 14px;position:relative}
+  .timeline-node:not(:last-child){border-bottom:1px solid #f0f0f2}
+  .timeline-rail{position:relative;display:grid;justify-items:center}
+  .timeline-node:not(:last-child) .timeline-rail:after{content:"";position:absolute;top:19px;bottom:-19px;width:1px;background:#dfe2e8}
+  .timeline-dot{position:relative;z-index:1;width:9px;height:9px;margin-top:5px;border-radius:50%;background:#c7c9d1;box-shadow:0 0 0 4px #f4f5f8}
+  .timeline-node.is-done .timeline-dot{background:var(--green);box-shadow:0 0 0 4px #e1f5ee}
+  .timeline-node.is-pending .timeline-dot{background:var(--amber);box-shadow:0 0 0 4px #fff4d6}
+  .timeline-node.is-reject .timeline-dot{background:var(--red);box-shadow:0 0 0 4px #fde8e8}
+  .timeline-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:700;color:var(--text);font-size:14px}
+  .timeline-who{margin-top:4px;color:var(--ter);font-size:13px;line-height:1.4}
+  .timeline-op{margin-top:6px;color:var(--sec);font-size:13px;line-height:1.5;white-space:pre-wrap}
+  .timeline-time{color:var(--ter);font-size:12px;text-align:right;white-space:nowrap;line-height:1.6}
+  .approval-comment{padding:12px 14px;border-bottom:1px solid #f0f0f2}
+  .approval-comment:last-child{border-bottom:0}
+  .approval-comment .h{display:flex;gap:8px;align-items:center;color:var(--ter);font-size:12px;margin-bottom:5px}
+  .approval-comment .body{color:var(--text);font-size:14px;line-height:1.5;white-space:pre-wrap}
+  .approval-form-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px}
+  .approval-form-card .action-title{font-weight:700;margin-bottom:10px;color:var(--text)}
+  .approval-form-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .approval-form-row .chips{flex:1;margin-top:0}
+  .approval-form-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+  @media (max-width:900px){
+    .wrap{padding:14px 14px 50px}
+    .approval-workbench{grid-template-columns:1fr}
+    .approval-nav{position:static;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .approval-search{grid-column:1/-1}
+    .approval-list-card .row{grid-template-columns:92px minmax(0,1fr);align-items:start}
+    .approval-list-card .row .meta,.approval-list-card .badge{grid-column:2}
+    .approval-shell{grid-template-columns:1fr}
+    .approval-side{position:static}
+    .approval-fields{grid-template-columns:1fr}
+    .approval-field,.approval-field:nth-last-child(-n+2),.approval-field.wide:nth-last-child(2){border-bottom:1px solid #f0f0f2}
+    .approval-field:last-child{border-bottom:0}
+    .timeline-node{grid-template-columns:24px minmax(0,1fr)}
+    .timeline-time{text-align:left;grid-column:2}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <h1>发货</h1>
+    <span class="badge b-草稿" id="hint" style="background:#eef4ff;color:#3a3a8c">迈为亚马逊发货流程</span>
+    <span class="spacer"></span>
+    <button class="btn" id="backBtn" style="display:none" onclick="showList()">← 返回列表</button>
+    <button class="btn primary" id="newBtn" onclick="openCreate()">+ 发起发货</button>
+  </div>
+
+  <!-- 列表视图 -->
+  <div id="listView" class="approval-workbench">
+    <aside class="approval-nav">
+      <div class="approval-search">
+        <input id="approvalSearch" type="text" placeholder="搜索审批" oninput="renderList(_lastItems)">
+      </div>
+      <button type="button" class="nav-item active" data-scope="pending" onclick="setScope('pending')">
+        <span>待办</span><span class="nav-count" id="count-pending">0</span>
+      </button>
+      <button type="button" class="nav-item" data-scope="done" onclick="setScope('done')">
+        <span>已办</span><span class="nav-count" id="count-done">0</span>
+      </button>
+      <button type="button" class="nav-item" data-scope="cc" onclick="setScope('cc')">
+        <span>抄送我</span><span class="nav-count" id="count-cc">0</span>
+      </button>
+      <button type="button" class="nav-item" data-scope="started" onclick="setScope('started')">
+        <span>已发起</span><span class="nav-count" id="count-started">0</span>
+      </button>
+    </aside>
+    <section class="approval-list-panel">
+      <div class="approval-list-head">
+        <div>
+          <div class="list-title" id="listTitle">待办</div>
+          <div class="list-subtitle" id="listSubtitle">当前需要你处理的发货审批</div>
+        </div>
+        <div class="meta" id="listTotal"></div>
+      </div>
+      <div class="card approval-list-card" id="listCard"><div class="empty">加载中…</div></div>
+    </section>
+  </div>
+
+  <!-- 详情视图 -->
+  <div id="detailView" style="display:none"></div>
+</div>
+
+<!-- 发起表单 -->
+<div class="modal" id="createModal">
+  <div class="box">
+    <h2>发起发货</h2>
+    <div class="grid2">
+      <div class="field"><label>发货店铺</label><input type="text" id="f_store" placeholder="DEMO-47AE-UK"></div>
+      <div class="field"><label>发货国家</label><input type="text" id="f_country" placeholder="英国"></div>
+      <div class="field"><label>发货时间</label><input type="date" id="f_shipDate"></div>
+      <div class="field"><label>运输方式</label><input type="text" id="f_transport" placeholder="卡航"></div>
+      <div class="field"><label>头程计划</label><input type="text" id="f_plan" placeholder="待会儿给发货单"></div>
+      <div class="field"><label>带电与否</label><select id="f_battery"><option value="0">否</option><option value="1">是</option></select></div>
+    </div>
+    <div class="muted" style="font-size:12px;margin:2px 0 10px">配货 / 打包 / 物流 各由固定小组处理,无需在此选人 —— 发起后组内成员会在「待我审批」看到,谁认领谁审批并上传资料。</div>
+    <div class="field"><label>ERP 备注</label><textarea id="f_erp" placeholder="备注:DEMO-47AE-UK-不带电-…"></textarea></div>
+    <div class="field"><label>发货计划表附件</label>
+      <input type="file" id="f_planfile" multiple onchange="onPickPlanFiles(event)">
+      <div class="chips" id="f_planchips"></div>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:6px">
+      <button class="btn" onclick="closeModal('createModal')">取消</button>
+      <button class="btn primary" id="createSubmit" onclick="submitCreate()">提交发起</button>
+    </div>
+  </div>
+</div>
+
+<!-- 附件预览 -->
+<div class="modal" id="previewModal">
+  <div class="box" style="max-width:1000px">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <h2 id="previewTitle" style="margin:0;font-size:16px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">预览</h2>
+      <a id="previewDl" class="btn sm" href="#" target="_blank" rel="noopener" download>下载</a>
+      <button class="btn sm" onclick="closeModal('previewModal')">关闭</button>
+    </div>
+    <div id="previewBody" style="max-height:74vh;overflow:auto"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+function getToken(){
+  // pure-admin 的 authorized-token cookie 存的是 JSON({accessToken,...}),要解出 accessToken 当 Bearer
+  try{
+    const c=document.cookie.split('; ').find(x=>x.startsWith('authorized-token='));
+    if(!c) return '';
+    const raw=decodeURIComponent(c.split('=').slice(1).join('='));
+    return JSON.parse(raw)?.accessToken || '';
+  }catch(e){ return ''; }
+}
+async function api(method,path,body){
+  const init={method,headers:{}};const tk=getToken();
+  if(tk)init.headers['Authorization']='Bearer '+tk;
+  if(body){init.headers['Content-Type']='application/json';init.body=JSON.stringify(body);}
+  const r=await fetch('/api/shipping'+path,init);
+  if(!r.ok){let d={};try{d=await r.json();}catch(e){}throw new Error(d.detail||('HTTP '+r.status));}
+  return r.json();
+}
+async function uploadFile(file){
+  const fd=new FormData();fd.append('file',file);const tk=getToken();
+  const r=await fetch('/api/shipping/upload',{method:'POST',headers:tk?{'Authorization':'Bearer '+tk}:{},body:fd});
+  if(!r.ok){let d={};try{d=await r.json();}catch(e){}throw new Error(d.detail||('HTTP '+r.status));}
+  return r.json();
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
+function fmtDt(s){if(!s)return '';return String(s).replace('T',' ').slice(0,16);}
+function badge(s){return `<span class="badge b-${esc(s)}">${esc(s)}</span>`;}
+function attLinks(arr){return (arr||[]).map(a=>`<a class="att" href="#" onclick="previewAtt(decodeURIComponent('${encodeURIComponent(a.url||'')}'),decodeURIComponent('${encodeURIComponent(a.name||'附件')}'));return false">📎 ${esc(a.name||'附件')}</a>`).join('');}
+function attExt(url){const m=(url||'').toLowerCase().split('?')[0].match(/\.([a-z0-9]+)$/);return m?m[1]:'';}
+async function previewAtt(url,name){
+  const ext=attExt(url),box=document.getElementById('previewBody');
+  document.getElementById('previewTitle').textContent=name||'预览';
+  document.getElementById('previewDl').href=url;
+  document.getElementById('previewModal').classList.add('show');
+  if(['jpg','jpeg','png','gif','webp','bmp','svg'].includes(ext)){
+    box.innerHTML=`<img src="${esc(url)}" style="max-width:100%;display:block;margin:0 auto;border-radius:8px">`;
+  }else if(ext==='pdf'){
+    box.innerHTML=`<iframe src="${esc(url)}" style="width:100%;height:72vh;border:0"></iframe>`;
+  }else if(['xls','xlsx','xlsm','csv'].includes(ext)){
+    box.innerHTML='<div class="muted">加载表格…</div>';
+    try{
+      const d=await api('GET','/preview-sheet?url='+encodeURIComponent(url));
+      box.innerHTML=(d.sheets||[]).map(s=>`<div style="font-weight:600;margin:10px 0 4px">${esc(s.name)}</div>`+
+        `<table class="xls">`+(s.rows||[]).map(r=>'<tr>'+r.map(c=>`<td title="${esc(c)}">${esc(c)}</td>`).join('')+'</tr>').join('')+`</table>`
+      ).join('')||'<div class="muted">空表</div>';
+    }catch(e){box.innerHTML=`<div class="muted">表格预览失败:${esc(e.message)}。可点右上「下载」查看。</div>`;}
+  }else{
+    box.innerHTML='<div class="muted">该类型暂不支持在线预览,请点右上「下载」查看。</div>';
+  }
+}
+
+const SCOPE_COPY={
+  pending:{title:'待办',subtitle:'当前需要你处理的发货审批',empty:'暂无待你处理的发货审批'},
+  done:{title:'已办',subtitle:'你已经处理过的发货审批',empty:'暂无你处理过的发货审批'},
+  cc:{title:'抄送我',subtitle:'明确抄送给你的发货审批',empty:'暂无抄送给你的发货审批'},
+  started:{title:'已发起',subtitle:'你提交过的发货审批',empty:'暂无你发起的发货审批'}
+};
+let _scope='pending',_staff=[],_lastItems=[];
+function setScope(s){
+  _scope=s;
+  document.querySelectorAll('.nav-item').forEach(t=>t.classList.toggle('active',t.dataset.scope===s));
+  loadList();
+}
+
+function updateCounts(counts){
+  ['pending','done','cc','started'].forEach(k=>{
+    const el=document.getElementById('count-'+k);
+    if(el)el.textContent=Number(counts&&counts[k]||0);
+  });
+}
+
+function matchApprovalSearch(o,q){
+  if(!q)return true;
+  return [o.code,o.title,o.store,o.country,o.currentNode,o.creator,o.status]
+    .some(v=>String(v||'').toLowerCase().includes(q));
+}
+
+function renderList(items){
+  const card=document.getElementById('listCard');
+  const copy=SCOPE_COPY[_scope]||SCOPE_COPY.pending;
+  const q=(document.getElementById('approvalSearch')?.value||'').trim().toLowerCase();
+  const rows=(items||[]).filter(o=>matchApprovalSearch(o,q));
+  document.getElementById('listTitle').textContent=copy.title;
+  document.getElementById('listSubtitle').textContent=copy.subtitle;
+  document.getElementById('listTotal').textContent=q?`${rows.length} / ${(items||[]).length}`:`${(items||[]).length} 条`;
+  if(!rows.length){
+    card.innerHTML=`<div class="empty">${q?'没有匹配的审批记录':copy.empty}</div>`;
+    return;
+  }
+  card.innerHTML=rows.map(o=>`<div class="row" onclick="openDetail(${o.id})">
+    <span class="code">${esc(o.code||'')}</span>
+    <span class="row-main">
+      <span class="row-title">${esc(o.title||'发货审批')}</span>
+      <span class="row-desc">${esc([o.store,o.country,o.currentNode].filter(Boolean).join(' · '))}</span>
+    </span>
+    <span class="meta">${esc(o.creator||'')}</span>
+    <span class="meta">${fmtDt(o.createdAt)}</span>
+    ${badge(o.status)}
+  </div>`).join('');
+}
+
+function showList(){document.getElementById('listView').style.display='';document.getElementById('detailView').style.display='none';
+  document.getElementById('backBtn').style.display='none';document.getElementById('newBtn').style.display='';loadList();}
+
+async function loadList(){
+  const card=document.getElementById('listCard');card.innerHTML='<div class="empty">加载中…</div>';
+  try{
+    const d=await api('GET',`/orders?scope=${_scope}&pageSize=50`);
+    _lastItems=d.items||[];
+    updateCounts(d.counts||{});
+    renderList(_lastItems);
+  }catch(e){card.innerHTML=`<div class="empty">读取失败:${esc(e.message)}</div>`;}
+}
+
+let _cur=null;
+async function openDetail(id){
+  document.getElementById('listView').style.display='none';
+  const v=document.getElementById('detailView');v.style.display='';v.innerHTML='<div class="empty">加载中…</div>';
+  document.getElementById('backBtn').style.display='';document.getElementById('newBtn').style.display='none';
+  try{
+    const o=await api('GET',`/orders/${id}`);_cur=o;
+    v.innerHTML=renderDetail(o);
+  }catch(e){v.innerHTML=`<div class="empty">读取失败:${esc(e.message)}</div>`;}
+}
+
+function renderDetail(o){
+  const dt=(s)=>s?fmtDt(s):'<span class="muted">—</span>';
+  const planFiles=attLinks(o.planFiles)||'<span class="muted">无</span>';
+  const curNode=o.nodes.find(n=>n.id===o.currentNodeId);
+  const field=(label,value,wide=false)=>`<div class="approval-field ${wide?'wide':''}">
+    <div class="approval-label">${label}</div><div class="approval-value">${value}</div>
+  </div>`;
+  const nodeTone=(result)=>{
+    if((result||'').indexOf('待')>=0)return 'is-pending';
+    if((result||'').indexOf('驳')>=0)return 'is-reject';
+    if((result||'').indexOf('同意')>=0||(result||'').indexOf('提交')>=0||(result||'').indexOf('抄送')>=0||(result||'').indexOf('通过')>=0)return 'is-done';
+    return '';
+  };
+  const nodes=o.nodes.map(n=>`<div class="timeline-node ${nodeTone(n.result)}">
+    <div class="timeline-rail"><span class="timeline-dot"></span></div>
+    <div>
+      <div class="timeline-title"><span>${esc(n.name)}</span>${badge(n.result)}</div>
+      <div class="timeline-who">${esc(n.assignee||'系统')}</div>
+      ${n.opinion?`<div class="timeline-op">${esc(n.opinion)}</div>`:''}
+      ${attLinks(n.attachments)?`<div>${attLinks(n.attachments)}</div>`:''}
+    </div>
+    <div class="timeline-time">${dt(n.actedAt)}</div>
+  </div>`).join('');
+  const comments=o.comments.length?o.comments.map(c=>`<div class="approval-comment">
+    <div class="h"><strong>${esc(c.author)}</strong><span>${fmtDt(c.createdAt)}</span></div>
+    <div class="body">${esc(c.text||'')}</div><div>${attLinks(c.attachments)}</div>
+  </div>`).join(''):'<div class="approval-comment muted">暂无评论</div>';
+  return `
+    <div class="approval-detail">
+      <div class="approval-hero">
+        <div class="approval-title">
+          <h2>${esc(o.title)}</h2>
+          <div class="approval-meta">
+            <span>编号 ${esc(o.code||'')}</span>
+            <span>发起人 ${esc(o.creator||'')}</span>
+            <span>${fmtDt(o.createdAt)}</span>
+          </div>
+        </div>
+        ${badge(o.status)}
+        <div class="approval-actions">
+        ${o.canWithdraw?`<button class="btn sm" onclick="doWithdraw(${o.id})">撤回</button>`:''}
+        ${o.canEdit?`<button class="btn primary sm" onclick="openCreate(_cur)">编辑并重新提交</button>`:''}
+        </div>
+      </div>
+      <div class="approval-shell">
+        <main class="approval-main">
+          <section class="approval-section">
+            <div class="approval-section-head"><span>审批详情</span></div>
+            <div class="approval-fields">
+              ${field('发货店铺',esc(o.store||'—'))}
+              ${field('发货国家',esc(o.country||'—'))}
+              ${field('发货时间',esc(o.shipDate||'—'))}
+              ${field('运输方式',esc(o.transport||'—'))}
+              ${field('头程计划',esc(o.firstLegPlan||'—'))}
+              ${field('带电与否',o.withBattery?'是':'否')}
+              ${field('ERP 备注',esc(o.erpNote||'—'),true)}
+              ${field('发货计划表',planFiles,true)}
+              ${field('配货人员',`${esc(o.picker||'—')} <span class="muted">${dt(o.pickDate)}</span>`)}
+              ${field('打包人员',`${esc(o.packer||'—')} <span class="muted">${dt(o.packDate)}</span>`)}
+              ${field('物流人员',`${esc(o.logistics||'—')} <span class="muted">${dt(o.logiDate)}</span>`)}
+              ${field('发货单号',esc(o.shipNo||'—'))}
+            </div>
+          </section>
+          <section class="approval-section">
+            <div class="approval-section-head"><span>审批记录</span></div>
+            <div class="timeline">${nodes}</div>
+          </section>
+          <section class="approval-section">
+            <div class="approval-section-head"><span>全文评论</span></div>
+            ${comments}
+          </section>
+          <section class="approval-form-card">
+            <div class="field"><textarea id="cmtText" placeholder="补充评论或说明"></textarea></div>
+            <div class="approval-form-row">
+              <input type="file" id="cmtFile" multiple onchange="onPickCmtFiles(event)">
+              <div class="chips" id="cmtChips"></div>
+              <button class="btn primary sm" onclick="sendComment()">发表评论</button>
+            </div>
+          </section>
+        </main>
+        <aside class="approval-side">
+          <section class="approval-side-card">
+            <div class="approval-side-head"><span>当前状态</span></div>
+            <div class="approval-status-card">
+              <div class="label">审批状态</div>
+              <div>${badge(o.status)}</div>
+              <div class="sub">当前节点</div>
+              <div class="current">${esc(curNode?curNode.name:'已结束')}</div>
+              <div class="sub">${curNode?esc(curNode.assignee||'系统'):'流程已完成'}</div>
+            </div>
+          </section>
+          ${o.canAct?renderActBar(o):''}
+        </aside>
+      </div>
+    </div>`;
+}
+
+function renderActBar(o){
+  const curNode=o.nodes.find(n=>n.id===o.currentNodeId);
+  const isLogi=curNode&&curNode.name.indexOf('物流')>=0;
+  return `<section class="approval-form-card">
+    <div class="action-title">待你处理: ${esc(curNode?curNode.name:'')}</div>
+    <div class="field"><textarea id="actOpinion" placeholder="审批意见(选填)"></textarea></div>
+    ${isLogi?`<div class="field"><label>发货单号</label><input type="text" id="actShipNo" placeholder="SP260626008"></div>`:''}
+    <div class="field"><label>附件(选填:配货完成/打包完成/发票等)</label>
+      <input type="file" id="actFile" multiple onchange="onPickActFiles(event)"><div class="chips" id="actChips"></div></div>
+    <div class="approval-form-actions">
+      <button class="btn" style="border-color:#f0b4b4;color:var(--red)" onclick="doAct(false)">驳回</button>
+      <button class="btn primary" onclick="doAct(true)">同意</button>
+    </div>
+  </section>`;
+}
+
+// —— 附件选择(三处复用)——
+let _planFiles=[],_actFiles=[],_cmtFiles=[];
+async function pick(ev,arr,chipsId){
+  const files=[...ev.target.files];ev.target.value='';
+  for(const f of files){try{const r=await uploadFile(f);arr.push({name:r.name,url:r.url,size:r.size});}catch(e){toast('上传失败 '+f.name+':'+e.message);}}
+  document.getElementById(chipsId).innerHTML=arr.map((a,i)=>`<span class="chip">📎 ${esc(a.name)} <a href="#" onclick="rmAtt('${chipsId}',${i});return false" style="color:#c0322b">✕</a></span>`).join('');
+}
+function onPickPlanFiles(e){pick(e,_planFiles,'f_planchips');}
+function onPickActFiles(e){pick(e,_actFiles,'actChips');}
+function onPickCmtFiles(e){pick(e,_cmtFiles,'cmtChips');}
+function rmAtt(chipsId,i){const map={f_planchips:_planFiles,actChips:_actFiles,cmtChips:_cmtFiles};map[chipsId].splice(i,1);
+  document.getElementById(chipsId).innerHTML=map[chipsId].map((a,j)=>`<span class="chip">📎 ${esc(a.name)} <a href="#" onclick="rmAtt('${chipsId}',${j});return false" style="color:#c0322b">✕</a></span>`).join('');}
+
+function renderChips(chipsId, arr){
+  document.getElementById(chipsId).innerHTML=arr.map((a,i)=>`<span class="chip">📎 ${esc(a.name)} <a href="#" onclick="rmAtt('${chipsId}',${i});return false" style="color:#c0322b">✕</a></span>`).join('');
+}
+let _editId=null;
+function openCreate(ed){
+  _editId = (ed && ed.id) ? ed.id : null;
+  document.querySelector('#createModal h2').textContent = _editId ? '编辑并重新提交' : '发起发货';
+  document.getElementById('createSubmit').textContent = _editId ? '重新提交' : '提交发起';
+  const g=(id,v)=>document.getElementById(id).value = v||'';
+  g('f_store', ed&&ed.store); g('f_country', ed&&ed.country); g('f_shipDate', ed&&ed.shipDate);
+  g('f_transport', ed&&ed.transport); g('f_plan', ed&&ed.firstLegPlan); g('f_erp', ed&&ed.erpNote);
+  document.getElementById('f_battery').value = (ed&&ed.withBattery)?'1':'0';
+  _planFiles = (ed && ed.planFiles) ? ed.planFiles.slice() : [];
+  renderChips('f_planchips', _planFiles);
+  document.getElementById('createModal').classList.add('show');
+}
+async function doWithdraw(id){
+  if(!confirm('撤回后将清空当前审批进度,回到草稿可重新编辑。确认撤回?')) return;
+  try{ await api('POST',`/orders/${id}/withdraw`); toast('已撤回,可编辑后重新提交'); openDetail(id); }
+  catch(e){ toast('撤回失败:'+e.message); }
+}
+function closeModal(id){document.getElementById(id).classList.remove('show');}
+async function submitCreate(){
+  const btn=document.getElementById('createSubmit');btn.disabled=true;
+  try{
+    const body={store:val('f_store'),country:val('f_country'),shipDate:val('f_shipDate'),
+      transport:val('f_transport'),firstLegPlan:val('f_plan'),withBattery:val('f_battery')==='1',
+      erpNote:val('f_erp'),planFiles:_planFiles};
+    const r = _editId
+      ? await api('POST',`/orders/${_editId}/resubmit`,body)
+      : await api('POST','/orders',body);
+    const goId = _editId || r.id;
+    closeModal('createModal');toast(_editId?'已重新提交':('已发起:'+r.code));clearForm();openDetail(goId);
+  }catch(e){toast((_editId?'重新提交失败:':'发起失败:')+e.message);}finally{btn.disabled=false;}
+}
+function val(id){return (document.getElementById(id).value||'').trim();}
+function numv(id){const v=document.getElementById(id).value;return v?Number(v):null;}
+function clearForm(){['f_store','f_country','f_shipDate','f_transport','f_plan','f_erp'].forEach(id=>document.getElementById(id).value='');_planFiles=[];_editId=null;}
+
+async function doAct(approve){
+  try{
+    const body={approve,opinion:val('actOpinion'),attachments:_actFiles};
+    const sn=document.getElementById('actShipNo');if(sn)body.shipNo=(sn.value||'').trim();
+    await api('POST',`/orders/${_cur.id}/act`,body);_actFiles=[];
+    toast(approve?'已同意':'已驳回');openDetail(_cur.id);
+  }catch(e){toast('操作失败:'+e.message);}
+}
+async function sendComment(){
+  const text=val('cmtText');if(!text&&!_cmtFiles.length){toast('评论不能为空');return;}
+  try{await api('POST',`/orders/${_cur.id}/comment`,{text,attachments:_cmtFiles});_cmtFiles=[];toast('已评论');openDetail(_cur.id);}
+  catch(e){toast('评论失败:'+e.message);}
+}
+
+loadList();
+</script>
+</body>
+</html>

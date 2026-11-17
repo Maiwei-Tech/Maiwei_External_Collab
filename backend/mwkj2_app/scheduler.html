@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>定时任务监控 · mwkj2</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:9999px; font-size:12px; font-weight:600; }
+  .b-success { background:#dcfce7; color:#166534; }
+  .b-failed  { background:#fee2e2; color:#991b1b; }
+  .b-running { background:#dbeafe; color:#1e40af; animation: pulse 1.5s infinite; }
+  .b-timeout { background:#fef3c7; color:#92400e; }
+  .b-none    { background:#f3f4f6; color:#6b7280; }
+  .b-disabled{ background:#e5e7eb; color:#6b7280; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.55} }
+  details > summary { cursor:pointer; user-select:none; }
+  details > summary::-webkit-details-marker { display:none; }
+  .arrow { display:inline-block; transition: transform .15s; }
+  details[open] .arrow { transform: rotate(90deg); }
+</style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+<div class="max-w-7xl mx-auto px-4 py-6">
+  <header class="flex items-center justify-between mb-6">
+    <div>
+      <h1 class="text-2xl font-bold">定时任务监控</h1>
+      <p class="text-sm text-gray-500 mt-1">PM2 内嵌 + Windows Task Scheduler · 数据来自 <code>task_executions</code> 表</p>
+    </div>
+    <div class="flex items-center gap-3">
+      <span id="updatedAt" class="text-xs text-gray-400"></span>
+      <button id="btnRefresh" class="px-3 py-1.5 bg-indigo-600 text-white rounded text-sm hover:bg-indigo-700">手动刷新</button>
+      <label class="text-xs text-gray-600 flex items-center gap-1">
+        <input id="chkAuto" type="checkbox" checked> 30s 自动刷新
+      </label>
+    </div>
+  </header>
+
+  <!-- 总览 -->
+  <section id="summary" class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6"></section>
+
+  <!-- 正在运行 + 24h 失败 -->
+  <section class="grid md:grid-cols-2 gap-4 mb-6">
+    <div class="bg-white rounded-lg border border-gray-200 p-4">
+      <h2 class="font-semibold mb-3 flex items-center gap-2">
+        <span class="badge b-running">running</span>
+        <span>正在运行</span>
+      </h2>
+      <div id="runningList" class="text-sm text-gray-600">—</div>
+    </div>
+    <div class="bg-white rounded-lg border border-gray-200 p-4">
+      <h2 class="font-semibold mb-3 flex items-center gap-2">
+        <span class="badge b-failed">failed</span>
+        <span>近 24 小时失败</span>
+      </h2>
+      <div id="failsList" class="text-sm text-gray-600">—</div>
+    </div>
+  </section>
+
+  <!-- PM2 任务列表 -->
+  <section class="mb-6">
+    <h2 class="font-semibold mb-3 text-lg">PM2 内嵌定时任务</h2>
+    <div id="pm2List" class="space-y-2"></div>
+  </section>
+
+  <!-- Windows Task -->
+  <section class="mb-10">
+    <h2 class="font-semibold mb-3 text-lg flex items-center gap-2">
+      <span>Windows Task Scheduler</span>
+      <span class="text-xs text-gray-400 font-normal">(读取 PowerShell Get-ScheduledTaskInfo)</span>
+    </h2>
+    <div id="winList" class="bg-white rounded-lg border border-gray-200 overflow-hidden">
+      <div class="p-4 text-sm text-gray-500">加载中…</div>
+    </div>
+  </section>
+</div>
+
+<script>
+const fmtTime = (iso) => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  return d.toLocaleString('zh-CN', { hour12:false });
+};
+const fmtDur = (ms) => {
+  if (ms == null) return '—';
+  if (ms < 1000) return ms + 'ms';
+  if (ms < 60000) return (ms/1000).toFixed(1) + 's';
+  return Math.floor(ms/60000) + 'm' + Math.floor((ms%60000)/1000) + 's';
+};
+const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const statusBadge = (s) => {
+  if (!s) return '<span class="badge b-none">未运行</span>';
+  return `<span class="badge b-${s}">${s}</span>`;
+};
+
+// 门户当前会话(Cookie authorized-token)是唯一真相;mwkj_token 仅作回落,
+// 避免换账号后仍被旧 mwkj_token 钉死(跨用户身份串号)。
+function getPortalToken() {
+  // 只认门户当前会话(Cookie authorized-token);不存在就返回 '',由 fetchJson 跳门户
+  // 首页重新鉴权。绝不回落陈旧 mwkj_token —— 防登出后复用旧 token 造成跨用户串号。
+  try {
+    const m = document.cookie.match(/(?:^|;\s*)authorized-token=([^;]+)/);
+    if (m && m[1]) {
+      const obj = JSON.parse(decodeURIComponent(m[1]));
+      if (obj && obj.accessToken) return obj.accessToken;
+    }
+  } catch (e) { /* ignore */ }
+  return '';
+}
+
+async function fetchJson(u) {
+  const token = getPortalToken();
+  if (!token) {
+    location.href = '/';   // 门户无 /login.html,回门户首页由路由守卫接管登录
+    throw new Error('no token');
+  }
+  const r = await fetch(u, {
+    credentials: 'same-origin',
+    headers: { 'Authorization': 'Bearer ' + token },
+  });
+  if (r.status === 401) {
+    location.href = '/';
+    throw new Error('unauthenticated');
+  }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+function renderSummary(data, tasksData) {
+  const t = data.today || {};
+  const total = (t.running||0) + (t.success||0) + (t.failed||0) + (t.timeout||0);
+  const failPct = total ? Math.round((t.failed||0) / total * 100) : 0;
+  const enabled = (tasksData.tasks || []).filter(x => x.env_enabled).length;
+  const disabled = (tasksData.tasks || []).filter(x => !x.env_enabled).length;
+  const cards = [
+    { label: '今日执行', value: total, cls: 'text-gray-900' },
+    { label: '成功', value: t.success||0, cls: 'text-green-600' },
+    { label: '失败', value: t.failed||0, cls: 'text-red-600' },
+    { label: '正在运行', value: t.running||0, cls: 'text-blue-600' },
+    { label: '启用 / 禁用', value: `${enabled} / ${disabled}`, cls: 'text-gray-700' },
+  ];
+  document.getElementById('summary').innerHTML = cards.map(c => `
+    <div class="bg-white rounded-lg border border-gray-200 p-4">
+      <div class="text-xs text-gray-500">${c.label}</div>
+      <div class="text-2xl font-bold mt-1 ${c.cls}">${c.value}</div>
+    </div>
+  `).join('');
+
+  document.getElementById('runningList').innerHTML = (data.running_now || []).length === 0
+    ? '<div class="text-gray-400">无</div>'
+    : data.running_now.map(r => `
+        <div class="flex items-center justify-between py-1 border-b border-gray-100 last:border-0">
+          <span class="font-mono text-xs">${escapeHtml(r.task_name)}</span>
+          <span class="text-xs text-gray-500">已跑 ${r.running_seconds}s · 起 ${fmtTime(r.start_at)}</span>
+        </div>
+      `).join('');
+
+  document.getElementById('failsList').innerHTML = (data.recent_fails || []).length === 0
+    ? '<div class="text-gray-400">无</div>'
+    : data.recent_fails.map(r => `
+        <div class="py-1 border-b border-gray-100 last:border-0">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs">${escapeHtml(r.task_name)}</span>
+            <span class="text-xs text-gray-500">${fmtTime(r.start_at)} · ${fmtDur(r.duration_ms)}</span>
+          </div>
+          ${r.error_msg ? `<div class="text-xs text-red-600 mt-0.5 truncate" title="${escapeHtml(r.error_msg)}">${escapeHtml(r.error_msg).slice(0,180)}</div>` : ''}
+        </div>
+      `).join('');
+}
+
+function renderPm2(data) {
+  const html = (data.tasks || []).map(t => {
+    const last = t.last_run;
+    const statusHtml = statusBadge(last?.status);
+    const envHtml = t.env_switch
+      ? (t.env_enabled
+          ? `<span class="badge b-success" title="${t.env_switch}=true">已启用</span>`
+          : `<span class="badge b-disabled" title="${t.env_switch}=false">已禁用</span>`)
+      : '<span class="badge b-success">始终启用</span>';
+    const todayHtml = `<span class="text-xs text-gray-500">今日 成功 ${t.today.success}/失败 ${t.today.failed}${t.today.running ? `/运行 ${t.today.running}` : ''}</span>`;
+    const lastInfo = last
+      ? `<span class="text-xs text-gray-500">上次：${fmtTime(last.start_at)} · ${fmtDur(last.duration_ms)}</span>`
+      : `<span class="text-xs text-gray-400">尚未运行</span>`;
+    const errBlock = last?.error_msg
+      ? `<pre class="bg-red-50 text-red-700 text-xs p-3 rounded mt-2 whitespace-pre-wrap overflow-x-auto">${escapeHtml(last.error_msg).slice(0,2000)}</pre>`
+      : '';
+    return `
+      <details class="bg-white rounded-lg border border-gray-200" data-task="${escapeHtml(t.name)}">
+        <summary class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-gray-50">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="arrow text-gray-400">▶</span>
+            <div class="min-w-0">
+              <div class="font-medium truncate">${escapeHtml(t.label)} <span class="text-xs text-gray-400 font-mono ml-1">${escapeHtml(t.name)}</span></div>
+              <div class="text-xs text-gray-500 mt-0.5">${escapeHtml(t.schedule)} · 日志 grep <code class="bg-gray-100 px-1">${escapeHtml(t.log_prefix)}</code></div>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 flex-shrink-0">
+            ${envHtml}${statusHtml}${todayHtml}${lastInfo}
+          </div>
+        </summary>
+        <div class="px-4 pb-4">
+          ${errBlock}
+          <div class="text-xs text-gray-500 mt-2">点击下方按钮查看最近 30 次执行：</div>
+          <button class="btn-runs mt-2 px-3 py-1 bg-gray-100 hover:bg-gray-200 text-sm rounded" data-name="${escapeHtml(t.name)}">加载执行历史</button>
+          <div class="runs-container mt-3"></div>
+        </div>
+      </details>`;
+  }).join('');
+  document.getElementById('pm2List').innerHTML = html;
+
+  document.querySelectorAll('.btn-runs').forEach(btn => {
+    btn.addEventListener('click', async (ev) => {
+      ev.preventDefault();
+      const name = btn.getAttribute('data-name');
+      const target = btn.parentElement.querySelector('.runs-container');
+      btn.disabled = true; btn.textContent = '加载中…';
+      try {
+        const j = await fetchJson('/api/tasks/' + encodeURIComponent(name) + '/runs?limit=30');
+        target.innerHTML = renderRuns(j.runs);
+      } catch (e) {
+        target.innerHTML = `<div class="text-red-600 text-sm">加载失败：${escapeHtml(e.message)}</div>`;
+      } finally {
+        btn.disabled = false; btn.textContent = '刷新执行历史';
+      }
+    });
+  });
+}
+
+function renderRuns(runs) {
+  if (!runs || runs.length === 0) return '<div class="text-gray-400 text-sm">无记录</div>';
+  return `<div class="space-y-2">${runs.map(r => renderRunCard(r)).join('')}</div>`;
+}
+
+function parseMeta(metaStr) {
+  if (!metaStr) return null;
+  if (typeof metaStr === 'object') return metaStr;
+  try { return JSON.parse(metaStr); } catch { return null; }
+}
+
+function renderSummaryLine(summary) {
+  if (!summary || typeof summary !== 'object') return '';
+  const pairs = Object.entries(summary)
+    .filter(([k, v]) => v !== null && v !== undefined && v !== '')
+    .map(([k, v]) => {
+      const val = typeof v === 'object' ? JSON.stringify(v) : String(v);
+      // 突出关键 0/异常值
+      const isZeroish = (typeof v === 'number' && v === 0) || v === false;
+      const cls = isZeroish ? 'text-orange-600' : 'text-gray-700';
+      return `<span class="inline-block mr-3"><span class="text-gray-500">${escapeHtml(k)}=</span><span class="${cls} font-mono">${escapeHtml(val)}</span></span>`;
+    });
+  return pairs.join('');
+}
+
+function renderRunCard(r) {
+  const meta = parseMeta(r.meta);
+  const summary = meta && (meta.summary || meta.result_summary);
+  const stdoutTail = meta && meta.stdout_tail;
+  const stderrTail = meta && meta.stderr_tail;
+  const hasDetail = !!(summary || stdoutTail || stderrTail || r.error_msg);
+  const sourceTag = r.source === 'manual'
+    ? '<span class="badge b-disabled text-xs">手动</span>'
+    : '<span class="badge b-none text-xs">cron</span>';
+  const summaryHtml = summary ? renderSummaryLine(summary) : '<span class="text-gray-400 text-xs">无业务摘要</span>';
+  return `
+    <details class="bg-white border border-gray-200 rounded">
+      <summary class="px-3 py-2 flex items-center gap-3 text-xs hover:bg-gray-50">
+        <span class="arrow text-gray-400">▶</span>
+        <span class="font-mono text-gray-700 w-36 shrink-0">${fmtTime(r.start_at)}</span>
+        <span class="w-12 shrink-0 text-gray-600">${fmtDur(r.duration_ms)}</span>
+        ${statusBadge(r.status)}
+        ${sourceTag}
+        <span class="w-8 shrink-0 text-gray-600">${r.exit_code ?? '—'}</span>
+        <span class="flex-1 truncate">${summaryHtml}</span>
+      </summary>
+      ${hasDetail ? `
+      <div class="px-4 py-3 border-t bg-gray-50 text-xs space-y-2">
+        ${summary ? `
+          <div>
+            <div class="font-semibold text-gray-700 mb-1">业务摘要 (summary)</div>
+            <pre class="bg-white border border-gray-200 rounded p-2 overflow-x-auto whitespace-pre-wrap">${escapeHtml(JSON.stringify(summary, null, 2))}</pre>
+          </div>` : ''}
+        ${r.error_msg ? `
+          <div>
+            <div class="font-semibold text-red-700 mb-1">error_msg</div>
+            <pre class="bg-red-50 border border-red-200 text-red-800 rounded p-2 overflow-x-auto whitespace-pre-wrap">${escapeHtml(r.error_msg)}</pre>
+          </div>` : ''}
+        ${stderrTail ? `
+          <div>
+            <div class="font-semibold text-orange-700 mb-1">stderr 末尾</div>
+            <pre class="bg-orange-50 border border-orange-200 text-orange-900 rounded p-2 overflow-x-auto whitespace-pre-wrap max-h-48">${escapeHtml(stderrTail)}</pre>
+          </div>` : ''}
+        ${stdoutTail ? `
+          <div>
+            <div class="font-semibold text-gray-700 mb-1">stdout 末尾 (最近 ${stdoutTail.length} 字符)</div>
+            <pre class="bg-gray-900 text-green-200 rounded p-2 overflow-x-auto whitespace-pre-wrap max-h-64 font-mono text-[11px]">${escapeHtml(stdoutTail)}</pre>
+          </div>` : ''}
+      </div>` : ''}
+    </details>`;
+}
+
+function renderWintasks(wintasks) {
+  if (!wintasks || wintasks.length === 0) {
+    document.getElementById('winList').innerHTML = '<div class="p-4 text-sm text-gray-500">读取失败或无数据</div>';
+    return;
+  }
+  // 过滤 Disabled —— 已禁用的任务不参与监控
+  const hiddenCount = wintasks.filter(w => w.state === 'Disabled').length;
+  wintasks = wintasks.filter(w => w.state !== 'Disabled');
+  if (wintasks.length === 0) {
+    document.getElementById('winList').innerHTML = `<div class="p-4 text-sm text-gray-500">无启用中的 Windows Task（已隐藏 ${hiddenCount} 个 Disabled）</div>`;
+    return;
+  }
+  document.getElementById('winList').innerHTML = `
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 text-gray-600 text-xs">
+        <tr>
+          <th class="text-left p-3">名称</th>
+          <th class="text-left p-3">计划</th>
+          <th class="text-left p-3">状态</th>
+          <th class="text-left p-3">上次运行</th>
+          <th class="text-left p-3">结果</th>
+          <th class="text-left p-3">下次运行</th>
+          <th class="text-left p-3">漏次数</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${wintasks.map(w => {
+          let stateBadge = '';
+          if (w.state === 'Ready') stateBadge = '<span class="badge b-success">Ready</span>';
+          else if (w.state === 'Running') stateBadge = '<span class="badge b-running">Running</span>';
+          else if (w.state === 'Disabled') stateBadge = '<span class="badge b-disabled">Disabled</span>';
+          else if (w.state === 'NotFound') stateBadge = '<span class="badge b-none">未找到</span>';
+          else stateBadge = `<span class="badge b-none">${escapeHtml(w.state)}</span>`;
+          const resCls = (w.lastResult === 0) ? 'text-green-600' : (w.lastResult == null ? 'text-gray-400' : 'text-red-600');
+          return `<tr class="border-t hover:bg-gray-50">
+            <td class="p-3"><div>${escapeHtml(w.label || w.name)}</div><div class="text-xs text-gray-400 font-mono">${escapeHtml(w.name)}</div></td>
+            <td class="p-3 text-xs">${escapeHtml(w.schedule || '')}</td>
+            <td class="p-3">${stateBadge}</td>
+            <td class="p-3 text-xs font-mono">${fmtTime(w.lastRunTime)}</td>
+            <td class="p-3 text-xs ${resCls}">${w.lastResult ?? '—'}</td>
+            <td class="p-3 text-xs font-mono">${fmtTime(w.nextRunTime)}</td>
+            <td class="p-3 text-center text-xs ${w.numMissed > 0 ? 'text-red-600 font-bold' : 'text-gray-400'}">${w.numMissed ?? 0}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+}
+
+async function loadAll() {
+  document.getElementById('updatedAt').textContent = '加载中…';
+  try {
+    const [tasks, status] = await Promise.all([
+      fetchJson('/api/tasks'),
+      fetchJson('/api/tasks/status'),
+    ]);
+    renderSummary(status, tasks);
+    renderPm2(tasks);
+
+    // Windows tasks 单独加载（PowerShell 可能慢）
+    fetchJson('/api/tasks/wintasks').then(j => renderWintasks(j.wintasks))
+      .catch(e => { document.getElementById('winList').innerHTML = '<div class="p-4 text-sm text-red-600">读取失败: ' + escapeHtml(e.message) + '</div>'; });
+
+    document.getElementById('updatedAt').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN', { hour12:false });
+  } catch (e) {
+    document.getElementById('updatedAt').textContent = '加载失败：' + e.message;
+  }
+}
+
+document.getElementById('btnRefresh').addEventListener('click', loadAll);
+let timer = setInterval(() => { if (document.getElementById('chkAuto').checked) loadAll(); }, 30000);
+loadAll();
+</script>
+</body>
+</html>

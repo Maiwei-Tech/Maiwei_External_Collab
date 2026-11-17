@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>文案工作台 · 运营工作台</title>
+  <link rel="stylesheet" href="/listing-app/styles.css?v=20260624">
+  <link rel="stylesheet" href="/listing-app/copy-workbench.css?v=20261028-2">
+  <script defer src="/listing-app/copy-workbench.js?v=20261028-2"></script>
+</head>
+<body class="copy-workbench">
+  <header class="app-header">
+    <a class="brand brand-home-link" href="/#/welcome"><span class="brand-mark" aria-hidden="true"></span><strong>运营工作台</strong></a>
+    <nav class="role-switch" aria-label="工作台导航">
+      <a href="/listing-app/products.html">产品列表</a><a class="active" aria-current="page" href="/listing-app/copy-workbench.html">文案工作台</a>
+      <a href="/listing-app/index.html">Listing 创建</a><a href="/listing-app/store-listings.html">在线 Listing</a>
+    </nav>
+  </header>
+  <main class="cw-layout">
+    <aside class="cw-queue panel" aria-label="选择产品">
+      <h2>产品资料</h2><p class="muted">按 SKU 或名称查找</p>
+      <form id="searchForm" class="cw-search"><label class="sr-only" for="search">SKU 或产品名称</label><input id="search" type="search" placeholder="输入 SKU / 产品名称" autocomplete="off"><button type="submit">查找</button></form>
+      <div id="queue" aria-live="polite"><p class="muted">选择一个产品，开始核对与编写。</p></div>
+    </aside>
+    <section class="cw-main">
+      <div class="panel cw-context">
+        <div class="cw-heading"><div><p class="muted" id="skuLabel">文案工作台</p><h1 id="productName">让每个站点用上核对后的文案</h1></div><span id="saveState" role="status">未选择产品</span></div>
+        <div class="cw-destination"><label>目标站点<select id="market" disabled><option value="">先选择产品</option></select></label><label>文案语言<select id="locale" disabled><option value="">—</option></select></label><p id="siteHint" class="muted">竞品链接仅用于识别站点，语言可在此确认。</p></div>
+      </div>
+      <p id="notice" class="cw-notice" role="status" hidden></p>
+      <div id="empty" class="panel cw-empty"><h2>先核对事实，再组织卖点</h2><p>商品资料 → 两套候选方案 → 逐字段选用 → 保存生效</p><p class="muted">每个 SKU、站点和语言分别保存，生成候选不会改动已生效文案。</p></div>
+      <section id="workspace" hidden>
+        <nav class="cw-tabs" aria-label="编写步骤"><button type="button" data-tab="facts" aria-current="step">1 核对事实</button><button type="button" data-tab="compare">2 对比 A / B</button><button type="button" data-tab="final">3 编辑与采用</button><button type="button" data-tab="history">版本记录</button></nav>
+        <section id="tab-facts" class="panel cw-section">
+          <div class="section-heading"><div><h2>这件商品，确定有什么</h2><p class="muted">逐项核对后改为“已确认”。只有已确认事实用于生成；不确定的信息保留待核实。</p></div><button id="refreshSource" type="button">重新载入资料</button></div>
+          <p id="sourceChanged" class="cw-notice" hidden>来源资料已更新。请重新载入并核对事实，避免沿用旧规格。</p>
+          <div id="facts"></div><button id="addFact" type="button">＋ 补充已核实信息 / 图片可见细节</button>
+          <label class="cw-notes">表达要求（不会替代事实依据）<textarea id="notes" rows="3" placeholder="例如优先讲使用场景；不要把背景道具写成配件。材质、性能等请另列事实并确认。"></textarea></label>
+          <details class="cw-sources"><summary>查看原始资料与商品图片</summary><div id="sourceMaterials"></div></details>
+        </section>
+        <section id="tab-compare" class="cw-section" hidden>
+          <div class="panel section-heading"><div><h2>同一份事实，两种表达角度</h2><p class="muted">人群和关键词为 AI 推断。检查文案是否符合本品，再选用整套或单个字段。</p></div><button id="generate" class="primary" type="button">生成 A / B 候选</button></div>
+          <div id="runStatus" class="cw-notice" hidden role="status"></div>
+          <div class="panel cw-retry"><label>只重试一个字段<select id="retryField"><option value="title">标题</option><option value="highlights">Item Highlights</option><option value="bullets">五点卖点</option><option value="description">产品描述</option><option value="searchTerms">后台搜索词</option></select></label><button id="retry" type="button">重新生成此字段</button><span class="muted">保留其余字段，最多自动纠正两轮。</span></div>
+          <div id="plans" class="cw-plans"></div>
+          <div id="unknowns" class="panel" hidden></div>
+        </section>
+        <section id="tab-final" class="panel cw-section" hidden>
+          <div class="section-heading"><div><h2>最终编辑稿</h2><p class="muted">可混用 A / B 字段，也可手动编辑。采用仅更新本 SKU 当前站点与语言。</p></div><button id="importLegacy" type="button">导入旧文案为草稿</button></div>
+          <div id="finalFields"></div>
+          <div class="cw-checks"><h3>采用前核对</h3><ul id="checks" aria-live="polite"></ul><p class="muted">规则检查可发现长度和部分受限词，不能替代事实、语言与合规人工复核。</p></div>
+          <label class="cw-review"><input id="reviewed" type="checkbox">我已核对目标语言、组件和数量、事实依据及校验提示</label>
+          <details class="cw-sources"><summary>查看当前生效文案</summary><pre id="effective">尚无本站点采用版本，建 Listing 沿用原文案库。</pre></details>
+        </section>
+        <section id="tab-history" class="panel cw-section" hidden><h2>已采用版本</h2><p class="muted">版本保留采用人、时间与字段来源；重新使用历史内容也会产生新版本。</p><div id="history"></div><h3>生成记录</h3><div id="runs"></div></section>
+        <footer class="cw-actions panel"><span id="summary" class="muted"></span><div><button id="save" type="button">保存草稿</button><button id="adopt" class="primary" type="button">采用并保存生效</button></div></footer>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

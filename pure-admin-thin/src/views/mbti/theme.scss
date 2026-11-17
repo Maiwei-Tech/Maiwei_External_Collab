@@ -1,0 +1,85 @@
+// MBTI 候选人三页的共享主题(start / take / result)。
+//
+// 这三页是免登录全屏页,不吃门户 token(STYLE.md §0.4 豁免),所以自带一套语义变量。
+// 抽成 mixin 而不是在三个文件里各抄一遍:颜色改一处,三页同步。
+//
+// 纪律:
+//   · **一个强调色** = 品牌蓝。青色**只**用在双极量表的右极和结果页右侧字母上,
+//     它承载的是「哪一端」的语义,不是装饰;除量表外任何地方不得出现。
+//   · **一套圆角**:面板 16、控件 10、小徽标 8。不混用。
+//   · 深色模式与浅色同时定义,不做「只有浅色」的页面。
+//   · 不用纯黑纯白(会杀掉层次)。
+
+@mixin mbti-theme {
+  --c-bg: #fbfaf7;
+  --c-panel: #ffffff;
+  --c-panel-sunken: #f4f3ef;
+  --c-ink: #17181c;
+  --c-body: #4a4d55;
+  --c-muted: #62656c;
+  --c-faint: #6f727a;
+  --c-line: #e6e5e0;
+  --c-line-strong: #d3d2cc;
+
+  // 强调色(唯一)
+  --c-brand: #024eba;
+  --c-brand-ink: #ffffff;
+  --c-brand-soft: #{rgba(#024eba, 0.08)};
+
+  // 量表右极专用,不外溢
+  --c-pole-b: #0f8f85;
+
+  --c-warn: #8c4d04;
+  --c-warn-soft: #{rgba(#8c4d04, 0.09)};
+
+  --r-panel: 16px;
+  --r-control: 10px;
+  --r-chip: 8px;
+
+  // 阴影带背景色相,不用纯黑(§4.4)
+  --shadow-panel: 0 1px 2px #{rgba(#2a2418, 0.04)}, 0 12px 32px #{rgba(#2a2418, 0.06)};
+
+  @media (prefers-color-scheme: dark) {
+    --c-bg: #101114;
+    --c-panel: #17191e;
+    --c-panel-sunken: #1e2027;
+    --c-ink: #eef0f3;
+    --c-body: #b7bbc3;
+    --c-muted: #9aa0aa;
+    --c-faint: #868a92;
+    --c-line: #262931;
+    --c-line-strong: #343841;
+
+    --c-brand: #6ba4ff;
+    --c-brand-ink: #0b1220;
+    --c-brand-soft: #{rgba(#6ba4ff, 0.12)};
+
+    --c-pole-b: #45cfc0;
+
+    --c-warn: #e8a54a;
+    --c-warn-soft: #{rgba(#e8a54a, 0.14)};
+
+    --shadow-panel: 0 1px 2px #{rgba(#000, 0.3)}, 0 16px 40px #{rgba(#000, 0.36)};
+  }
+}
+
+// 三页共用的排版基线
+@mixin mbti-type {
+  font-family:
+    "Geist",
+    "PingFang SC",
+    "Microsoft YaHei",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@mixin mbti-mono {
+  font-family:
+    "Geist Mono", "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  font-feature-settings:
+    "tnum" 1,
+    "lnum" 1;
+}

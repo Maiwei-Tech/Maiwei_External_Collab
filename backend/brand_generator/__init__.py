@@ -1,0 +1,1 @@
+"""Brand Generator — 商标名生成 + WIPO 搜索历史。"""

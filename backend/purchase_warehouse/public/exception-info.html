@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<meta name="theme-color" content="#024eba" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>异常速览</title>
+<!-- 门户 token 映射(与 return-task.html / qc-review.html 共用一份) -->
+<link rel="stylesheet" href="./portal-tokens.css?v=5" />
+<!-- 内嵌进门户 iframe 时打标:标题由外壳负责,本页不再画自己的头。
+     卡片深链是 vue-route 挂的 frameSrc(pure_admin_router.py 的 WarehouseExceptionInfo),
+     但本页也要能被条码枪/相机 App 直接裸开(现场扫标签跳浏览器),所以 .hd 独立打开时照常显示。 -->
+<script>if(window.self!==window.top)document.documentElement.classList.add('embedded');</script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px;line-height:1.5}
+  .hd{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;background:var(--brand);color:#fff}
+  .hd h1{margin:0;font-size:17px;font-weight:600}
+  html.embedded .hd{display:none}
+  .wrap{padding:14px 14px 60px;max-width:520px;margin:0 auto}
+  .hidden{display:none!important}
+
+  /* 版式照标签:毛病大字在最上面,件数放大 —— 纸和屏一致,现场不用切换心智。 */
+  .head{margin:6px 0 10px}
+  .eyebrow{font-size:12px;letter-spacing:.05em;color:var(--ink3)}
+  .headline{font-size:24px;font-weight:700;margin-top:2px}
+  .kinds{font-size:15px;color:var(--ink2);margin-bottom:10px}
+  .detail{font-size:13.5px;color:var(--ink2);background:var(--fill);border-radius:10px;
+    padding:10px 12px;margin-bottom:12px;word-break:break-word}
+
+  .row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;
+    background:var(--card);border:.5px solid var(--line);border-radius:12px;
+    padding:14px;margin-bottom:12px}
+  .sku{min-width:0}
+  .sku b{display:block;font-size:18px;word-break:break-all}
+  .sku span{display:block;font-size:13.5px;color:var(--ink2);margin-top:2px}
+  .qty{flex:none;text-align:right}
+  .qty b{display:block;font-size:26px;font-weight:700;color:var(--brand-d)}
+  .qty span{display:block;font-size:12.5px;color:var(--ink3)}
+
+  .meta{font-size:13.5px;color:var(--ink3);margin-bottom:4px}
+  .status{font-size:13.5px;color:var(--ink2);margin-bottom:18px}
+
+  .scan{display:block;width:100%;height:52px;border:none;border-radius:12px;
+    background:var(--brand);color:#fff;font-size:16px;font-weight:600;
+    font-family:inherit;cursor:pointer;-webkit-appearance:none;margin-bottom:10px}
+  .go{display:block;text-align:center;font-size:14px;color:var(--brand-d);
+    text-decoration:none;padding:6px}
+
+  .empty{padding:60px 16px;text-align:center;color:var(--ink3);font-size:14px}
+  .err{padding:14px;border-radius:10px;background:var(--danger-bg);color:var(--danger);
+    font-size:14px;margin-bottom:14px}
+  /* 🔴 --danger 深浅同值(portal-tokens.css:它唯一其它用处 .tag.exc 底色是写死
+     的浅粉,深浅不跟着变),但这里压的是会变暗的 --danger-bg —— 暗色下 #a32d2d
+     压半透明红实测约 2.3:1,而这条错误横幅正是扫失败时唯一要看清的东西。
+     本页单独提亮暗色前景,不改共享 token(改了会连累 .tag.exc)。 */
+  html.dark .err{color:#ff8a80}
+
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:80;
+    background:rgba(20,20,22,.94);color:#fff;padding:11px 18px;border-radius:10px;
+    font-size:14px;max-width:86vw;text-align:center}
+
+  /* 全屏扫码层 —— 与 return-task.html 同一份实现(只解条码字符串这一件事)。 */
+  .scanner{position:fixed;inset:0;z-index:70;background:#000;display:flex;flex-direction:column}
+  .scanner video{flex:1;width:100%;object-fit:cover;background:#000}
+  .scan-frame{position:absolute;left:12%;right:12%;top:38%;height:24%;
+    border:2px solid var(--scan);border-radius:12px;pointer-events:none}
+  .scan-hint{position:absolute;left:0;right:0;top:calc(38% - 34px);text-align:center;
+    color:#fff;font-size:14px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  .scan-bottom{padding:14px 14px calc(env(safe-area-inset-bottom) + 14px);background:#000}
+  .scan-bottom .btn{width:100%;height:48px;border:none;border-radius:10px;font-size:15px;
+    font-weight:600;font-family:inherit;cursor:pointer;-webkit-appearance:none;
+    background:var(--card);border:.5px solid var(--line);color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="hd"><h1>异常速览</h1></div>
+<div class="wrap">
+  <div id="body"><div class="empty">加载中…</div></div>
+</div>
+
+<!-- 🔴 这一行漏了整页就是 "Not authenticated" —— auth-helper.js 猴补丁 window.fetch,
+     只认以 `/api/` 开头的**字符串** URL(模板串拼出来的也是字符串,没问题)。 -->
+<script src="/js/auth-helper.js"></script>
+<script src="./lib/scan-decoder.js"></script>
+<script>
+const EXC = '/api/purchase-warehouse/exception-center';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+/* 422 的 detail 是数组不是字符串 —— 与 return-task.html / qc-review.html 同一处理。 */
+function detailOf(d){
+  const t = d && d.detail;
+  if(typeof t === 'string' && t) return t;
+  if(Array.isArray(t) && t.length){
+    return t.slice(0, 3).map(e => {
+      const f = (e.loc || [])
+        .filter(x => typeof x === 'string' && x !== 'body').join('.');
+      return (f ? f + '：' : '') + (e.msg || '格式不对');
+    }).join('；');
+  }
+  return '';
+}
+
+async function req(method, path){
+  const r = await fetch(EXC + path, {method, credentials:'include'});
+  let d = null;
+  try{ d = await r.json(); }catch(e){}
+  if(!r.ok) throw new Error(detailOf(d) || ('请求失败 ' + r.status));
+  return d;
+}
+
+function toast(msg, ms){
+  const d = document.createElement('div');
+  d.className = 'toast'; d.textContent = msg; document.body.appendChild(d);
+  setTimeout(() => d.remove(), ms || 2800);
+}
+
+/* 深链或扫码都落这里:
+   · ?exception=<id> 直接看那单
+   · 没带参数就等着扫 —— 现场的用法是「扫一个看一个,连着扫」 */
+function idFromUrl(){
+  return new URLSearchParams(location.search).get('exception');
+}
+
+let current = null;
+
+async function show(id){
+  if(!id) return;
+  $('body').innerHTML = `<div class="empty">加载中…</div>`;
+  try{
+    const v = await req('GET', `/${encodeURIComponent(id)}/brief`);
+    current = v;
+    render(v);
+  }catch(e){
+    // 🔴 现场是「连着扫」:第 3 个扫到误读的码 / 已清理的单会 404,不能让整页
+    // 变成一行死字只能刷新才能继续 —— 必须留出口,让人能接着扫下一个。
+    renderError(e.message);
+  }
+}
+
+/* 🔴 出错(网络失败 / 摄像头打不开)不能是死胡同 —— 组装工连着扫,第 3 个扫错
+   不该断掉整个流程。canRescan=false 只用于「摄像头本身用不了」这几个分支
+   (再点也只会立刻复现同一个错误);其余错误都留「重新扫码」。
+   「去异常台」恒可用,不依赖 current —— 之前查到的单也好,一次都没查到也好,
+   这条路都不该被堵死。 */
+function renderError(msg, opts){
+  opts = opts || {};
+  const canRescan = opts.canRescan !== false;
+  $('body').innerHTML = `
+    <div class="err">${esc(msg)}</div>
+    ${canRescan ? '<button id="scan" class="scan">重新扫码</button>' : ''}
+    <a class="go" id="goCenter" href="#">去异常台</a>`;
+  bindActions();
+}
+
+function render(v){
+  /* 🔴 毛病列全没有要说出来 —— 「少货 + 质量不良」和「少货 + 质量不良 …等」
+     是两个意思。装作列全了,现场会漏掉被截断掉的那个毛病。 */
+  const kinds = (v.kinds && v.kinds.length) ? v.kinds : ['异常'];
+  const headline = kinds.length === 1 ? kinds[0] : '多项异常';
+  const line = kinds.join(' + ') + (v.kinds_truncated ? ' …等' : '');
+  // 🔴 单种毛病且未截断时 line === headline —— 跟标签侧 labels_pdf.py 的
+  // `if kl != kind_headline(kinds)` 同一个判据:不重复画,不然屏上是「质量
+  // 不良 / 质量不良」两行,纸和屏就不一致了(设计原话是「纸和屏一致」)。
+  const detail = (v.exception_detail || '').split('\n')[0];
+  const meta = [v.order_sn, v.reporter_name,
+                (v.reported_at || '').slice(5, 10)].filter(Boolean).join(' · ');
+  $('body').innerHTML = `
+    <div class="head">
+      <div class="eyebrow">异 常 #${esc(v.id)}</div>
+      <div class="headline">${esc(headline)}</div>
+    </div>
+    ${line !== headline ? `<div class="kinds">${esc(line)}</div>` : ''}
+    ${detail ? `<div class="detail">${esc(detail)}</div>` : ''}
+    <div class="row">
+      <div class="sku">
+        <b>${esc(v.sku || '-')}</b>
+        <span>${esc(v.product_name || '')}</span>
+      </div>
+      <div class="qty"><b>${esc(v.quantity_exception)}</b><span>件</span></div>
+    </div>
+    <div class="meta">${esc(meta)}</div>
+    <div class="status">状态 ${esc(v.status || '-')}${v.owner_name ? ' · 负责人 ' + esc(v.owner_name) : ''}</div>
+    <button id="scan" class="scan">扫下一个</button>
+    <a class="go" id="goCenter" href="#">去异常台</a>`;
+  bindActions();          // innerHTML 换过之后按钮是新的,必须重绑
+}
+
+/* 🔴 render() 每次都重写 innerHTML,所以 onclick 必须在**渲染之后**绑。
+   退货处理页踩过这个坑(2026-08-28):render 里先绑后建,TypeError 打断整个
+   render,运费截图和扫码双双静默失效。 */
+function bindActions(){
+  const s = $('scan');
+  if(s) s.onclick = openScanner;
+  const g = $('goCenter');
+  if(g) g.onclick = (e) => {
+    e.preventDefault();
+    // current 可能是 null(还没查到任何一单就出错)—— 这时也不能让链接按了没反应,
+    // 退到异常台首页,总比原地死掉强。
+    // 深链格式必须跟 service.py 通知里那条一致(exception_center/service.py
+    // notify_* 两处:`{base}/#/warehouse-exception/center?id={exc.id}`)——
+    // 参数名是 `id`(exception-center.vue 只读 route.query.id,全仓没有任何
+    // 地方读 `focus`),路径是子路由 `/center`(父路由 `/warehouse-exception`
+    // 靠 redirect 跳过去,query 会在跳转中丢掉)。
+    top.location.href = current
+      ? '/#/warehouse-exception/center?id=' + current.id
+      : '/#/warehouse-exception';
+  };
+}
+
+/* ---------- 扫码:与 return-task.html 同一份做法,只是解出来直接当异常 id 查 ---------- */
+
+let camStream = null, scanning = false, lastTick = 0;
+
+async function openScanner(){
+  await MWScan.warmup();
+  if(MWScan.unavailable()){
+    // 摄像头引擎本身不可用 —— 再点「重新扫码」也只会立刻复现同一个错误,
+    // 所以不给这个按钮;但「去异常台」不该跟着一起被堵死。
+    renderError('这台设备打不开摄像头扫码,请让同事帮忙查一下这张标签的编号。', {canRescan: false});
+    return;
+  }
+
+  const wrap = document.createElement('div');
+  wrap.className = 'scanner';
+  wrap.id = 'scanner';
+  wrap.innerHTML = `
+    <video id="scanVideo" playsinline muted></video>
+    <div class="scan-frame"></div>
+    <div class="scan-hint" id="scanHint">正在启动摄像头…</div>
+    <div class="scan-bottom"><button class="btn" id="btnScanCancel">取消</button></div>`;
+  document.body.appendChild(wrap);
+  $('btnScanCancel').onclick = closeScanner;
+
+  if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)){
+    closeScanner();
+    renderError(window.isSecureContext
+      ? '这个浏览器打不开摄像头,请让同事帮忙查一下这张标签的编号。'
+      : '当前是 HTTP 访问,浏览器禁用了摄像头,请让同事帮忙查一下这张标签的编号。', {canRescan: false});
+    return;
+  }
+
+  const video = $('scanVideo');
+  try{
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode: 'environment', width: {ideal: 1280}}
+    });
+    video.setAttribute('playsinline', '');
+    video.srcObject = camStream;
+    await video.play();
+  }catch(e){
+    closeScanner();
+    renderError('摄像头打开失败,请让同事帮忙查一下这张标签的编号。', {canRescan: false});
+    return;
+  }
+
+  $('scanHint').textContent = '对准异常标签上的二维码';
+  scanning = true;
+  scanLoop(video);
+}
+
+async function scanLoop(video){
+  if(!scanning) return;
+  const now = Date.now();
+  if(now - lastTick >= 180){
+    lastTick = now;
+    const v = await MWScan.decode(video);     // 解不出返回 null,不抛
+    if(v && scanning){ onScanned(v); return; }
+  }
+  requestAnimationFrame(() => scanLoop(video));
+}
+
+/* 🔴 两种码都要认(2026-09-04 标签从 Code 128 换成二维码):
+   1. **新标签**印的是二维码,内容是深链
+      {base}/#/exception-info/index?exception=<id> —— 从里面取那串数字。
+   2. **旧标签**印的是 Code 128,编的就是纯数字 id。这批标签已经打印并贴在货
+      上、现场还在流通,换码之后一张都不会自动消失 —— 扫不动就是把现场的活干
+      断了。(C 子集对奇数位补前导零,扫出来可能是 "0123";前导零原样带走,
+      后端 `exception_id: int` 转一下就是 123。)
+   3. 都不是 → 回空串,调用方给 toast,不能静默。
+
+   🔴 老写法 `String(code).replace(/\D/g,'')` 只对第 2 种成立:扫到网址会把
+   端口号 8443、井号后面路径里的数字全搓进去,拼成一串垃圾数字去查 /brief。 */
+function idFromCode(code){
+  const s = String(code == null ? '' : code).trim();
+  const m = s.match(/[?&]exception=(\d+)/);
+  if(m) return m[1];
+  return /^\d+$/.test(s) ? s : '';
+}
+
+function onScanned(code){
+  scanning = false;
+  navigator.vibrate && navigator.vibrate(60);
+  closeScanner();
+  const id = idFromCode(code);
+  if(!id){
+    // 扫到了东西,但既不是深链也不是纯数字 —— 不是异常标签。之前这里直接
+    // return,屏幕上什么反应都没有,人只能凭经验再扫一次,分不清是没扫上
+    // 还是扫错了码。
+    toast('这个码不是异常标签,请重新对准标签上的二维码');
+    return;
+  }
+  show(id);
+}
+
+function closeScanner(){
+  scanning = false;
+  if(camStream){ camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  const el = $('scanner');
+  if(el) el.remove();
+}
+
+/* warmup 在页面加载就跑,别等到点扫码才开始下 wasm(其它 H5 同款)。
+   没带 ?exception= 时也要能扫 —— 现场用法是「开一次页,连着扫」,
+   所以先渲染一个只有扫码按钮的空态。 */
+MWScan.warmup();
+
+const first = idFromUrl();
+if(first){
+  show(first);
+}else{
+  $('body').innerHTML =
+    `<div class="empty">扫一下贴在货上的异常标签</div>
+     <button id="scan" class="scan">扫码</button>`;
+  bindActions();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+// Local button hierarchy for the clearance workflow, including teleported dialogs.
+.el-table.studio-table.clearance-data-table {
+  --el-table-header-bg-color: var(--surface-sunken);
+  --el-table-header-text-color: var(--ink-strong);
+  --el-table-row-hover-bg-color: color-mix(
+    in srgb,
+    var(--brand-600) 4%,
+    var(--surface-panel)
+  );
+  box-sizing: border-box;
+  border: 1px solid var(--ink-faint);
+  border-radius: var(--radius-control);
+
+  .el-table__header-wrapper th.el-table__cell {
+    background: var(--surface-sunken);
+    border-bottom: 1px solid var(--line-strong);
+  }
+}
+
+.clearance-home .portal-section-card.clearance-work-surface {
+  background: var(--surface-panel);
+  border: 1px solid var(--ink-faint);
+  border-radius: var(--radius-panel);
+
+  > .psc-head {
+    padding: 16px;
+    background: var(--surface-sunken);
+    border-bottom: 1px solid var(--line-strong);
+  }
+}
+
+.clearance-disclosure {
+  margin-block: 16px;
+
+  > summary {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 48px;
+    padding: 12px 16px;
+    list-style: none;
+    cursor: pointer;
+    color: var(--ink-strong);
+    background: var(--surface-sunken);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    font-size: var(--text-reading);
+    font-weight: 600;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+    &:hover {
+      background: var(--surface-inset);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--brand-600);
+      outline-offset: 3px;
+    }
+  }
+
+  .disclosure-count {
+    display: inline-block;
+    margin-inline-start: 12px;
+    color: var(--ink-muted);
+    font-weight: 400;
+  }
+  .disclosure-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .when-open {
+    display: none;
+  }
+  &[open] {
+    > summary {
+      margin-bottom: 12px;
+    }
+    .when-closed {
+      display: none;
+    }
+    .when-open {
+      display: inline;
+    }
+    .disclosure-chevron {
+      transform: rotate(180deg);
+    }
+  }
+  @media (max-width: 640px) {
+    .disclosure-count {
+      display: block;
+      margin-inline-start: 0;
+    }
+  }
+}
+
+:is(.clearance-home, .clearance-process, .clearance-dialog) {
+  // Make editable controls identifiable on the white working surface.
+  .el-input__wrapper,
+  .el-select__wrapper,
+  .el-textarea__inner {
+    --el-input-border-color: var(--ink-faint);
+    --el-input-hover-border-color: var(--ink-muted);
+    --el-input-focus-border-color: var(--brand-600);
+    --el-border-color: var(--ink-faint);
+    --el-border-color-hover: var(--ink-muted);
+    --el-text-color-placeholder: var(--ink-muted);
+    min-height: 36px;
+    background: var(--surface-panel);
+    box-shadow: 0 0 0 1px var(--ink-faint) inset;
+    font-size: var(--text-reading);
+
+    &:hover {
+      box-shadow: 0 0 0 1px var(--ink-muted) inset;
+    }
+    &.is-focus,
+    &.is-focused,
+    &:focus-within {
+      box-shadow: 0 0 0 2px var(--brand-600) inset;
+    }
+  }
+
+  .el-input.is-disabled .el-input__wrapper,
+  .el-select__wrapper.is-disabled,
+  .el-textarea.is-disabled .el-textarea__inner {
+    background: var(--surface-sunken);
+    box-shadow: 0 0 0 1px var(--line) inset;
+  }
+
+  .el-form-item.is-error {
+    .el-input__wrapper,
+    .el-select__wrapper,
+    .el-textarea__inner {
+      box-shadow: 0 0 0 2px var(--danger-ink) inset;
+    }
+  }
+
+  .el-checkbox__inner {
+    width: 18px;
+    height: 18px;
+    border-color: var(--ink-faint);
+    background: var(--surface-panel);
+    &::after {
+      left: 6px;
+      top: 3px;
+    }
+  }
+  .el-checkbox__input.is-checked .el-checkbox__inner,
+  .el-checkbox__input.is-indeterminate .el-checkbox__inner {
+    border-color: var(--brand-600);
+    background: var(--brand-600);
+  }
+  .el-checkbox__input.is-disabled .el-checkbox__inner {
+    border-color: var(--line);
+    background: var(--surface-sunken);
+  }
+  .el-checkbox__input.is-focus .el-checkbox__inner {
+    outline: 2px solid var(--brand-600);
+    outline-offset: 2px;
+  }
+
+  .clearance-row-actions .cell {
+    display: grid;
+    gap: 6px;
+  }
+  .clearance-row-actions .el-button {
+    width: 100%;
+    margin: 0;
+  }
+
+  .el-button:not(.is-text):not(.is-link) {
+    min-height: 36px;
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+
+  .el-button.studio-ghost:not(.is-disabled) {
+    color: var(--brand-700);
+    background: var(--brand-50);
+    border-color: var(--brand-600);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--brand-700);
+      background: var(--brand-100);
+      border-color: var(--brand-700);
+    }
+  }
+
+  .el-button.is-disabled {
+    opacity: 0.6;
+  }
+
+  .el-button:not(.studio-primary):not(.studio-ghost):not(.studio-danger):not(
+      .is-disabled
+    ) {
+    color: var(--ink-strong);
+    background: var(--surface-panel);
+    border-color: var(--line-strong);
+  }
+}

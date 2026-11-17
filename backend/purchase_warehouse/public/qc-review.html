@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#024eba" />
+<title>我的新品确认</title>
+<!-- 门户 token 映射(与 qc-workbench.html / receiving.html 共用一份) -->
+<link rel="stylesheet" href="./portal-tokens.css?v=5" />
+<style>
+  /* 视觉语汇照抄 qc-workbench.html —— 同一条业务线上的两个页面,
+     圆角/字号/色块口径不一致会显得是两个系统。
+     ⚠️ 本页**没有自己的标题栏** —— 标题由门户外壳给(菜单里叫「新品资料确认」)。
+
+     这页跟工作台不一样的地方:运营多半在**电脑上**看(要盯照片里的秤读数),
+     所以最大宽度放到 860px、照片给大图,不照搬 520px 的手机版式。 */
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:var(--text-base, 14px);line-height:1.5}
+  .wrap{padding:14px 14px 60px;max-width:860px;margin:0 auto}
+  .muted{color:var(--ink2)} .small{font-size:var(--text-base, 14px)}
+  .hidden{display:none!important}
+
+  .head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0 14px}
+  .head h1{margin:0;font-size:var(--text-lg, 18px);font-weight:600}
+  .head .n{font-size:var(--text-base, 14px);color:var(--ink2)}
+  html.embedded .wrap{max-width:none;padding:0 0 16px}
+  html.embedded .head h1{display:none}
+  html.embedded .head{margin-top:0}
+
+  .card.hit{outline:2px solid var(--brand);outline-offset:2px}
+  .card{background:var(--card);border:.5px solid var(--line);border-radius:12px;
+    padding:16px;margin-bottom:14px}
+  .card.busy{opacity:.5;pointer-events:none}
+
+  .sku{font-size:var(--text-md, 16px);font-weight:600;letter-spacing:.2px}
+  .sku .badge{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:6px;
+    font-size:var(--text-base, 14px);font-weight:500;background:var(--fill);color:var(--ink2);vertical-align:2px}
+  .pname{font-size:var(--text-base, 14px);color:var(--ink2);margin-top:2px}
+  /* 这一单的负责人:开发人 + PP 负责人(2026-09-29)。两人都收卡、都能在这里确认,先确认的为准 ——
+     卡上写明是谁,所有人都看得到(视觉稿第 4 条按默认:所有人) */
+  .owners{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:var(--text-base, 14px);color:var(--ink2)}
+  .owners b{color:var(--ink);font-weight:600;margin-left:4px}
+  .owners .miss{color:var(--ink3);margin-left:4px}
+
+  /* PO 用等宽 —— 运营要拿它跟采购系统逐字核对,比例字体的 0/O、1/l 会看错 */
+  .po{margin-top:8px;font-size:var(--text-base, 14px);font-family:ui-monospace,Menlo,Consolas,monospace;
+    color:var(--ink2);word-break:break-all}
+
+  .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:10px 16px;margin-top:14px;padding-top:14px;border-top:.5px solid var(--line)}
+  .fact .k{font-size:var(--text-base, 14px);color:var(--ink2)}
+  .fact .v{font-size:var(--text-base, 14px);margin-top:1px}
+  .fact .v.big{font-size:var(--text-md, 16px);font-weight:600}
+
+  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+    gap:12px;margin-top:14px}
+  .shot{border:.5px solid var(--line);border-radius:12px;overflow:hidden;background:var(--fill)}
+  .shot img{display:block;width:100%;aspect-ratio:1;object-fit:cover;cursor:zoom-in}
+  .shot .cap{padding:7px 10px;font-size:var(--text-base, 14px);color:var(--ink2);background:var(--card)}
+  .shot.lack{border-style:dashed}
+  .shot .none{aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+    font-size:var(--text-base, 14px);color:var(--ink3);text-align:center;padding:12px}
+
+  .warn{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:var(--text-base, 14px);
+    background:var(--warn-bg);color:var(--warn)}
+
+  .acts{display:flex;gap:10px;margin-top:16px;padding-top:14px;border-top:.5px solid var(--line)}
+  button{font:inherit;border-radius:10px;border:.5px solid var(--line);background:var(--card);
+    color:var(--ink);min-height:42px;padding:0 18px;cursor:pointer}
+  button.ok{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  button.no{color:var(--danger);border-color:var(--danger)}
+  button:disabled{opacity:.5;cursor:default}
+  textarea{width:100%;font:inherit;padding:10px 12px;border-radius:10px;
+    border:.5px solid var(--line);background:var(--card);color:var(--ink);resize:vertical;min-height:70px}
+
+  .empty{padding:44px 16px;text-align:center;color:var(--ink3);font-size:var(--text-base, 14px);
+    background:var(--card);border:.5px solid var(--line);border-radius:12px}
+  .err{padding:14px;border-radius:10px;background:var(--danger-bg);color:var(--danger);font-size:var(--text-base, 14px)}
+
+  /* 页签:待确认 / 已处理(2026-09-17)。不是两个页面 —— 同一份数据的两个时间方向 */
+  .tabs{display:flex;gap:14px;margin:0 0 14px;border-bottom:.5px solid var(--line)}
+  .tab{font:inherit;font-size:var(--text-base, 14px);background:none;border:0;border-bottom:2px solid transparent;
+    border-radius:0;min-height:38px;padding:0 4px;color:var(--ink2);cursor:pointer}
+  .tab.on{color:var(--ink);font-weight:600;border-bottom-color:var(--brand)}
+  .tab .cnt{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:var(--text-base, 14px);color:var(--ink3);margin-left:5px}
+
+  /* 已处理:一行 = 一次确认动作 */
+  .ev{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:baseline;
+    padding:12px 14px;background:var(--card);border:.5px solid var(--line);border-radius:12px;margin-bottom:8px}
+  .ev .pill{display:inline-block;font-size:var(--text-base, 14px);font-weight:600;padding:1px 8px;border-radius:7px;white-space:nowrap}
+  .ev .pill.ok{background:var(--ok-bg);color:var(--ok)}
+  .ev .pill.no{background:var(--danger-bg);color:var(--danger)}
+  .ev .pill.off{background:var(--warn-bg);color:var(--warn)}
+  .ev .pill.back{background:var(--fill);color:var(--ink2)}
+  .ev .sku{font-size:var(--text-base, 14px)}
+  .ev .when{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:var(--text-base, 14px);color:var(--ink3);white-space:nowrap}
+  .ev .sub{grid-column:2 / span 2;font-size:var(--text-base, 14px);color:var(--ink2)}
+  .ev .why{grid-column:2 / span 2;font-size:var(--text-base, 14px);color:var(--ink);padding:8px 10px;border-radius:8px;background:var(--fill)}
+  .ev .why.no{background:var(--danger-bg);color:var(--danger)}
+  .evday{font-size:var(--text-base, 14px);color:var(--ink3);margin:16px 2px 8px}
+  .evday:first-child{margin-top:0}
+
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;
+    background:rgba(20,20,22,.94);color:#fff;padding:11px 18px;border-radius:10px;
+    font-size:var(--text-base, 14px);max-width:86vw;text-align:center}
+
+  .scope{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px;padding:4px;
+    width:fit-content;background:var(--fill);border-radius:var(--radius-control, 8px)}
+  .scope button{background:none;border-color:transparent;font-size:inherit}
+  .scope button.on{background:var(--card);border-color:var(--line);color:var(--brand-d);font-weight:600}
+  .scope-note{margin:0 0 14px;color:var(--ink2);font-size:var(--text-base, 14px)}
+  .review-rule,.proxy{margin-top:8px;color:var(--ink2);font-size:var(--text-base, 14px)}
+  .proxy{padding:8px 10px;background:var(--fill);border-radius:var(--radius-control, 8px)}
+  .conclusion,.feedback{margin:12px 0;padding:12px;background:var(--fill);color:var(--ink);
+    border-radius:var(--radius-control, 8px);font-size:var(--text-base, 14px);overflow-wrap:anywhere}
+  .conclusion.ok{background:var(--ok-bg);color:var(--ok)}
+  .conclusion.no{background:var(--danger-bg);color:var(--danger)}
+  .sync-state{margin-top:6px;color:var(--ink2)}
+  .conclusion .sync-state{color:inherit}
+  .unit-records{margin-top:14px;border-top:.5px solid var(--line);padding-top:12px}
+  .unit-records summary{cursor:pointer;margin-bottom:10px}
+  .record-link{margin-top:6px;padding:0;min-height:32px;border:0;color:var(--brand-d);background:none}
+  .linked-label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px}
+  .loading{opacity:.6;pointer-events:none}
+  .head,.sku,.owners,.ev .sub{overflow-wrap:anywhere}
+  @media(max-width:540px){
+    .head{align-items:flex-start;flex-direction:column;gap:4px}
+    .ev{grid-template-columns:auto minmax(0,1fr)}
+    .ev .when{grid-column:2;white-space:normal}
+    .ev .sub,.ev .why{grid-column:1 / -1}
+    .shots{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .acts{flex-wrap:wrap}.acts button{flex:1}
+  }
+
+  /* 看图 —— 秤和卷尺的读数在缩略图上根本看不清,必须能点开 */
+  .lb{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.88);
+    display:flex;align-items:center;justify-content:center;padding:20px;cursor:zoom-out}
+  .lb img{max-width:100%;max-height:100%;object-fit:contain}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>我的新品确认</h1>
+    <span class="n" id="n"></span>
+  </div>
+  <div class="scope hidden" id="scopeBar" role="group" aria-label="查看范围">
+    <button class="on" data-scope="mine" aria-pressed="true">我负责的</button>
+    <button data-scope="all" aria-pressed="false">全部</button>
+  </div>
+  <p class="scope-note" id="scopeNote">展示你负责的事项，已处理也包含其他负责人的处理记录。</p>
+  <div id="feedback" class="feedback hidden" role="status" aria-live="polite"></div>
+  <section id="linked" class="hidden" aria-label="当前单据"></section>
+  <div class="tabs" role="tablist">
+    <button class="tab on" role="tab" aria-selected="true" data-view="pending" id="tabPending">待处理<span class="cnt" id="cntPending"></span></button>
+    <button class="tab" role="tab" aria-selected="false" data-view="history" id="tabHistory">已处理</button>
+  </div>
+  <div id="body"><div class="empty">加载中…</div></div>
+  <div id="hist" class="hidden"></div>
+</div>
+
+<!-- 🔴 **这一行漏了整页就是 "Not authenticated"**(2026-08-18 真机测试发现)。
+     auth-helper.js 不是工具库,它**猴补丁 window.fetch**、给 /api/ 请求自动加
+     `Authorization: Bearer <门户 token>`。本页的 req() 与 qc-workbench.html
+     逐字节相同、都依赖那个补丁 —— 补丁没装上,每个请求都不带 token,后端一律 401。
+     后果:新品资料确认页从上线到 2026-08-18 **从没能用过**。
+     有 test_public_pages_that_call_api_load_auth_helper 钉着,别再漏下一个页面。 -->
+<script src="/js/auth-helper.js"></script>
+<script src="/listing-app/local-image.js"></script>
+<script>
+const QC = '/api/purchase-warehouse/qc';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+function toast(msg, ms){
+  const d = document.createElement('div');
+  d.className = 'toast'; d.textContent = msg; document.body.appendChild(d);
+  setTimeout(() => d.remove(), ms || 2800);
+}
+
+/* 🔴 **422 的 detail 是数组,不是字符串。**
+
+   FastAPI 的校验错误长这样:
+     [{loc:["body","sample_photos",1,"SamplePhoto","kind"], msg:"...", input:"dimension"}]
+   直接塞进 toast 会渲染成 `[object Object], [object Object]` —— 现场完全看不出
+   是哪个字段的事,只能来问。2026-08-18 现场就撞到一次(旧照片 kind 被 schema 拒),
+   查了半天才定位到照片上。
+
+   所以**把字段名和原因摊出来**,别给笼统的「填得不对」——
+   那种文案跟 [object Object] 一样没法定位,只是看着像句人话。 */
+function detailOf(d){
+  const t = d && d.detail;
+  if(typeof t === 'string' && t) return t;
+  if(Array.isArray(t) && t.length){
+    return t.slice(0, 3).map(e => {
+      const f = (e.loc || [])
+        .filter(x => typeof x === 'string' && x !== 'body').join('.');
+      return (f ? f + '：' : '') + (e.msg || '格式不对')
+        + (e.input !== undefined ? '（收到 ' + JSON.stringify(e.input) + '）' : '');
+    }).join('；');
+  }
+  return '';
+}
+
+async function req(method, path, body){
+  const opt = {method, credentials:'include'};
+  if(body !== undefined){
+    opt.headers = {'Content-Type':'application/json'};
+    opt.body = JSON.stringify(body);
+  }
+  const r = await fetch(QC + path, opt);
+  let d = null;
+  try{ d = await r.json(); }catch(e){}
+  if(!r.ok) throw new Error(detailOf(d) || ('请求失败 ' + r.status));
+  return d;
+}
+
+/* 三张必备照片,顺序与工作台的槽位一致 —— 运营看到的排布跟质检拍的顺序对得上 */
+/* 2026-08-18 用户定:尺寸图拆两张(长宽 / 高)。顺序与工作台的槽位一致 ——
+   运营看到的排布跟质检拍的顺序对得上。
+   ⚠️ 与 qc/service.py 的 PHOTO_KINDS、qc-workbench.html 的 PHOTO_SLOTS 三处必须同步。 */
+const SLOTS = [
+  {kind:'top',          t:'产品俯视图'},
+  {kind:'dimension_lw', t:'尺寸图·长宽'},
+  {kind:'dimension_h',  t:'尺寸图·高'},
+  {kind:'weight',       t:'称重图'},
+];
+const pUrl  = p => (p && typeof p === 'object') ? p.url : p;
+/* 存量兼容:2026-08-18 之前的 kind 是 'dimension',当时就是「长宽那张」。
+   不折算的话老单元会凭空显示「没拍尺寸图·长宽」,运营以为质检漏拍了。
+   与后端 PHOTO_KIND_ALIASES 同一件事,口径必须一致。 */
+const PKIND_ALIAS = {dimension: 'dimension_lw'};
+const pKind = p => {
+  const k = (p && typeof p === 'object') ? p.kind : null;
+  return k ? (PKIND_ALIAS[k] || k) : null;
+};
+
+function dims(u){
+  const v = [u.length_cm, u.width_cm, u.height_cm];
+  return v.every(x => x != null) ? v.join(' × ') + ' cm' : null;
+}
+
+/* 开发人 = 质检提交那一刻领星上的开发人(product_developer 快照);发版前就在等确认的单没记,写「未记录」。
+   PP 负责人 = 采购计划发起人(plan_creator)。 */
+function owners(u){
+  const who = v => v ? `<b>${esc(v)}</b>` : '<span class="miss">未记录</span>';
+  return `<div class="owners"><span>开发人${who(u.product_developer)}</span>`
+       + `<span>PP 负责人${who(u.plan_creator)}</span></div>`;
+}
+
+function renderUnit(u){
+  const photos = u.sample_photos || [];
+  const extra = photos.filter(p => !pKind(p));
+
+  const shots = SLOTS.map(sl => {
+    const hit = photos.find(p => pKind(p) === sl.kind);
+    return `<div class="shot ${hit ? '' : 'lack'}">
+      ${hit ? `<img src="${esc(localProductImage(pUrl(hit), true))}" alt="${esc(sl.t)}" data-full="${esc(pUrl(hit))}" />`
+            : `<div class="none">没拍 ${esc(sl.t)}</div>`}
+      <div class="cap">${esc(sl.t)}</div>
+    </div>`;
+  }).join('') + extra.map(p =>
+    `<div class="shot"><img src="${esc(localProductImage(pUrl(p), true))}" alt="补充" data-full="${esc(pUrl(p))}" />
+     <div class="cap">补充照片</div></div>`).join('');
+
+  const fact = (k, v, big) => v == null || v === ''
+    ? '' : `<div class="fact"><div class="k">${esc(k)}</div>
+            <div class="v${big ? ' big' : ''}">${esc(v)}</div></div>`;
+
+  const pos = (u.order_sns || []).filter(Boolean);
+  // 缺哪一类照片由后端算好(missing_photo_kinds),前端不重算 —— 两处各算一遍必然会分叉
+  const lack = u.missing_photo_kinds || [];
+
+  const canAct = u.can_review === true && u.status === '待运营确认';
+  const proxy = canViewAll && u.is_mine === false;
+  return `<div class="card" id="u${u.id}">
+    <div class="sku">${esc(u.target_sku)}
+      ${u.kind === 'combo' ? '<span class="badge">组合品</span>' : ''}</div>
+    <div class="pname">${esc(u.target_product_name || '')}</div>
+    ${owners(u)}
+    ${canAct ? '<div class="review-rule">开发人或 PP 负责人任意一人确认即可，先处理的生效。</div>' : renderConclusion(u)}
+    ${canAct && proxy ? '<div class="proxy">管理员代确认：此项由其他负责人负责，操作将记录你的姓名。</div>' : ''}
+    ${pos.length ? `<div class="po">PO ${pos.map(esc).join(' / ')}</div>` : ''}
+    ${u.prev_confirmed ? `<div class="warn">重新确认 · ${esc(u.prev_confirmed)}</div>` : ''}
+
+    <div class="facts">
+      ${fact('包装后尺寸', dims(u) || '未录', true)}
+      ${fact('毛重', u.weight_g != null ? u.weight_g + ' g' : '未录', true)}
+      ${fact('采购计划', u.plan_sn)}
+      ${fact('包材 / 用量', [u.package_material, u.package_material_qty].filter(x => x != null && x !== '').join(' × '))}
+      ${fact('打包方式', u.package_method)}
+      ${fact('打包规格', u.package_spec)}
+      ${fact('等级', u.grade)}
+      ${fact('质检员', u.qc_user_name)}
+      ${fact('质检时间', (u.qc_at || '').slice(0, 16).replace('T', ' '))}
+    </div>
+
+    <div class="shots">${shots}</div>
+    ${lack.length ? `<div class="warn">还缺：${esc(lack.join('、'))}${canAct ? ' —— 可以驳回让质检补拍。' : ''}</div>` : ''}
+    ${u.assembly_note ? `<div class="warn" style="background:var(--fill);color:var(--ink2)">组装说明：${esc(u.assembly_note)}</div>` : ''}
+
+    ${canAct ? `<div class="acts">
+      <button class="ok" data-act="ok" data-id="${u.id}">${proxy ? '管理员代确认通过，录入领星' : '通过，录入领星'}</button>
+      <button class="no"  data-act="no"  data-id="${u.id}">驳回</button>
+    </div>
+    <div class="hidden" id="rj${u.id}" style="margin-top:12px">
+      <label class="small" for="rt${u.id}">驳回原因（必填）</label>
+      <textarea id="rt${u.id}" placeholder="写清楚哪一项不对，质检员会照着原因修改"></textarea>
+      <div class="small muted hidden" id="draft${u.id}">资料已更新，原驳回草稿已保留，请先核对本轮资料。</div>
+      <div class="acts" style="border:0;padding-top:10px;margin-top:0">
+        <button class="no" data-act="no2" data-id="${u.id}">${proxy ? '管理员代确认驳回' : '确认驳回'}</button>
+        <button data-act="cancel" data-id="${u.id}">取消</button>
+      </div>
+    </div>` : ''}
+    ${(u.review_events || []).length ? `<details class="unit-records"><summary>本单确认记录</summary>${u.review_events.map(renderEvent).join('')}</details>` : ''}
+  </div>`;
+}
+
+let units = [];
+let view = 'pending';
+let scope = 'mine';
+let canViewAll = false;
+let pendingTotal = 0;
+let events = null;
+let historyTotal = 0;
+let linkedId = Number(new URLSearchParams(location.search).get('unit')) || null;
+const embedded = new URLSearchParams(location.search).get('embedded') === '1';
+if(embedded){
+  document.documentElement.classList.add('embedded');
+}
+function notifyPendingChange(){
+  if(embedded) document.dispatchEvent(new Event('warehouse-confirmation-updated'));
+}
+let linkedUnit = null;
+let followLinkScope = true;
+let refreshVersion = 0;
+let historyVersion = 0;
+let processing = false;
+const rejectDrafts = new Map();
+
+/* withdraw / reopen(2026-09-24):质检那边的动作 —— 撤回了提交,或确认过又改了尺寸重量、
+   要重新确认。后端 /review/history 按白名单取,老品直接改尺寸重量(spec_edit)不进这一页。 */
+const ACTION_TEXT = {approve: '通过', reject: '驳回', offline_confirm: '运营在系统外确认',
+                     withdraw: '质检撤回', reopen: '质检修改后重新提交'};
+const ACTION_CLS  = {approve: 'ok', reject: 'no', offline_confirm: 'off',
+                     withdraw: 'back', reopen: 'back'};
+const QC_SIDE = {withdraw: 1, reopen: 1};
+
+async function showView(v){
+  view = v;
+  document.querySelectorAll('[data-view]').forEach(b => {
+    const on = b.dataset.view === v;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  $('body').classList.toggle('hidden', v !== 'pending');
+  $('hist').classList.toggle('hidden', v !== 'history');
+  if(v === 'history'){
+    if(events === null) await loadHistory();
+    else renderCount(historyTotal, events.length, '处理记录（最近90天）');
+  }else renderCount(pendingTotal, units.length, '待处理');
+}
+
+const fmtAt = s => (s || '').slice(0, 16).replace('T', ' ');
+
+/* 一行 = 一次确认动作。三态(通过 / 驳回 / 系统外确认)要一眼分得出来:
+   系统外确认那一态的主语是**口头说的那个运营**,代录的质检员是第二句 —— 与飞书卡片
+   `reviewed_card` 的三态同一口径,别把质检员显示成确认人。 */
+function renderEvent(e){
+  const cls = ACTION_CLS[e.action] || '';
+  const who = e.action === 'offline_confirm'
+    ? `${esc(e.offline_by_name || '?')} 口头确认，由质检 ${esc(e.actor_name || '?')} 代录`
+      + (e.offline_note ? `（${esc(e.offline_note)}）` : '')
+    : QC_SIDE[e.action]
+      ? `质检 ${esc(e.actor_name || '?')}`
+      : `${esc(e.actor_name || '?')}${e.via === 'card' ? ' · 在飞书卡片上点的' : ''}`;
+  const sib = e.sibling_of_unit_id
+    ? ` · 同 SKU 连坐（跟着单元 #${esc(e.sibling_of_unit_id)} 一起定的）` : '';
+  const now = e.unit_status ? ` · 现在：${esc(e.unit_status)}` : '';
+  return `<div class="ev">
+    <span class="pill ${cls}">${esc(ACTION_TEXT[e.action] || e.action)}</span>
+    <span class="sku">${esc(e.target_sku || '')}${e.target_product_name
+      ? ` <span class="small muted">${esc(e.target_product_name)}</span>` : ''}</span>
+    <span class="when">${esc(fmtAt(e.at))}</span>
+    <span class="sub">${who} · 采购计划 ${esc(e.plan_sn || '-')} · 单元 #${esc(e.unit_id)}${sib}${now}</span>
+    ${e.reason ? `<div class="why ${cls}">${esc(e.reason)}</div>` : ''}
+    <span class="sub"><button class="record-link" data-unit="${esc(e.unit_id)}">查看本单</button></span>
+  </div>`;
+}
+
+function renderConclusion(u){
+  const when = fmtAt(u.review_at);
+  const who = u.review_user_name || '未记录';
+  let text = '', cls = '';
+  if(u.status === '质检完成'){
+    cls = 'ok';
+    text = u.review_offline_by_name
+      ? `${u.review_offline_by_name} 在系统外确认，由质检 ${who} 代录${u.review_offline_note ? '（' + u.review_offline_note + '）' : ''}`
+      : `已由 ${who} 确认通过`;
+  }else if(u.status === '运营驳回'){
+    cls = 'no'; text = `已由 ${who} 驳回`;
+  }else if(u.status === '挂起') text = '质检已暂停，本轮资料确认已失效';
+  else if(u.status === '已终止') text = '本次质检已结束，无需继续确认';
+  else{
+    const latest = (u.review_events || [])[0];
+    text = latest && latest.action === 'reopen'
+      ? '质检正在修改资料，修改后会重新提交确认'
+      : latest && latest.action === 'withdraw'
+        ? '质检已撤回本轮提交，重新提交后会另行通知'
+        : `当前状态：${u.status || '待核对'}`;
+  }
+  const at = (u.status === '质检完成' || u.status === '运营驳回') && when ? ' · ' + when : '';
+  const sync = u.status === '质检完成' ? syncText(u.lingxing_state) : '';
+  return `<div class="conclusion ${cls}"><strong>${esc(text + at)}</strong>
+    ${u.status === '运营驳回' && u.review_reason ? `<div>驳回原因：${esc(u.review_reason)}</div>` : ''}
+    ${sync ? `<div class="sync-state">${esc(sync)}</div>` : ''}</div>`;
+}
+
+function syncText(state){
+  return {ok:'领星同步成功', pending:'领星同步中', failed:'领星同步失败，请联系质检员重试',
+          skipped:'本单未执行领星同步，请查看质检记录'}[state] || '领星尚未同步';
+}
+
+function renderCount(total, shown, label){
+  $('n').textContent = `共 ${total} 项${label}` + (shown < total ? `，本次显示 ${shown} 项` : '');
+}
+
+function renderScope(){
+  $('scopeBar').classList.toggle('hidden', !canViewAll);
+  document.querySelectorAll('[data-scope]').forEach(b => {
+    const on = b.dataset.scope === scope;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+  });
+  document.querySelector('.head h1').textContent = scope === 'all' ? '全部新品确认' : '我的新品确认';
+  $('scopeNote').textContent = scope === 'all'
+    ? '展示全部负责人的事项，管理员可代确认；这里的数量为全部事项数量。'
+    : '展示你负责的事项，已处理也包含另一位负责人或管理员的处理记录。';
+}
+
+function rememberDrafts(){
+  const editable = linkedUnit && !units.some(u => u.id === linkedUnit.id) ? [...units, linkedUnit] : units;
+  for(const u of editable){
+    const input = $('rt' + u.id), box = $('rj' + u.id);
+    if(input && input.value) rejectDrafts.set(String(u.id), {
+      value: input.value, round: u.review_round, open: box && !box.classList.contains('hidden')
+    });
+  }
+}
+
+function restoreDrafts(){
+  for(const [id, draft] of rejectDrafts){
+    const input = $('rt' + id), box = $('rj' + id), notice = $('draft' + id);
+    if(!input || !box) continue;
+    input.value = draft.value;
+    if(draft.open) box.classList.remove('hidden');
+    const u = units.find(x => String(x.id) === id) || (linkedUnit && String(linkedUnit.id) === id ? linkedUnit : null);
+    if(notice && u) notice.classList.toggle('hidden', draft.round === u.review_round);
+  }
+}
+
+async function loadHistory(){
+  const token = ++historyVersion, requestedScope = scope;
+  $('hist').innerHTML = '<div class="empty">加载中…</div>';
+  let d;
+  try{ d = await req('GET', `/review/history?days=90&scope=${requestedScope}`); }
+  catch(e){
+    if(token === historyVersion && scope === requestedScope) $('hist').innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    return;
+  }
+  if(token !== historyVersion || scope !== requestedScope) return;
+  events = d.events || [];
+  historyTotal = d.total ?? events.length;
+  if(view === 'history') renderCount(historyTotal, events.length, '处理记录（最近90天）');
+  if(!events.length){
+    $('hist').innerHTML = `<div class="empty">最近 90 天${scope === 'all' ? '没有新品确认记录' : '没有你负责的新品确认记录'}。</div>`;
+    return;
+  }
+  let html = '', day = '';
+  for(const e of events){
+    const d0 = (e.at || '').slice(0, 10);
+    if(d0 !== day){ day = d0; html += `<div class="evday">${esc(day)}</div>`; }
+    html += renderEvent(e);
+  }
+  $('hist').innerHTML = html;
+}
+
+async function load({silent = false, checkLinked = true} = {}){
+  rememberDrafts();
+  const token = ++refreshVersion, requestedScope = scope;
+  events = null;
+  historyVersion++;
+  $('body').classList.add('loading');
+  if(!silent) $('body').innerHTML = '<div class="empty">加载中…</div>';
+  try{
+    const d = await req('GET', `/review/pending?scope=${requestedScope}`);
+    if(token !== refreshVersion || scope !== requestedScope) return;
+    units = d.units || [];
+    pendingTotal = d.total ?? units.length;
+    canViewAll = !!d.can_view_all;
+    renderScope();
+    $('cntPending').textContent = pendingTotal ? String(pendingTotal) : '';
+    $('body').innerHTML = units.length ? units.map(renderUnit).join('')
+      : `<div class="empty">${scope === 'all' ? '当前没有待确认的新品资料' : '没有待你确认的新品资料'}。<br />
+         <span class="small">质检提交新品后，会通知产品开发人和 PP 负责人，任意一人确认即可。</span></div>`;
+    restoreDrafts();
+    if(view === 'history') await loadHistory();
+    else renderCount(pendingTotal, units.length, '待处理');
+    if(checkLinked && linkedId) await loadLinked({followScope: followLinkScope});
+  }catch(e){
+    if(token === refreshVersion && scope === requestedScope){
+      units = [];
+      $('body').innerHTML = `<div class="err">${esc(e.message)}<br /><button data-act="refresh">重新加载</button></div>`;
+      $('n').textContent = '加载失败，待处理数量未更新';
+    }
+  }finally{
+    if(token === refreshVersion) $('body').classList.remove('loading');
+  }
+}
+
+async function loadLinked({followScope = false, focus = false} = {}){
+  const id = linkedId, token = refreshVersion;
+  if(!id) return;
+  try{
+    const u = await req('GET', `/review/units/${id}`);
+    if(id !== linkedId || token !== refreshVersion) return;
+    linkedUnit = u;
+    if(followScope && u.can_view_all && !u.is_mine && scope !== 'all'){
+      scope = 'all';
+      await load({silent:true, checkLinked:false});
+      if(id !== linkedId) return;
+    }
+    followLinkScope = false;
+    const inList = units.some(x => x.id === u.id);
+    if(inList && u.status === '待运营确认'){
+      $('linked').innerHTML = '';
+      $('linked').classList.add('hidden');
+      if(focus || followScope){
+        await showView('pending');
+        focusDeepLinked();
+      }
+      return;
+    }
+    $('linked').innerHTML = `<div class="linked-label"><strong>当前单据</strong><button data-act="close-linked">收起本单</button></div>${renderUnit(u)}`;
+    $('linked').classList.remove('hidden');
+    restoreDrafts();
+    if(focus || followScope) $('linked').scrollIntoView({block:'start'});
+  }catch(e){
+    if(id !== linkedId || token !== refreshVersion) return;
+    linkedUnit = null;
+    $('linked').innerHTML = `<div class="err">无法查看当前单据：${esc(e.message)}<br /><button data-act="refresh-linked">重新加载本单</button></div>`;
+    $('linked').classList.remove('hidden');
+  }
+}
+
+async function openLinked(id){
+  rememberDrafts();
+  linkedId = Number(id);
+  linkedUnit = null;
+  await loadLinked({followScope:true, focus:true});
+}
+
+function focusDeepLinked(){
+  const el = linkedId && $('u' + linkedId);
+  if(!el) return;
+  el.scrollIntoView({block:'start'});
+  el.classList.add('hit');
+}
+
+async function changeScope(next){
+  if(processing || !canViewAll || !['mine', 'all'].includes(next) || next === scope) return;
+  rememberDrafts();
+  scope = next;
+  followLinkScope = false;
+  linkedId = null; linkedUnit = null;
+  $('linked').innerHTML = ''; $('linked').classList.add('hidden');
+  await load();
+}
+
+/* 这一单在页面上的送审轮次(/review/pending 给的 review_round),确认时原样交回(2026-09-24)。
+   质检撤回又重新提交过 → 后端对不上、拒 —— 页面上这份数据已经不是运营要批的那份。 */
+function roundOf(id){
+  const u = units.find(x => String(x.id) === String(id)) || (linkedUnit && String(linkedUnit.id) === String(id) ? linkedUnit : null);
+  return (u && u.review_round) || null;
+}
+
+/* 通过 → 录领星,是**两个动作**:review 落状态,push-lingxing 才是真的写。
+   分开的理由:两者失败的原因完全不同(一个是状态机、一个是外部接口),
+   合成一个「通过」按钮的话,领星超时会显示成「确认失败」,运营会以为自己没点成。
+   ⚠️ 唯一例外:「修改后重新确认」那一轮(拍板 40),后端在 review 里自己挂了后台强制回写,
+      回 `lingxing: {pending: true}` —— 这时不再调 push-lingxing(那条会被同 SKU 去重吞掉)。 */
+function notificationText(r){
+  const qc = r && r.notified ? '质检通知已生成，后台发送' : '通知没发出去，请联系质检员';
+  return qc + (r && r.result_notice_count > 0 ? '；已生成其他负责人的结果通知' : '');
+}
+
+function showFeedback(text){
+  $('feedback').textContent = text;
+  $('feedback').classList.remove('hidden');
+}
+
+function clearDraft(id){
+  rejectDrafts.delete(String(id));
+  const input = $('rt' + id);
+  if(input) input.value = '';
+}
+
+async function approve(id, btn){
+  if(processing) return;
+  processing = true;
+  const card = $('u' + id);
+  if(card) card.classList.add('busy');
+  try{
+    let r;
+    try{
+      r = await req('POST', `/units/${id}/review`, {approve:true, reason:null, round:roundOf(id)});
+    }catch(e){
+      toast(e.message, 5000);
+      await load({silent:true});
+      return;
+    }
+    notifyPendingChange();
+    let lx = r && r.lingxing;
+    if(!lx){
+      try{ lx = await req('POST', `/units/${id}/push-lingxing`); }
+      catch(e){ lx = {ok:false, msg:e.message}; }
+    }
+    const result = lx && lx.pending ? '已通过，尺寸毛重已交由后台写入领星'
+      : lx && lx.ok ? '已通过，尺寸毛重已写入领星'
+      : '已通过，但领星回写失败：' + ((lx && lx.msg) || '结果未确认') + '，请联系质检员重试';
+    showFeedback(result + '。' + notificationText(r));
+    toast(result + '。' + notificationText(r), 6000);
+    clearDraft(id);
+    linkedId = Number(id);
+    followLinkScope = false;
+    await load({silent:true});
+  }finally{
+    processing = false;
+    if(card) card.classList.remove('busy');
+  }
+}
+
+async function reject(id){
+  if(processing) return;
+  const input = $('rt' + id);
+  const txt = (input && input.value || '').trim();
+  if(!txt){ toast('驳回必须写原因，请说明需要修改的资料'); return; }
+  processing = true;
+  const card = $('u' + id);
+  if(card) card.classList.add('busy');
+  try{
+    const r = await req('POST', `/units/${id}/review`, {approve:false, reason:txt, round:roundOf(id)});
+    notifyPendingChange();
+    const result = '已驳回。' + notificationText(r);
+    showFeedback(result); toast(result, 6000);
+    clearDraft(id);
+    linkedId = Number(id);
+    followLinkScope = false;
+    await load({silent:true});
+  }catch(e){
+    rememberDrafts();
+    toast(e.message, 5000);
+  }finally{
+    processing = false;
+    if(card) card.classList.remove('busy');
+  }
+}
+
+document.addEventListener('click', e => {
+  if(processing) return;
+  const range = e.target.closest && e.target.closest('[data-scope]');
+  if(range){ changeScope(range.dataset.scope); return; }
+  const tab = e.target.closest && e.target.closest('[data-view]');
+  if(tab){ showView(tab.dataset.view); return; }
+  const record = e.target.closest && e.target.closest('[data-unit]');
+  if(record){ openLinked(record.dataset.unit); return; }
+  const full = e.target.dataset && e.target.dataset.full;
+  if(full){
+    const lb = document.createElement('div');
+    lb.className = 'lb';
+    lb.innerHTML = `<img src="${esc(localProductImage(full))}" alt="样品照片大图" />`;
+    lb.onclick = () => lb.remove();
+    document.body.appendChild(lb);
+    return;
+  }
+  const action = e.target.closest && e.target.closest('[data-act]');
+  const act = action && action.dataset.act;
+  if(!act) return;
+  const id = action.dataset.id;
+  if(act === 'ok') approve(id, action);
+  if(act === 'no') $('rj' + id).classList.remove('hidden');
+  if(act === 'cancel') $('rj' + id).classList.add('hidden');
+  if(act === 'no2') reject(id);
+  if(act === 'refresh') load();
+  if(act === 'refresh-linked') loadLinked({focus:true});
+  if(act === 'close-linked'){
+    linkedId = null; linkedUnit = null;
+    $('linked').innerHTML = ''; $('linked').classList.add('hidden');
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if(!document.hidden && !processing) load({silent:true});
+});
+document.addEventListener('warehouse-confirmation-activate', () => {
+  if(!processing) load({silent:true});
+});
+
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Only generated local test credentials; never tracked or built"
+paths = ['''(^|/)\.local-test/''']

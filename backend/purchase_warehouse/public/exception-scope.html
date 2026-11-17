@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>异常处理范围与本轮实物核对</title>
+<link rel="stylesheet" href="./portal-tokens.css?v=5">
+<link rel="stylesheet" href="./exception-qc.css">
+<link rel="stylesheet" href="./exception-scope.css">
+<script src="/js/auth-helper.js" defer></script>
+<script src="./exception-scope.js" defer></script>
+</head>
+<body><main>
+<header><a id="backLink" href="./qc-workbench.html">‹ 返回质检工作台</a><h1>异常处理范围与本轮实物核对</h1></header>
+<div id="pageMessage" class="notice" role="status" aria-live="polite">正在读取原异常与本轮实物…</div>
+<div class="actions"><button type="button" id="reload">重新读取</button></div>
+<section id="scopeSection" hidden>
+  <h2 id="scopeTitle">本轮实物处理范围</h2>
+  <p id="scopeHint" class="hint"></p>
+  <div id="scopeRows"></div>
+</section>
+<section id="opinionScopeSection" hidden>
+  <h2>处理意见对应的来货</h2>
+  <p class="hint">同一PO、同一SKU分批来货时，按实际来货核对每条意见的数量。原意见与实际结果保留，不自动猜哪一箱。</p>
+  <div id="opinionScopeRows"></div>
+</section>
+<section id="roundSection" hidden>
+  <h2 id="roundTitle"></h2><p class="hint">逐箱逐项核对当前这轮实物。这里收尾的是本轮质检，退货、报废和补发仍在原异常单办理。</p>
+  <div id="roundRows"></div>
+  <h3>原异常处理意见</h3><div id="opinions"></div>
+  <div id="blocked" class="notice"></div>
+  <div id="confirmControls" hidden>
+    <label class="scope-check"><input type="checkbox" id="confirmAll">已核对以上全部箱和货品，原退货／报废意见覆盖本轮全部实物</label>
+    <button type="button" class="primary" id="confirmRound" disabled>保存本轮实物核对</button>
+  </div>
+  <div id="restoreControls" hidden>
+    <label class="scope-check"><input type="checkbox" id="restoreAll">已核对原货仍在场，需要恢复原货继续质检</label>
+    <button type="button" id="restoreRound" disabled>恢复原货继续质检</button>
+  </div>
+  <div class="actions" id="nextActions"></div>
+</section>
+<section id="historySection" hidden><details><summary>原记录与更正轨迹</summary><div id="history"></div></details></section>
+<div id="operationMessage" class="notice" role="status" aria-live="polite" hidden></div>
+<div id="pendingActions" class="actions" hidden>
+  <button type="button" id="checkPending">核对上次结果</button>
+  <button type="button" id="retryPending">按原内容重试</button>
+</div>
+</main></body></html>

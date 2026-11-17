@@ -1,0 +1,1 @@
+"""Approval platform package."""

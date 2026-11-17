@@ -1,0 +1,3541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>运营产品看板</title>
+  <script src="/listing-app/local-image.js?v=20261102"></script>
+  <script src="/js/auth-helper.js"></script>
+  <script src="/js/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --panel: #ffffff;
+      --ink: #111827;
+      --muted: #667085;
+      --line: #d9e1ec;
+      --line-soft: #edf1f6;
+      --blue: #2563eb;
+      --green: #059669;
+      --amber: #b7791f;
+      --red: #dc2626;
+      --teal: #0f766e;
+      --slate: #334155;
+      --shadow: 0 14px 34px rgba(15, 23, 42, .10);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Microsoft YaHei", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 13px;
+    }
+
+    select,
+    input,
+    button,
+    textarea {
+      font: inherit;
+    }
+
+    .page {
+      max-width: 1880px;
+      margin: 0 auto;
+      padding: 16px 18px 34px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 23px;
+      line-height: 1.2;
+      font-weight: 900;
+      letter-spacing: 0;
+    }
+
+    .header-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      min-width: 0;
+    }
+
+    .meta-pill,
+    .grade-pill,
+    .risk-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 24px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+
+    .filter-panel,
+    .table-panel,
+    .drawer {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .filter-panel {
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .view-tabs {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+      width: fit-content;
+      margin: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 3px;
+    }
+
+    .view-tab {
+      height: 30px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      padding: 0 14px;
+      color: #475467;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .view-tab.active {
+      background: #2563eb;
+      color: #fff;
+    }
+
+    .tab-view[hidden] {
+      display: none !important;
+    }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(150px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+
+    .field {
+      display: grid;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .field.wide {
+      grid-column: span 2;
+    }
+
+    .field label {
+      color: #475467;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    select,
+    input {
+      width: 100%;
+      height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fff;
+      color: #263242;
+      outline: none;
+      padding: 0 10px;
+    }
+
+    .range-field {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .kpi {
+      min-height: 92px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .kpi .label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .kpi .value {
+      margin-top: 8px;
+      color: #111827;
+      font-size: 25px;
+      line-height: 1.1;
+      font-weight: 950;
+    }
+
+    .kpi .hint {
+      margin-top: 8px;
+      color: #667085;
+      font-size: 12px;
+    }
+
+    .kpi.red { border-top: 3px solid var(--red); }
+    .kpi.amber { border-top: 3px solid var(--amber); }
+    .kpi.blue { border-top: 3px solid var(--blue); }
+    .kpi.green { border-top: 3px solid var(--green); }
+    .kpi.teal { border-top: 3px solid var(--teal); }
+    .kpi.slate { border-top: 3px solid var(--slate); }
+
+    .stockout-chart-panel {
+      margin-bottom: 12px;
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .stockout-chart-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .stockout-chart-title {
+      font-size: 15px;
+      font-weight: 950;
+    }
+
+    .stockout-chart-sub {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .stockout-chart-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 7px;
+    }
+
+    .stockout-chart-metric {
+      min-width: 92px;
+      border: 1px solid var(--line-soft);
+      border-radius: 7px;
+      background: #fbfdff;
+      padding: 7px 9px;
+    }
+
+    .stockout-chart-metric span {
+      display: block;
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .stockout-chart-metric b {
+      display: block;
+      margin-top: 2px;
+      color: #111827;
+      font-size: 18px;
+      line-height: 1.1;
+      font-weight: 950;
+    }
+
+    .stockout-chart-metric.good {
+      border-color: #86efac;
+      background: #f0fdf4;
+    }
+
+    .stockout-chart-metric.good b { color: #16a34a; }
+
+    .stockout-chart-metric.bad {
+      border-color: #fca5a5;
+      background: #fef2f2;
+    }
+
+    .stockout-chart-metric.bad b { color: #dc2626; }
+
+    .stockout-chart-metric.bad-strong { border-color: #fca5a5; background: #fef2f2; }
+    .stockout-chart-metric.bad-strong b { color: #dc2626; }
+
+    .stockout-drill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px 2px;
+    }
+
+    .stockout-drill .drill-label { font-size: 13px; font-weight: 800; color: #64748b; }
+
+    .drill-btn {
+      padding: 7px 14px;
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      background: #fff;
+      color: #1f2937;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: border-color .12s, background .12s, box-shadow .12s;
+    }
+
+    .drill-btn:hover { border-color: var(--brand-600, #2563eb); color: var(--brand-600, #2563eb); }
+    .drill-btn.drill-danger:hover { border-color: #dc2626; color: #dc2626; }
+    .drill-btn.active { background: #eff6ff; border-color: #2563eb; color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,.14); }
+    .drill-btn.drill-danger.active { background: #fef2f2; border-color: #dc2626; color: #dc2626; box-shadow: 0 0 0 2px rgba(220,38,38,.16); }
+    .drill-btn.drill-clear { color: #64748b; }
+
+    .stockout-chart-body {
+      height: 330px;
+      padding: 8px 10px 12px;
+    }
+
+    .table-panel {
+      overflow: hidden;
+    }
+
+    .table-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .table-title {
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .table-sub {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .table-wrap {
+      max-height: calc(100vh - 360px);
+      min-height: 380px;
+      overflow: auto;
+      background: #fff;
+    }
+
+    .table-pager {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--line-soft);
+      background: #fbfdff;
+      font-size: 13.5px;
+      color: #475467;
+      font-weight: 700;
+      flex-wrap: wrap;
+    }
+
+    .table-pager .pager-info { margin-right: auto; color: #64748b; }
+
+    .table-pager button {
+      min-width: 60px;
+      padding: 6px 12px;
+      border: 1px solid var(--line-soft);
+      border-radius: 7px;
+      background: #fff;
+      color: #1f2937;
+      font-weight: 800;
+      font-size: 13.5px;
+      cursor: pointer;
+    }
+
+    .table-pager button:disabled { opacity: .45; cursor: default; }
+    .table-pager button:not(:disabled):hover { border-color: var(--brand-600, #2563eb); color: var(--brand-600, #2563eb); }
+
+    .table-pager input.pager-jump {
+      width: 56px;
+      padding: 6px 8px;
+      border: 1px solid var(--line-soft);
+      border-radius: 7px;
+      font-size: 13.5px;
+      text-align: center;
+    }
+
+    table {
+      width: 100%;
+      min-width: 1780px;
+      border-collapse: separate;
+      border-spacing: 0;
+      table-layout: fixed;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--line-soft);
+      padding: 8px 9px;
+      text-align: left;
+      vertical-align: middle;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f8fafc;
+      color: #475467;
+      font-size: 12px;
+      font-weight: 900;
+      border-bottom: 1px solid var(--line);
+    }
+
+    tbody tr {
+      transition: background .12s ease;
+      cursor: default;
+    }
+
+    tbody tr:hover {
+      background: #f8fbff;
+    }
+
+    .col-image { width: 72px; text-align: center; }
+    .col-grade { width: 64px; }
+    .col-operator { width: 82px; }
+    .col-shop { width: 92px; }
+    .col-asin { width: 112px; }
+    .col-sku { width: 148px; }
+    .col-local-sku { width: 130px; }
+    .col-name { width: 230px; }
+    .col-price { width: 82px; }
+    .col-flag { width: 68px; }
+
+    .seasonal-badge {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 6px;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: help;
+    }
+    .col-sales { width: 108px; }
+    .col-rate { width: 112px; }
+    .col-rate-source { width: 118px; }
+    .col-rate-window { width: 92px; }
+    .col-num { width: 76px; }
+    .col-days { width: 96px; }
+    .col-method { width: 132px; }
+    .col-suggest { width: 82px; }
+    .col-channel-stock { width: 126px; }
+    .col-date-flow { width: 118px; }
+    .col-operator-advice { width: 130px; }
+    .col-after-days { width: 132px; }
+    .col-weight { width: 82px; }
+    .col-margin-source { width: 132px; }
+    .col-profit { width: 100px; }
+
+    .decision-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .decision-panel {
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .decision-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .decision-title {
+      font-size: 15px;
+      font-weight: 950;
+    }
+
+    .decision-sub {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .stage-grid { padding: 0; }
+
+    .grade-rules {
+      display: grid;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, #fbfdff 0%, #fff 100%);
+    }
+
+    .grade-rules-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .grade-rules-title {
+      color: #0f172a;
+      font-size: 14px;
+      font-weight: 950;
+    }
+
+    .grade-rules-note {
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .grade-rules-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .grade-rule-card {
+      min-width: 0;
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      background: #fff;
+      padding: 9px 10px;
+    }
+
+    .grade-rule-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .grade-rule-text {
+      color: #334155;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.45;
+    }
+
+    .grade-rule-method {
+      color: #2563eb;
+      font-size: 12px;
+      font-weight: 950;
+    }
+
+    .review-panel {
+      margin-top: 12px;
+      overflow: hidden;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .review-list {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+    }
+
+    .review-card {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr 1fr auto;
+      gap: 10px;
+      align-items: center;
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      background: #fbfdff;
+      padding: 10px 12px;
+    }
+
+    .review-title {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .review-main {
+      overflow: hidden;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 950;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .review-sub,
+    .review-metric {
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.45;
+    }
+
+    .review-metric strong {
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 950;
+    }
+
+    .review-note {
+      overflow: hidden;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 800;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .review-status {
+      min-width: 76px;
+      justify-self: end;
+      text-align: right;
+    }
+
+    .review-status strong {
+      display: block;
+      color: #dc2626;
+      font-size: 13px;
+      font-weight: 950;
+    }
+
+    .review-status.waiting strong { color: #2563eb; }
+
+    .review-empty {
+      padding: 16px;
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .stage-table-wrap {
+      max-height: calc(100vh - 310px);
+      min-height: 520px;
+      overflow: auto;
+      background: #fff;
+    }
+
+    .stage-table {
+      width: 100%;
+      min-width: 1280px;
+      table-layout: fixed;
+    }
+
+    .stage-table th {
+      position: sticky;
+      top: 47px;
+      z-index: 2;
+      background: #f8fafc;
+    }
+
+    .stage-table tbody tr:hover { background: #f8fbff; }
+
+    .stage-bulk-bar {
+      position: sticky;
+      top: 0;
+      z-index: 4;
+      display: grid;
+      grid-template-columns: auto 90px 118px minmax(160px, 1fr) auto auto auto;
+      gap: 6px;
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+      padding: 8px 10px;
+    }
+
+    .stage-bulk-meta {
+      color: #475467;
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .stage-bulk-meta strong { color: #1d4ed8; }
+
+    .stage-bulk-button {
+      height: 30px;
+      border: 1px solid #bfdbfe;
+      border-radius: 7px;
+      background: #eff6ff;
+      padding: 0 10px;
+      color: #1d4ed8;
+      font-size: 12px;
+      font-weight: 950;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .stage-bulk-button.hot {
+      border-color: #fed7aa;
+      background: #fff7ed;
+      color: #c2410c;
+    }
+
+    .stage-bulk-button:disabled {
+      border-color: #e2e8f0;
+      background: #f8fafc;
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    .stage-col-check { width: 34px; text-align: center; }
+    .stage-col-image { width: 56px; text-align: center; }
+    .stage-col-stage { width: 56px; }
+    .stage-col-change { width: 94px; }
+    .stage-col-sku { width: 150px; }
+    .stage-col-name { width: 210px; }
+    .stage-col-date { width: 106px; }
+    .stage-col-sales { width: 92px; }
+    .stage-col-num { width: 56px; text-align: right; }
+    .stage-col-stock { width: 104px; }
+    .stage-col-suggest { width: 108px; }
+    .stage-col-action { width: 208px; }
+    .stage-col-advice { width: 224px; }
+
+    .stage-change-note {
+      display: inline-flex;
+      max-width: 82px;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1px;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      background: #eff6ff;
+      padding: 3px 6px;
+      color: #1d4ed8;
+      font-size: 12px;
+      line-height: 1.2;
+      font-weight: 900;
+      white-space: normal;
+      vertical-align: middle;
+    }
+
+    .stage-change-date {
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .stage-change-note.empty {
+      border-color: transparent;
+      background: transparent;
+      padding: 0;
+      color: #94a3b8;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .stage-badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 950;
+      white-space: nowrap;
+    }
+
+    .stage-badge.new { background: #ecfeff; color: #0369a1; }
+    .stage-badge.growth { background: #ecfdf5; color: #047857; }
+    .stage-badge.stable { background: #eff6ff; color: #1d4ed8; }
+    .stage-badge.old { background: #fff7ed; color: #b45309; }
+    .stage-badge.missing { background: #fff1f2; color: #be123c; }
+
+    .stage-sku-main,
+    .stage-name-main {
+      display: block;
+      overflow: hidden;
+      color: #111827;
+      font-weight: 950;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stage-name-main { font-size: 13px; }
+
+    .stage-sub {
+      display: block;
+      overflow: hidden;
+      margin-top: 3px;
+      color: #667085;
+      font-size: 12px;
+      font-weight: 800;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stage-sales-stack {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .stage-reason {
+      overflow: hidden;
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.45;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stage-action-row {
+      display: grid;
+      grid-template-columns: 84px 116px;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .stage-advice-row {
+      display: grid;
+      grid-template-columns: minmax(90px, 1fr) auto auto;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .stage-control {
+      width: 100%;
+      min-width: 0;
+      height: 30px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #fff;
+      padding: 0 6px;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .stage-note {
+      font-weight: 700;
+    }
+
+    .stage-save {
+      height: 30px;
+      border: 1px solid #bfdbfe;
+      border-radius: 7px;
+      background: #eff6ff;
+      padding: 0 7px;
+      color: #1d4ed8;
+      font-size: 12px;
+      font-weight: 950;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .stage-save.saved {
+      border-color: #bbf7d0;
+      background: #f0fdf4;
+      color: #047857;
+    }
+
+    .stage-save.error {
+      border-color: #fecaca;
+      background: #fff1f2;
+      color: #b91c1c;
+    }
+
+    .stage-save:disabled {
+      border-color: #e2e8f0;
+      background: #f8fafc;
+      color: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    .stage-history {
+      height: 30px;
+      border: 1px solid #c7d2fe;
+      border-radius: 7px;
+      background: #eef2ff;
+      padding: 0 7px;
+      color: #1d4ed8;
+      font-size: 12px;
+      font-weight: 950;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .stage-recorded {
+      color: #059669;
+      font-weight: 950;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .stage-edit {
+      height: 30px;
+      border: 1px solid #d1d5db;
+      border-radius: 7px;
+      background: #f9fafb;
+      padding: 0 7px;
+      color: #374151;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .stage-pager {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 6px 2px;
+      font-size: 13px;
+      color: #475569;
+    }
+
+    .stage-pager button {
+      height: 28px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      padding: 0 10px;
+      color: #1d4ed8;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .stage-pager button:disabled {
+      opacity: .45;
+      cursor: default;
+      color: #94a3b8;
+    }
+
+    .stage-history:disabled {
+      cursor: default;
+      opacity: .55;
+    }
+
+    .action-popover {
+      position: fixed;
+      z-index: 80;
+      width: 360px;
+      max-width: calc(100vw - 24px);
+      max-height: 320px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, .18);
+      padding: 10px;
+    }
+
+    .action-popover[hidden] {
+      display: none;
+    }
+
+    .action-popover-title {
+      margin-bottom: 8px;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 950;
+    }
+
+    .action-popover-row {
+      border-top: 1px solid var(--line-soft);
+      padding: 8px 0;
+      white-space: normal;
+    }
+
+    .action-popover-row:first-of-type {
+      border-top: 0;
+    }
+
+    .action-popover-main {
+      color: #111827;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .action-popover-sub {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .small-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 22px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      padding: 2px 7px;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .small-pill.hot {
+      border-color: #fed7aa;
+      background: #fff7ed;
+      color: #9a3412;
+    }
+
+    .report-body {
+      display: grid;
+      gap: 10px;
+      padding: 12px;
+    }
+
+    .report-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      background: #fbfdff;
+      padding: 10px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .report-row strong {
+      display: block;
+      color: #111827;
+      font-size: 13px;
+      font-weight: 950;
+    }
+
+    .grade-pill {
+      min-width: 36px;
+      border-color: #cbd5e1;
+      background: #f8fafc;
+      font-weight: 900;
+    }
+
+    .grade-new { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+    .grade-b { border-color: #bbf7d0; background: #f0fdf4; color: #047857; }
+    .grade-c { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+    .grade-d { border-color: #fecaca; background: #fff1f2; color: #b91c1c; }
+
+    .channel-stock-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .channel-stock-item {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+      min-height: 20px;
+      padding: 2px 7px;
+      border: 1px solid #dbeafe;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1e3a8a;
+      font-size: 12px;
+      font-weight: 900;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .channel-stock-stack.buy .channel-stock-item {
+      border-color: #fed7aa;
+      background: #fff7ed;
+      color: #9a3412;
+    }
+
+    .channel-stock-item em {
+      font-style: normal;
+      color: #64748b;
+      font-weight: 800;
+    }
+
+    .channel-stock-empty {
+      color: #cbd5e1;
+      font-weight: 800;
+    }
+
+    .date-flow-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      line-height: 1.25;
+      white-space: normal;
+    }
+
+    .date-flow-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      color: #334155;
+      font-weight: 850;
+    }
+
+    .date-flow-item em {
+      min-width: 24px;
+      font-style: normal;
+      color: #64748b;
+      font-weight: 800;
+    }
+
+    .date-flow-empty {
+      color: #cbd5e1;
+      font-weight: 800;
+    }
+
+    .name-main {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 900;
+    }
+
+    .name-sub {
+      display: block;
+      margin-top: 2px;
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 11px;
+      text-overflow: ellipsis;
+    }
+
+    .sales-stack {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      font-size: 12px;
+    }
+
+    .sales-chip {
+      border: 1px solid transparent;
+      border-radius: 5px;
+      padding: 3px 4px;
+      text-align: center;
+      font-weight: 900;
+    }
+
+    .sales-7 { border-color: #bae6fd; background: #e0f2fe; color: #075985; }
+    .sales-14 { border-color: #bbf7d0; background: #f0fdf4; color: #047857; }
+    .sales-30 { border-color: #fed7aa; background: #fff7ed; color: #c2410c; }
+    .sales-zero { border-color: #e2e8f0; background: #f8fafc; color: #94a3b8; }
+
+    .risk-pill,
+    .stock-days-pill {
+      min-width: 64px;
+      font-weight: 900;
+    }
+
+    .stock-days-pill {
+      display: inline-grid;
+      grid-template-columns: 1fr;
+      align-items: center;
+      justify-items: center;
+      gap: 1px;
+      width: 82px;
+      min-height: 32px;
+      border: 1px solid;
+      border-radius: 7px;
+      padding: 3px 5px;
+      line-height: 1.05;
+    }
+
+    .stock-days-pill strong {
+      font-size: 12px;
+      font-weight: 950;
+    }
+
+    .stock-days-pill em {
+      font-style: normal;
+      font-size: 10px;
+      font-weight: 900;
+    }
+
+    .risk-red { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
+    .risk-hot { border-color: #fed7aa; background: #fff7ed; color: #c2410c; }
+    .risk-amber { border-color: #fde68a; background: #fffbeb; color: #92400e; }
+    .risk-blue { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
+    .risk-green { border-color: #bbf7d0; background: #f0fdf4; color: #047857; }
+    .risk-neutral { border-color: #e2e8f0; background: #f8fafc; color: #64748b; }
+
+    .method-tag {
+      display: inline-flex;
+      max-width: 120px;
+      border-radius: 6px;
+      background: #eef2f7;
+      padding: 4px 7px;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 900;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .qty-good { color: #047857; font-weight: 900; }
+    .qty-warn { color: #b45309; font-weight: 900; }
+    .qty-bad { color: #b91c1c; font-weight: 900; }
+    .muted { color: var(--muted); }
+
+    .thumb-link,
+    .image-fallback {
+      width: 44px;
+      height: 44px;
+      margin: 0 auto;
+      border-radius: 6px;
+    }
+
+    .thumb-link {
+      display: block;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+    }
+
+    .product-thumb {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .image-fallback {
+      display: grid;
+      place-items: center;
+      border: 1px dashed #cbd5e1;
+      background: #f8fafc;
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .edit-input {
+      width: 100%;
+      height: 30px;
+      border-radius: 6px;
+      padding: 0 7px;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .edit-input:focus {
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, .12);
+    }
+
+    .suggest-input {
+      border-color: #93c5fd;
+      background: #eff6ff;
+      color: #1d4ed8;
+      text-align: center;
+    }
+
+    .operator-input {
+      border-color: #f59e0b;
+      background: #fffbeb;
+      color: #92400e;
+    }
+
+    .suggest-total-box {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 30px;
+      border: 1px solid #86efac;
+      border-radius: 6px;
+      background: #f0fdf4;
+      color: #047857;
+      font-weight: 950;
+    }
+
+    .save-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-left: 5px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      vertical-align: middle;
+    }
+
+    .save-dot.saving { background: #f59e0b; }
+    .save-dot.saved { background: #22c55e; }
+    .save-dot.error { background: #ef4444; }
+
+    .empty {
+      padding: 28px;
+      color: var(--muted);
+      text-align: center;
+      font-weight: 800;
+    }
+
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 18;
+      display: none;
+      background: rgba(15, 23, 42, .24);
+    }
+
+    .drawer-backdrop.open {
+      display: block;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 19;
+      width: 430px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow);
+      transform: translateX(calc(100% + 24px));
+      transition: transform .18s ease;
+    }
+
+    .drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .drawer-title {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.35;
+      font-weight: 950;
+    }
+
+    .drawer-sub {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .drawer-close {
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fff;
+      color: #334155;
+      font-weight: 900;
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow: auto;
+      padding: 14px 15px 18px;
+    }
+
+    .section {
+      border-top: 1px solid var(--line-soft);
+      padding-top: 13px;
+      margin-top: 13px;
+    }
+
+    .section:first-child {
+      border-top: 0;
+      padding-top: 0;
+      margin-top: 0;
+    }
+
+    .section h3 {
+      margin: 0 0 9px;
+      font-size: 13px;
+      font-weight: 950;
+    }
+
+    .fact-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .drawer-product {
+      display: grid;
+      grid-template-columns: 86px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .drawer-product-image,
+    .drawer-product-empty {
+      width: 86px;
+      aspect-ratio: 1;
+      border-radius: 8px;
+    }
+
+    .drawer-product-image {
+      border: 1px solid var(--line);
+      object-fit: cover;
+      background: #f8fafc;
+    }
+
+    .drawer-product-empty {
+      display: grid;
+      place-items: center;
+      border: 1px dashed #cbd5e1;
+      background: #f8fafc;
+      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .fact {
+      border: 1px solid var(--line-soft);
+      border-radius: 7px;
+      padding: 8px;
+      background: #fbfdff;
+    }
+
+    .fact .k {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .fact .v {
+      margin-top: 5px;
+      font-size: 15px;
+      font-weight: 950;
+    }
+
+    .bars {
+      display: grid;
+      gap: 8px;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 74px 1fr 46px;
+      align-items: center;
+      gap: 8px;
+      color: #475467;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .bar {
+      height: 9px;
+      border-radius: 999px;
+      background: #e5e7eb;
+      overflow: hidden;
+    }
+
+    .bar span {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .bar-fba { background: #2563eb; }
+    .bar-local { background: #0f766e; }
+    .bar-buying { background: #b7791f; }
+    .bar-transit { background: #64748b; }
+
+    .trend-bars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      align-items: end;
+      gap: 10px;
+      height: 108px;
+      padding: 8px 4px 0;
+      border: 1px solid var(--line-soft);
+      border-radius: 8px;
+      background: #fbfdff;
+    }
+
+    .trend-item {
+      display: grid;
+      align-content: end;
+      gap: 6px;
+      min-height: 86px;
+      text-align: center;
+      color: #475467;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .trend-fill {
+      width: 100%;
+      min-height: 5px;
+      border-radius: 6px 6px 2px 2px;
+      background: linear-gradient(180deg, #38bdf8, #2563eb);
+    }
+
+    @media (max-width: 1280px) {
+      .filter-grid { grid-template-columns: repeat(4, minmax(130px, 1fr)); }
+      .kpis { grid-template-columns: repeat(3, minmax(160px, 1fr)); }
+      .table-wrap { max-height: calc(100vh - 430px); }
+      .grade-rules-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .review-card {
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+      }
+      .review-status {
+        justify-self: start;
+        text-align: left;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .page { padding: 12px 10px 24px; }
+      .header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .header-main { flex-wrap: wrap; }
+      .meta-row { flex-wrap: wrap; }
+      .filter-grid { grid-template-columns: 1fr; }
+      .field.wide { grid-column: span 1; }
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grade-rules-head { display: grid; }
+      .grade-rules-grid { grid-template-columns: 1fr; }
+      .review-card { grid-template-columns: 1fr; }
+      .drawer { width: calc(100vw - 20px); right: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div class="header-main">
+        <h1>运营产品看板</h1>
+        <div class="meta-row">
+          <span class="meta-pill" id="snapshotMeta">日期版本 -</span>
+          <span class="meta-pill" id="updateMeta">最后更新 -</span>
+          <span class="meta-pill" id="skuMeta">SKU 0</span>
+        </div>
+      </div>
+      <nav class="view-tabs" aria-label="备货页面视图切换">
+        <button class="view-tab active" type="button" data-view-tab="stage">等级处理</button>
+        <button class="view-tab" type="button" data-view-tab="restock">备货建议</button>
+      </nav>
+    </header>
+
+    <section class="filter-panel">
+      <div class="filter-grid">
+        <div class="field">
+          <label for="shopFilter">店铺</label>
+          <select id="shopFilter"></select>
+        </div>
+        <div class="field">
+          <label for="operatorFilter">运营</label>
+          <select id="operatorFilter"></select>
+        </div>
+        <div class="field">
+          <label for="gradeFilter">等级</label>
+          <select id="gradeFilter">
+            <option value="all">全部</option>
+            <option value="新B">新B</option>
+            <option value="S">S</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C</option>
+            <option value="D">D</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="methodFilter">备货方式</label>
+          <select id="methodFilter">
+            <option value="all">全部</option>
+            <option value="紧急">紧急</option>
+            <option value="空派">空派</option>
+            <option value="海派">海派</option>
+            <option value="本地仓">本地仓</option>
+            <option value="降温观察">降温观察</option>
+            <option value="负毛利">负毛利</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="stageStatusFilter">运营处理动作</label>
+          <select id="stageStatusFilter">
+            <option value="all">全部</option>
+            <option value="todo">未填（待处理）</option>
+            <option value="done">已填运营处理动作</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="riskFilter">缺货风险</label>
+          <select id="riskFilter">
+            <option value="all">全部</option>
+            <option value="oos">已断货</option>
+            <option value="critical">7天内</option>
+            <option value="warning">15天内</option>
+            <option value="watch">30天内</option>
+            <option value="safe">充足</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="suggestFilter">建议备货</label>
+          <select id="suggestFilter">
+            <option value="all">全部</option>
+            <option value="yes">有建议</option>
+            <option value="no">无建议</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>库存天数</label>
+          <div class="range-field">
+            <input id="minDays" type="number" min="0" placeholder="低">
+            <input id="maxDays" type="number" min="0" placeholder="高">
+          </div>
+        </div>
+        <div class="field wide">
+          <label for="searchBox">关键词搜索</label>
+          <input id="searchBox" type="search" placeholder="ASIN / SKU / 品名">
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-view" id="restockView" hidden>
+      <section class="kpis" id="kpiGrid"></section>
+
+      <section class="stockout-chart-panel" aria-label="AI建议缺货响应推演">
+        <div class="stockout-chart-head">
+          <div>
+            <div class="stockout-chart-title">缺货响应推演 · AI建议落实到哪一步</div>
+            <div class="stockout-chart-sub" id="stockoutChartSub">对AI建议补货的SKU，按响应阶段分层：已覆盖(不缺货)/在途/备货中(采购·本地仓)/仅有计划/真未响应。缺货但已在途或有计划≠失误。已排除演示人员017。</div>
+          </div>
+          <div class="stockout-chart-metrics" id="stockoutChartMetrics">
+            <div class="stockout-chart-metric"><span>AI建议补货</span><b>-</b></div>
+            <div class="stockout-chart-metric"><span>落实率</span><b>-</b></div>
+            <div class="stockout-chart-metric"><span>缺货合计</span><b>-</b></div>
+            <div class="stockout-chart-metric"><span>真未响应</span><b>-</b></div>
+          </div>
+        </div>
+        <div id="stockoutComparisonChart" class="stockout-chart-body"></div>
+        <div class="stockout-drill" id="stockoutDrill">
+          <span class="drill-label">查看明细：</span>
+          <button type="button" class="drill-btn" data-drill="inprogress">缺货·已在补(货在路上)</button>
+          <button type="button" class="drill-btn drill-danger" data-drill="missed">缺货·真未响应(没管)</button>
+          <button type="button" class="drill-btn drill-clear" data-drill="all" hidden>× 取消筛选,看全部</button>
+        </div>
+      </section>
+
+      <section class="table-panel">
+        <div class="table-head">
+          <div>
+            <div class="table-title">SKU 级备货建议</div>
+            <div class="table-sub" id="tableSub">读取中</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="col-image">图片</th>
+                <th class="col-grade">等级</th>
+                <th class="col-asin">ASIN</th>
+                <th class="col-sku">SKU(Amazon)</th>
+                <th class="col-local-sku">领星SKU</th>
+                <th class="col-name">品名(中文)</th>
+                <th class="col-price">售价GBP</th>
+                <th class="col-flag">节日</th>
+                <th class="col-sales">近7d/14d/30d</th>
+                <th class="col-num">近90d</th>
+                <th class="col-rate">销速/天</th>
+                <th class="col-rate-source">销速口径</th>
+                <th class="col-rate-window">采用窗口</th>
+                <th class="col-num">FBA可售</th>
+                <th class="col-num">FBA预留</th>
+                <th class="col-num">本地仓</th>
+                <th class="col-num">采购中</th>
+                <th class="col-num">在途空派</th>
+                <th class="col-num">在途卡航</th>
+                <th class="col-days">现货库存天数</th>
+                <th class="col-days">现货+空派天数</th>
+                <th class="col-days">总库存天数</th>
+                <th class="col-method">备货方式</th>
+                <th class="col-suggest">建议空派</th>
+                <th class="col-suggest">建议卡航</th>
+                <th class="col-suggest">建议海派</th>
+                <th class="col-suggest">建议合计</th>
+                <th class="col-channel-stock">本地仓</th>
+                <th class="col-channel-stock">采购中</th>
+                <th class="col-date-flow">采购计划</th>
+                <th class="col-date-flow">在途节点</th>
+                <th class="col-operator-advice">运营实际建议</th>
+                <th class="col-after-days">按照建议后可售天数</th>
+                <th class="col-weight">计费重量</th>
+                <th class="col-profit">单品毛利￥</th>
+                <th class="col-margin-source">毛利源</th>
+                <th class="col-profit">月利润￥</th>
+                <th class="col-profit">卡航省￥/件</th>
+                <th class="col-profit">海派省￥/件</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+        <div class="table-pager" id="tablePager" hidden></div>
+      </section>
+    </section>
+
+    <section class="decision-grid tab-view" id="stageView" aria-label="备货处理辅助">
+      <div class="decision-panel">
+        <div class="decision-head">
+          <div>
+            <div class="decision-title">今日备货处理清单</div>
+            <div class="decision-sub">显示需补货(建议>0)的 S/A/B，以及需「调整/清货/弃置」的 C/D 级；保存动作后进 14 天复盘、从今日清单移出</div>
+          </div>
+          <span class="small-pill" id="stageMeta">0 个 SKU</span>
+        </div>
+        <div class="grade-rules" aria-label="澳洲等级处理规则">
+          <div class="grade-rules-head">
+            <div class="grade-rules-title">澳洲等级处理规则</div>
+            <div class="grade-rules-note">销量口径满足 90天日均或月销30天其一，并同时满足毛利率；保存动作后进入提醒周期，到期再复盘。</div>
+          </div>
+          <div class="grade-rules-grid">
+            <div class="grade-rule-card">
+              <div class="grade-rule-top"><span class="grade-pill grade-b">S</span><span class="grade-rule-method">海运+空运</span></div>
+              <div class="grade-rule-text">90天日均 &gt; 1.5 或月销 ≥ 50，毛利率 ≥ 18%。</div>
+            </div>
+            <div class="grade-rule-card">
+              <div class="grade-rule-top"><span class="grade-pill grade-b">A</span><span class="grade-rule-method">空运</span></div>
+              <div class="grade-rule-text">90天日均 0.6-1.5 或月销 ≥ 30，毛利率 ≥ 15%。</div>
+            </div>
+            <div class="grade-rule-card">
+              <div class="grade-rule-top"><span class="grade-pill grade-b">B</span><span class="grade-rule-method">空运</span></div>
+              <div class="grade-rule-text">90天日均 0.1-0.6 或月销 5-29，毛利率 5%-15%。</div>
+            </div>
+            <div class="grade-rule-card">
+              <div class="grade-rule-top"><span class="grade-pill grade-c">C</span><span class="grade-rule-method">先调整</span></div>
+              <div class="grade-rule-text">调整后可到 B 才补货；一个月仍不到 B，清货或弃置。</div>
+            </div>
+            <div class="grade-rule-card">
+              <div class="grade-rule-top"><span class="grade-pill grade-d">D</span><span class="grade-rule-method">不补货</span></div>
+              <div class="grade-rule-text">负利润不允许补货；调整后仍不到 B，卖完后弃置。</div>
+            </div>
+          </div>
+        </div>
+        <div class="stage-grid" id="stageGrid"></div>
+      </div>
+      <div class="review-panel">
+        <div class="decision-head">
+          <div>
+            <div class="decision-title">14天产品复盘</div>
+            <div class="decision-sub">所有保存过动作的 SKU 进入提醒周期；未到期不回到今日清单，到期后回看销量、库存与备货变化</div>
+          </div>
+          <span class="small-pill" id="reviewMeta">0 个待看</span>
+        </div>
+        <div class="review-list" id="reviewList"></div>
+        <div class="stage-pager" id="reviewPager"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true"></aside>
+  <div class="action-popover" id="actionPopover" hidden></div>
+
+  <script>
+    function initialRestockViewFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const view = (params.get('view') || '').trim().toLowerCase();
+        return view === 'restock' ? 'restock' : 'stage';
+      } catch (err) {
+        return 'stage';
+      }
+    }
+
+    const state = {
+      rows: [],
+      gradeRows: [],
+      actionLogs: [],
+      gradeChangeLogs: [],
+      stageEditing: new Set(),
+      stagePage: 1,
+      reviewPage: 1,
+      reviewRows: [],
+      stockoutComparison: null,
+      summary: {},
+      activeView: initialRestockViewFromUrl(),
+      filterOptions: { shops: [], operators: [], dates: [] },
+      filters: {
+        shop: 'all',
+        operator: 'all',
+        grade: 'all',
+        method: 'all',
+        risk: 'all',
+        suggest: 'all',
+        stageStatus: 'all',
+        min_days: '',
+        max_days: '',
+        search: '',
+      },
+      activeRow: null,
+      loading: false,
+      error: '',
+      tablePage: 1,
+      tableFilter: 'all',   // 'all' | 'inprogress'(缺货·已在补) | 'missed'(缺货·真未响应)
+    };
+
+    const TABLE_PAGE_SIZE = 100;
+    const STAGE_PAGE_SIZE = 100;
+    const REVIEW_PAGE_SIZE = 24;
+
+    // 明细表筛选口径 —— 与后端 /restock-stockout-comparison 的响应阶段完全同源
+    function rowAiQty(row) { return number(row.suggestAir) + number(row.suggestKahang) + number(row.suggestSea); }
+    function rowStockout(row) { return number(row.fba) <= 0 && number(row.s7) > 0; }
+    function rowHasIntransit(row) {
+      return (number(row.airTransit) + number(row.seaTransit)) > 0
+        || !!(row.inboundAirShipDate) || !!(row.inboundSeaShipDate);
+    }
+    // 备货中 = 采购中 / 本地仓 / 已提采购计划(purchasePlanQty)
+    function rowHasPrep(row) { return number(row.buying) > 0 || number(row.local) > 0 || number(row.purchasePlanQty) > 0; }
+    // 仅计划 = 发货计划日 / 已提空派计划(planAirQty) / 已提慢通道计划(planSeaQty)
+    function rowHasPlan(row) {
+      return !!(row.planShipDateText && String(row.planShipDateText).trim())
+        || number(row.planAirQty) > 0 || number(row.planSeaQty) > 0;
+    }
+    // 缺货·已在补:AI建议补货 且 缺货 且 已响应(有在途/备货/已提计划)—— 与「真未响应」不重叠
+    function isInProgressRow(row) {
+      return rowAiQty(row) > 0 && rowStockout(row)
+        && (rowHasIntransit(row) || rowHasPrep(row) || rowHasPlan(row));
+    }
+    // 真未响应(失误):AI建议补货 且 缺货 且 无在途/无备货/无计划
+    function isMissedRow(row) {
+      return rowAiQty(row) > 0 && rowStockout(row)
+        && !rowHasIntransit(row) && !rowHasPrep(row) && !rowHasPlan(row);
+    }
+
+    const $ = (id) => document.getElementById(id);
+    const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
+    const fmt = (value, digits = 0) => number(value).toLocaleString('zh-CN', { maximumFractionDigits: digits });
+    const money = (value) => `¥${number(value).toLocaleString('zh-CN', { maximumFractionDigits: 0 })}`;
+    const saveTimers = new Map();
+    let stockoutComparisonChart = null;
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (m) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    }[m]));
+
+    function gradeClass(grade) {
+      if (String(grade).includes('新')) return 'grade-new';
+      if (grade === 'A' || grade === 'B' || grade === 'S') return 'grade-b';
+      if (grade === 'C') return 'grade-c';
+      if (grade === 'D') return 'grade-d';
+      return '';
+    }
+
+    function riskMeta(key, days) {
+      if (days === null || days === undefined || days === '') return { label: '-', cls: 'risk-neutral', level: '未知' };
+      const d = number(days);
+      if (d <= 0) return { label: '已断货', cls: 'risk-red', level: 'P0' };
+      if (d < 3) return { label: '极危', cls: 'risk-red', level: 'P0' };
+      if (d < 7) return { label: '紧急', cls: 'risk-hot', level: 'P1' };
+      if (d < 15) return { label: '预警', cls: 'risk-amber', level: 'P2' };
+      if (d < 30) return { label: '关注', cls: 'risk-blue', level: 'P3' };
+      return { label: '充足', cls: 'risk-green', level: 'P4' };
+    }
+
+    function salesChip(value, cls, label) {
+      const zero = number(value) <= 0 ? ' sales-zero' : '';
+      return `<span class="sales-chip ${cls}${zero}" title="${label}: ${fmt(value)}">${fmt(value)}</span>`;
+    }
+
+    // 节日/装扮品徽标(costume=Y):缺货可能是过季故意不补,提醒人工判断,别当常规失误
+    function seasonalBadge(row) {
+      return row.seasonalFlag
+        ? '<span class="seasonal-badge" title="节日/装扮品:缺货可能是过季故意不补,请人工判断,不一定是失误">🎭节日</span>'
+        : '';
+    }
+
+    function stockDaysPill(row) {
+      const meta = riskMeta(row.risk, row.stockDays);
+      if (row.stockDays === null) {
+        return `<span class="stock-days-pill ${meta.cls}" title="现货可售天数：未知"><strong>-</strong><em>${meta.level}</em></span>`;
+      }
+      return `<span class="stock-days-pill ${meta.cls}" title="现货可售天数：${fmt(row.stockDays, 1)}天，重要级：${meta.level} ${meta.label}"><strong>${fmt(row.stockDays, 1)}天</strong><em>${meta.level} ${meta.label}</em></span>`;
+    }
+
+    function firstNumber(...values) {
+      for (const value of values) {
+        if (value !== null && value !== undefined && value !== '') return number(value);
+      }
+      return 0;
+    }
+
+    function inputAir(row) {
+      return firstNumber(row.inputSuggestAir, row.suggestAir);
+    }
+
+    function inputKahang(row) {
+      return firstNumber(row.inputSuggestKahang, row.suggestKahang);
+    }
+
+    function inputSea(row) {
+      return firstNumber(row.inputSuggestSea, row.suggestSea);
+    }
+
+    function inputTotal(row) {
+      return inputAir(row) + inputKahang(row) + inputSea(row);
+    }
+
+    function channelStockCell(items, cls = '') {
+      const visible = items
+        .map(([label, value]) => [label, number(value)])
+        .filter(([, value]) => value > 0);
+      if (!visible.length) return '<span class="channel-stock-empty">-</span>';
+      return `<div class="channel-stock-stack ${cls}">` + visible.map(([label, value]) =>
+        `<span class="channel-stock-item"><em>${label}</em>${fmt(value)}</span>`
+      ).join('') + '</div>';
+    }
+
+    function dateFlowCell(items) {
+      const visible = items
+        .map(([label, value]) => [label, String(value || '').trim()])
+        .filter(([, value]) => value);
+      if (!visible.length) return '<span class="date-flow-empty">-</span>';
+      return '<div class="date-flow-stack">' + visible.map(([label, value]) =>
+        `<span class="date-flow-item"><em>${escapeHtml(label)}</em>${escapeHtml(value)}</span>`
+      ).join('') + '</div>';
+    }
+
+    function dateOnly(value) {
+      const text = String(value || '').trim();
+      const match = text.match(/\d{4}-\d{2}-\d{2}/);
+      return match ? match[0] : text;
+    }
+
+    function todayIso() {
+      const today = new Date();
+      const year = today.getFullYear();
+      const month = String(today.getMonth() + 1).padStart(2, '0');
+      const day = String(today.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function daysBetweenInclusive(startText, endText) {
+      const start = dateOnly(startText);
+      const end = dateOnly(endText || state.gradeSnapshotDate || state.snapshotDate || new Date().toISOString().slice(0, 10));
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return 0;
+      const startDate = new Date(`${start}T00:00:00Z`);
+      const endDate = new Date(`${end}T00:00:00Z`);
+      return Math.max(Math.floor((endDate - startDate) / 86400000) + 1, 1);
+    }
+
+    function listingDaysOf(row) {
+      const rawDays = row.listingDays ?? row.ageDays ?? row.onShelfDays ?? row.daysOnSale;
+      if (rawDays !== null && rawDays !== undefined && rawDays !== '' && number(rawDays) > 0) return number(rawDays);
+      return daysBetweenInclusive(row.shelfTime || row.listingTime || row.shelfDate, row.snapshotDate);
+    }
+
+    function calcPostSuggestionDays(row) {
+      const rate = number(row.rate);
+      if (rate <= 0) return null;
+      const qty = number(row.fba) + number(row.reserved) + number(row.local) + number(row.buying)
+        + number(row.airTransit) + number(row.seaTransit) + inputTotal(row);
+      return Math.round((qty / rate) * 10) / 10;
+    }
+
+    function imageLargeUrl(row) {
+      return row.largeImageUrl || row.imageUrl || '';
+    }
+
+    function productThumb(row) {
+      const url = row.imageUrl || row.largeImageUrl || '';
+      const largeUrl = imageLargeUrl(row);
+      if (!url) return '<div class="image-fallback">无图</div>';
+      return `
+        <a class="thumb-link" href="${escapeHtml(localProductImage(largeUrl || url))}" target="_blank" rel="noopener noreferrer" title="打开大图">
+          <img class="product-thumb" src="${escapeHtml(localProductImage(url, true))}" alt="" loading="lazy" onerror="this.closest('a').replaceWith(Object.assign(document.createElement('div'), { className: 'image-fallback', textContent: '无图' }))">
+        </a>
+      `;
+    }
+
+    function drawerImage(row) {
+      const url = row.imageUrl || row.largeImageUrl || '';
+      const largeUrl = imageLargeUrl(row);
+      if (!url) return '<div class="drawer-product-empty">无图</div>';
+      return `<a href="${escapeHtml(localProductImage(largeUrl || url))}" target="_blank" rel="noopener noreferrer"><img class="drawer-product-image" src="${escapeHtml(localProductImage(url, true))}" alt="" loading="lazy"></a>`;
+    }
+
+    function summarizeVisibleRows() {
+      const rows = state.rows || [];
+      const needRows = rows.filter((row) => inputTotal(row) > 0 || row.risk !== 'safe');
+      return {
+        skuCount: rows.length,
+        needProcessSku: needRows.length,
+        stockoutRiskSku: rows.filter((row) => ['oos', 'critical', 'warning'].includes(row.risk)).length,
+        suggestedTotalQty: rows.reduce((sum, row) => sum + inputTotal(row), 0),
+        suggestedAirQty: rows.reduce((sum, row) => sum + inputAir(row), 0),
+        suggestedKahangQty: rows.reduce((sum, row) => sum + inputKahang(row), 0),
+        suggestedSeaQty: rows.reduce((sum, row) => sum + inputSea(row), 0),
+        monthProfitImpact: needRows.reduce((sum, row) => sum + number(row.monthProfit), 0),
+      };
+    }
+
+    function setSelectOptions(id, values, current, allLabel) {
+      const select = $(id);
+      const safeValues = values || [];
+      const options = [`<option value="all">${allLabel}</option>`]
+        .concat(safeValues.map((value) => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`));
+      select.innerHTML = options.join('');
+      select.value = safeValues.includes(current) ? current : 'all';
+      state.filters[id === 'shopFilter' ? 'shop' : 'operator'] = select.value;
+    }
+
+    function buildQuery() {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(state.filters)) {
+        if (value !== '' && value !== 'all') params.set(key, value);
+      }
+      return params.toString();
+    }
+
+    async function readJsonResponse(response) {
+      const text = await response.text();
+      try {
+        return text ? JSON.parse(text) : {};
+      } catch (err) {
+        const preview = text ? text.slice(0, 160) : '空响应';
+        throw new Error(`接口返回不是有效 JSON：HTTP ${response.status} ${preview}`);
+      }
+    }
+
+    async function loadData() {
+      state.loading = true;
+      state.error = '';
+      renderSkeletonV2();
+      try {
+        const qs = buildQuery();
+        const response = await fetch('/api/restock-suggestions' + (qs ? '?' + qs : ''));
+        const payload = await readJsonResponse(response);
+        if (!response.ok || payload.ok === false) throw new Error(payload.error || payload.detail || `HTTP ${response.status}`);
+        state.rows = payload.rows || [];
+        state.tablePage = 1;
+        state.stagePage = 1;
+        state.reviewPage = 1;
+        state.gradeRows = payload.gradeRows || [];
+        state.actionLogs = payload.actionLogs || [];
+        state.actionLogIndex = null;
+        state.gradeChangeLogs = payload.gradeChangeLogs || [];
+        state.summary = payload.summary || {};
+        state.filterOptions = payload.filterOptions || { shops: [], operators: [], dates: [] };
+        state.snapshotDate = payload.snapshotDate || null;
+        state.gradeSnapshotDate = payload.gradeSnapshotDate || null;
+        state.generatedAt = payload.generatedAt || null;
+        setSelectOptions('shopFilter', state.filterOptions.shops, state.filters.shop, '全部店铺');
+        setSelectOptions('operatorFilter', state.filterOptions.operators, state.filters.operator, '全部运营');
+        try {
+          await loadStockoutComparison();
+        } catch (chartErr) {
+          console.error('stockout comparison load failed:', chartErr);
+          state.stockoutComparison = { error: chartErr.message || String(chartErr), operators: [], summary: {} };
+        }
+      } catch (err) {
+        state.rows = [];
+        state.gradeRows = [];
+        state.actionLogs = [];
+        state.gradeChangeLogs = [];
+        state.stockoutComparison = null;
+        state.summary = {};
+        state.error = err.message || String(err);
+      } finally {
+        state.loading = false;
+        render();
+      }
+    }
+
+    async function loadStockoutComparison() {
+      const params = new URLSearchParams(buildQuery());
+      params.set('days', '30');
+      const response = await fetch('/api/restock-stockout-comparison' + (params.toString() ? `?${params.toString()}` : ''));
+      const payload = await readJsonResponse(response);
+      if (!response.ok || payload.ok === false) throw new Error(payload.error || payload.detail || `HTTP ${response.status}`);
+      state.stockoutComparison = payload;
+    }
+
+    function pctText(rate) {
+      return rate == null ? '—' : `${(number(rate) * 100).toFixed(1)}%`;
+    }
+
+    function renderStockoutComparisonMetrics() {
+      const payload = state.stockoutComparison || {};
+      const summary = payload.summary || {};
+      const rate = number(summary.fulfillRate);
+      const rateCls = summary.fulfillRate == null ? '' : (rate >= 0.9 ? 'good' : rate < 0.6 ? 'bad' : '');
+      const notResponded = number(summary.notResponded);
+      const missedCls = notResponded > 0 ? 'bad-strong' : 'good';
+      $('stockoutChartSub').textContent = payload.range && payload.range.start && payload.range.end
+        ? `${payload.range.start} ~ ${payload.range.end} · 头部为最新快照(${summary.date || payload.range.end}) · 缺货但已在途/有计划≠失误 · 仅在售在架 · 已排除演示人员017`
+        : '对AI建议补货的SKU，按响应阶段分层：已覆盖/在途/备货中/仅计划/真未响应。缺货但已在途或有计划≠失误。已排除演示人员017。';
+      $('stockoutChartMetrics').innerHTML = `
+        <div class="stockout-chart-metric"><span>AI建议补货</span><b>${fmt(summary.aiCount || 0)}</b></div>
+        <div class="stockout-chart-metric ${rateCls}"><span>落实率</span><b>${pctText(summary.fulfillRate)}</b></div>
+        <div class="stockout-chart-metric"><span>缺货合计</span><b>${fmt(summary.unresolved || 0)}</b></div>
+        <div class="stockout-chart-metric ${missedCls}"><span>真未响应</span><b>${fmt(summary.notResponded || 0)}</b></div>
+      `;
+      // 抽屉筛选按钮的激活态 + 「取消筛选」按钮显隐
+      document.querySelectorAll('#stockoutDrill .drill-btn').forEach((btn) => {
+        const isActive = btn.dataset.drill !== 'all' && btn.dataset.drill === state.tableFilter;
+        btn.classList.toggle('active', isActive);
+        if (btn.dataset.drill === 'all') btn.hidden = (state.tableFilter === 'all');
+      });
+    }
+
+    function renderStockoutComparisonChart() {
+      renderStockoutComparisonMetrics();
+      const dom = $('stockoutComparisonChart');
+      if (!dom || !window.echarts) return;
+      if (dom.offsetParent === null) return;
+      if (!stockoutComparisonChart) {
+        stockoutComparisonChart = echarts.init(dom);
+        window.addEventListener('resize', () => stockoutComparisonChart && stockoutComparisonChart.resize());
+      }
+      const rows = [...((state.stockoutComparison && state.stockoutComparison.daily) || [])]
+        .filter((row) => row.date);
+      if (!rows.length) {
+        stockoutComparisonChart.clear();
+        stockoutComparisonChart.setOption({
+          graphic: {
+            type: 'text',
+            left: 'center',
+            top: 'middle',
+            style: { text: '暂无AI建议响应数据', fill: '#94a3b8', fontSize: 14, fontWeight: 800 },
+          },
+        });
+        return;
+      }
+      // 五个响应阶段:自下而上堆叠,已覆盖在底、真未响应(红)置顶
+      const STAGES = [
+        ['covered', '已覆盖', '#16a34a'],
+        ['intransit', '在途', '#2563eb'],
+        ['prep', '备货中', '#06b6d4'],
+        ['plan', '仅计划', '#f59e0b'],
+        ['notResponded', '真未响应', '#dc2626'],
+      ];
+      const areaSeries = STAGES.map(([key, label, color]) => ({
+        name: label,
+        type: 'line',
+        stack: 'resp',
+        areaStyle: { opacity: 0.85 },
+        showSymbol: false,
+        lineStyle: { width: 1, color },
+        itemStyle: { color },
+        emphasis: { focus: 'series' },
+        data: rows.map((row) => number(row[key])),
+      }));
+      stockoutComparisonChart.setOption({
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'line' },
+          formatter(items) {
+            const row = rows[items[0].dataIndex] || {};
+            return `
+              <div style="font-weight:900;margin-bottom:4px;">${escapeHtml(row.date || '-')} · AI建议补货 ${fmt(row.aiCount)}　落实率 ${pctText(row.fulfillRate)}</div>
+              <span style="color:#16a34a;">■</span> 已覆盖(不缺货)：${fmt(row.covered)}<br>
+              <span style="color:#2563eb;">■</span> 在途：${fmt(row.intransit)}<br>
+              <span style="color:#06b6d4;">■</span> 备货中(采购/本地仓)：${fmt(row.prep)}<br>
+              <span style="color:#f59e0b;">■</span> 仅有计划：${fmt(row.plan)}<br>
+              <span style="color:#dc2626;font-weight:900;">■ 真未响应(失误)：${fmt(row.notResponded)}</span><br>
+              <span style="color:#64748b;">缺货合计：${fmt(row.unresolved)}（已在补 ${fmt(number(row.unresolved) - number(row.notResponded))} · 真未响应 ${fmt(row.notResponded)}）</span>
+            `;
+          },
+        },
+        legend: {
+          top: 4,
+          data: STAGES.map((s) => s[1]),
+          textStyle: { color: '#475467', fontWeight: 800 },
+        },
+        grid: { left: 46, right: 18, top: 48, bottom: 42 },
+        xAxis: {
+          type: 'category',
+          boundaryGap: false,
+          data: rows.map((row) => row.date || '-'),
+          axisLabel: {
+            color: '#64748b',
+            fontWeight: 800,
+            formatter(value) {
+              const parts = String(value || '').split('-');
+              return parts.length === 3 ? `${Number(parts[1])}/${Number(parts[2])}` : value;
+            },
+          },
+          axisTick: { show: false },
+        },
+        yAxis: {
+          type: 'value',
+          name: 'SKU 数',
+          min: 0,
+          nameTextStyle: { color: '#64748b', fontWeight: 800 },
+          axisLabel: { color: '#64748b' },
+          splitLine: { lineStyle: { color: '#edf1f6' } },
+        },
+        series: areaSeries,
+      }, true);
+    }
+
+    function renderSkeleton() {
+      $('tableSub').textContent = '读取中';
+      $('tableBody').innerHTML = '<tr><td colspan="39"><div class="empty">读取中</div></td></tr>';
+    }
+
+    function renderSkeletonV2() {
+      renderTableHead();
+      $('tableSub').textContent = '读取中';
+      $('tableBody').innerHTML = `<tr><td colspan="${TABLE_COLS}"><div class="empty">读取中</div></td></tr>`;
+      if (state.activeView === 'stage') {
+        $('stageMeta').textContent = '读取中';
+        $('stageGrid').innerHTML = '<div class="stage-table-wrap"><div class="empty">读取中</div></div>';
+        setActiveView('stage');
+      }
+    }
+
+    function renderMeta() {
+      $('snapshotMeta').textContent = `日期版本 ${state.snapshotDate || '-'}`;
+      $('updateMeta').textContent = state.generatedAt
+        ? `最后更新 ${new Date(state.generatedAt).toLocaleString('zh-CN', { hour12: false })}`
+        : '最后更新 -';
+      $('skuMeta').textContent = `SKU ${state.summary.skuCount || state.rows.length || 0}`;
+    }
+
+    function renderKpis() {
+      const s = state.rows.length ? summarizeVisibleRows() : (state.summary || {});
+      const kpis = [
+        ['需处理 SKU', s.needProcessSku || 0, '含建议与缺货风险', 'red'],
+        ['预计断货 SKU', s.stockoutRiskSku || 0, '现货覆盖低于 15 天', 'amber'],
+        ['建议合计件数', s.suggestedTotalQty || 0, '系统建议数量', 'blue'],
+        ['建议空派件数', s.suggestedAirQty || 0, '紧急补货', 'green'],
+        ['建议卡航件数', s.suggestedKahangQty || 0, '有利润优先', 'teal'],
+        ['建议海派件数', s.suggestedSeaQty || 0, '慢通道兜底', 'teal'],
+        ['预计月利润影响', money(s.monthProfitImpact || 0), '按当前筛选汇总', 'slate'],
+      ];
+      $('kpiGrid').innerHTML = kpis.map(([label, value, hint, tone]) => `
+        <article class="kpi ${tone}">
+          <div class="label">${label}</div>
+          <div class="value">${typeof value === 'number' ? fmt(value) : value}</div>
+          <div class="hint">${hint}</div>
+        </article>
+      `).join('');
+    }
+
+    function renderRows() {
+      if (state.error) {
+        $('tableBody').innerHTML = `<tr><td colspan="39"><div class="empty">${escapeHtml(state.error)}</div></td></tr>`;
+        $('tableSub').textContent = '读取失败';
+        return;
+      }
+      if (!state.rows.length) {
+        $('tableBody').innerHTML = '<tr><td colspan="39"><div class="empty">暂无数据</div></td></tr>';
+        $('tableSub').textContent = '0 条记录';
+        return;
+      }
+      $('tableSub').textContent = `${state.rows.length} 条记录`;
+      $('tableBody').innerHTML = state.rows.map((row, index) => {
+        row.inputSuggestAir = inputAir(row);
+        row.inputSuggestKahang = inputKahang(row);
+        row.inputSuggestSea = inputSea(row);
+        row.inputSuggestTotal = inputTotal(row);
+        row.postSuggestionDays = calcPostSuggestionDays(row);
+        return `
+          <tr data-index="${index}" data-row-id="${escapeHtml(row.id)}">
+            <td class="col-image">${productThumb(row)}</td>
+            <td class="col-grade"><span class="grade-pill ${gradeClass(row.grade)}">${escapeHtml(row.grade || '-')}</span></td>
+            <td class="col-asin" title="${escapeHtml(row.asin)}">${escapeHtml(row.asin)}</td>
+            <td class="col-sku" title="${escapeHtml(row.sku)}">${escapeHtml(row.sku)}</td>
+            <td class="col-local-sku" title="${escapeHtml(row.localSku)}">${escapeHtml(row.localSku || '-')}</td>
+            <td class="col-name" title="${escapeHtml(row.name)}">
+              <span class="name-main">${escapeHtml(row.name || '-')}</span>
+              <span class="name-sub">${escapeHtml(row.shop || '-')}${row.operator ? ` / ${escapeHtml(row.operator)}` : ''}</span>
+            </td>
+            <td class="col-price">${row.price ? fmt(row.price, 2) : '-'}</td>
+            <td class="col-flag">${escapeHtml(row.seasonalFlag || '')}</td>
+            <td class="col-sales">
+              <div class="sales-stack">
+                ${salesChip(row.s7, 'sales-7', '近7天销量')}
+                ${salesChip(row.s14, 'sales-14', '近14天销量')}
+                ${salesChip(row.s30, 'sales-30', '近30天销量')}
+              </div>
+            </td>
+            <td class="col-num">${fmt(row.s90)}</td>
+            <td class="col-rate">${fmt(row.rate, 2)}</td>
+            <td class="col-rate-source" title="${escapeHtml(row.rateSource || '')}">${escapeHtml(row.rateSource || '-')}</td>
+            <td class="col-rate-window" title="${escapeHtml(row.rateWindow || '')}">${escapeHtml(row.rateWindow || '-')}</td>
+            <td class="col-num">${fmt(row.fba)}</td>
+            <td class="col-num">${fmt(row.reserved)}</td>
+            <td class="col-num">${fmt(row.local)}</td>
+            <td class="col-num">${fmt(row.buying)}</td>
+            <td class="col-num">${fmt(row.airTransit)}</td>
+            <td class="col-num">${fmt(row.seaTransit)}</td>
+            <td class="col-days">${stockDaysPill(row)}</td>
+            <td class="col-days">${row.stockAirDays === null ? '-' : `${fmt(row.stockAirDays, 1)}天`}</td>
+            <td class="col-days">${row.totalDays === null ? '-' : `${fmt(row.totalDays, 1)}天`}</td>
+            <td class="col-method" title="${escapeHtml(row.method)}"><span class="method-tag">${escapeHtml(row.method || '-')}</span></td>
+            <td class="col-suggest">
+              <input class="edit-input suggest-input" data-edit-field="inputSuggestAir" type="number" min="0" step="1" value="${escapeHtml(row.inputSuggestAir)}" title="建议空派，系统原值 ${fmt(row.suggestAir)}">
+            </td>
+            <td class="col-suggest">
+              <input class="edit-input suggest-input" data-edit-field="inputSuggestKahang" type="number" min="0" step="1" value="${escapeHtml(row.inputSuggestKahang)}" title="建议卡航，系统原值 ${fmt(row.suggestKahang)}">
+            </td>
+            <td class="col-suggest">
+              <input class="edit-input suggest-input" data-edit-field="inputSuggestSea" type="number" min="0" step="1" value="${escapeHtml(row.inputSuggestSea)}" title="建议海派，系统原值 ${fmt(row.suggestSea)}">
+            </td>
+            <td class="col-suggest"><span class="suggest-total-box" data-total-cell>${fmt(row.inputSuggestTotal)}</span></td>
+            <td class="col-channel-stock">${channelStockCell([['空派', row.localAir], ['卡航', row.localKahang], ['海派', row.localSea]])}</td>
+            <td class="col-channel-stock">${channelStockCell([['空派', row.buyAir], ['卡航', row.buyKahang], ['海派', row.buySea]], 'buy')}</td>
+            <td class="col-date-flow">${dateFlowCell([['发出', dateOnly(row.planShipDateText)], ['到货', dateOnly(row.planEtaDateText)]])}</td>
+            <td class="col-date-flow">${dateFlowCell([['空发', row.inboundAirShipDate], ['空到', row.inboundAirEtaDate], ['海发', row.inboundSeaShipDate], ['海到', row.inboundSeaEtaDate]])}</td>
+            <td class="col-operator-advice" title="${escapeHtml(row.operatorAdvice)}">
+              <input class="edit-input operator-input" data-edit-field="operatorAdvice" type="text" maxlength="255" value="${escapeHtml(row.operatorAdvice || '')}" placeholder="填写后自动保存">
+              <span class="save-dot" data-save-dot title="未保存更改"></span>
+            </td>
+            <td class="col-after-days" data-after-days-cell>${row.postSuggestionDays === null ? '-' : fmt(row.postSuggestionDays, 1)}</td>
+            <td class="col-weight">${fmt(row.cartonWeight)}</td>
+            <td class="col-profit">${row.profitCny === null ? '-' : money(row.profitCny)}</td>
+            <td class="col-margin-source" title="${escapeHtml(row.marginSource)}">${escapeHtml(row.marginSource || '-')}</td>
+            <td class="col-profit">${money(row.monthProfit || 0)}</td>
+            <td class="col-profit">${row.airSaving === null ? '-' : fmt(row.airSaving, 2)}</td>
+            <td class="col-profit">${row.seaSaving === null ? '-' : fmt(row.seaSaving, 2)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    const TABLE_COLS = 16;
+
+    function renderTableHead() {
+      const headRow = document.querySelector('thead tr');
+      if (!headRow) return;
+      headRow.innerHTML = `
+        <th class="col-image">图片</th>
+        <th class="col-grade">等级</th>
+        <th class="col-asin">ASIN</th>
+        <th class="col-local-sku">领星SKU</th>
+        <th class="col-name">品名(中文)</th>
+        <th class="col-price">售价GBP</th>
+        <th class="col-flag">节日</th>
+        <th class="col-sales">近7d/14d/30d</th>
+        <th class="col-num">近90d</th>
+        <th class="col-rate">销速/总库存天数</th>
+        <th class="col-method">备货方式</th>
+        <th class="col-suggest">建议空派</th>
+        <th class="col-suggest">建议卡航</th>
+        <th class="col-suggest">建议海派</th>
+        <th class="col-suggest">建议合计</th>
+        <th class="col-channel-stock">本地仓</th>
+      `;
+    }
+
+    function gradeScore(grade) {
+      const g = String(grade || '').toUpperCase();
+      if (g === 'S') return 70;
+      if (g === 'A') return 60;
+      if (g === 'B') return 50;
+      if (String(grade || '').includes('新')) return 45;
+      if (g === 'C') return 30;
+      if (g === 'D') return 20;
+      return 10;
+    }
+
+    function gradeClassV2(grade) {
+      const g = String(grade || '').toUpperCase();
+      if (String(grade || '').includes('新')) return 'grade-new';
+      if (g === 'S' || g === 'A' || g === 'B') return 'grade-b';
+      if (g === 'C') return 'grade-c';
+      if (g === 'D') return 'grade-d';
+      return '';
+    }
+
+    function riskScore(row) {
+      const d = row.stockDays;
+      if (d === null || d === undefined || d === '') return 20;
+      if (number(d) <= 0) return 100;
+      if (number(d) < 3) return 90;
+      if (number(d) < 7) return 80;
+      if (number(d) < 15) return 70;
+      if (number(d) < 30) return 50;
+      return 10;
+    }
+
+    function sortRows(rows) {
+      return [...(rows || [])].sort((a, b) =>
+        gradeScore(b.grade) - gradeScore(a.grade)
+        || riskScore(b) - riskScore(a)
+        || inputTotal(b) - inputTotal(a)
+        || number(b.s30) - number(a.s30)
+      );
+    }
+
+    function totalDaysText(row) {
+      const total = row.totalDays === null || row.totalDays === undefined ? '-' : `${fmt(row.totalDays, 1)}天`;
+      return `<div><strong>${fmt(row.rate, 2)}</strong><span class="name-sub">总库存 ${total}</span></div>`;
+    }
+
+    let tableImageVersion = 0;
+    async function renderRowsV2() {
+      const imageVersion = ++tableImageVersion;
+      renderTableHead();
+      if (state.error) {
+        $('tableBody').innerHTML = `<tr><td colspan="${TABLE_COLS}"><div class="empty">${escapeHtml(state.error)}</div></td></tr>`;
+        $('tableSub').textContent = '读取失败';
+        state.renderedRows = [];
+        return;
+      }
+      const filterLabel = state.tableFilter === 'missed' ? '缺货·真未响应' : state.tableFilter === 'inprogress' ? '缺货·已在补' : '';
+      const source = state.tableFilter === 'missed' ? state.rows.filter(isMissedRow)
+        : state.tableFilter === 'inprogress' ? state.rows.filter(isInProgressRow)
+        : state.rows;
+      const rows = sortRows(source);
+      state.renderedRows = rows;
+      if (!rows.length) {
+        const emptyText = filterLabel ? `当前快照没有『${filterLabel}』的 SKU` : '暂无数据';
+        $('tableBody').innerHTML = `<tr><td colspan="${TABLE_COLS}"><div class="empty">${emptyText}</div></td></tr>`;
+        $('tableSub').textContent = filterLabel ? `${filterLabel} 0 条 · 点上方「取消筛选」看全部` : '0 条记录';
+        renderTablePager(0, 0);
+        return;
+      }
+      const pageCount = Math.max(1, Math.ceil(rows.length / TABLE_PAGE_SIZE));
+      if (state.tablePage > pageCount) state.tablePage = pageCount;
+      if (state.tablePage < 1) state.tablePage = 1;
+      const pageStart = (state.tablePage - 1) * TABLE_PAGE_SIZE;
+      const pageRows = rows.slice(pageStart, pageStart + TABLE_PAGE_SIZE);
+      await preloadProductImageFields(pageRows, ['imageUrl', 'largeImageUrl'], AUTH.fetch.bind(AUTH));
+      if (imageVersion !== tableImageVersion) return;
+      $('tableSub').textContent = filterLabel
+        ? `只看${filterLabel} · ${rows.length} 条 · 第 ${state.tablePage}/${pageCount} 页 · 点上方「取消筛选」看全部`
+        : `${rows.length} 条记录 · 第 ${state.tablePage}/${pageCount} 页 · 点击行查看过程库存`;
+      // data-index 用「全量 renderedRows 的绝对下标」，保证编辑/点击行仍能定位到正确的行对象
+      $('tableBody').innerHTML = pageRows.map((row, i) => {
+        const index = pageStart + i;
+        row.inputSuggestAir = inputAir(row);
+        row.inputSuggestKahang = inputKahang(row);
+        row.inputSuggestSea = inputSea(row);
+        row.inputSuggestTotal = inputTotal(row);
+        row.postSuggestionDays = calcPostSuggestionDays(row);
+        return `
+          <tr data-index="${index}" data-row-id="${escapeHtml(row.id)}">
+            <td class="col-image">${productThumb(row)}</td>
+            <td class="col-grade"><span class="grade-pill ${gradeClassV2(row.grade)}">${escapeHtml(row.grade || '-')}</span></td>
+            <td class="col-asin" title="${escapeHtml(row.asin)}">${escapeHtml(row.asin || '-')}</td>
+            <td class="col-local-sku" title="${escapeHtml(row.localSku)}">${escapeHtml(row.localSku || '-')}</td>
+            <td class="col-name" title="${escapeHtml(row.name)}">
+              <span class="name-main">${escapeHtml(row.name || '-')}</span>
+              <span class="name-sub">${escapeHtml(row.shop || '-')}${row.operator ? ` / ${escapeHtml(row.operator)}` : ''}</span>
+            </td>
+            <td class="col-price">${row.price ? fmt(row.price, 2) : '-'}</td>
+            <td class="col-flag">${seasonalBadge(row)}</td>
+            <td class="col-sales">
+              <div class="sales-stack">
+                ${salesChip(row.s7, 'sales-7', '近7天销量')}
+                ${salesChip(row.s14, 'sales-14', '近14天销量')}
+                ${salesChip(row.s30, 'sales-30', '近30天销量')}
+              </div>
+            </td>
+            <td class="col-num">${fmt(row.s90)}</td>
+            <td class="col-rate">${totalDaysText(row)}</td>
+            <td class="col-method" title="${escapeHtml(row.method)}"><span class="method-tag">${escapeHtml(row.method || '-')}</span></td>
+            <td class="col-suggest"><input class="edit-input suggest-input" data-edit-field="inputSuggestAir" type="number" min="0" step="1" value="${escapeHtml(row.inputSuggestAir)}" title="建议空派，系统原值 ${fmt(row.suggestAir)}"></td>
+            <td class="col-suggest"><input class="edit-input suggest-input" data-edit-field="inputSuggestKahang" type="number" min="0" step="1" value="${escapeHtml(row.inputSuggestKahang)}" title="建议卡航，系统原值 ${fmt(row.suggestKahang)}"></td>
+            <td class="col-suggest"><input class="edit-input suggest-input" data-edit-field="inputSuggestSea" type="number" min="0" step="1" value="${escapeHtml(row.inputSuggestSea)}" title="建议海派，系统原值 ${fmt(row.suggestSea)}"></td>
+            <td class="col-suggest"><span class="suggest-total-box" data-total-cell>${fmt(row.inputSuggestTotal)}</span></td>
+            <td class="col-channel-stock">${channelStockCell([['空派', row.localAir], ['卡航', row.localKahang], ['海派', row.localSea]])}</td>
+          </tr>
+        `;
+      }).join('');
+      renderTablePager(rows.length, pageCount);
+    }
+
+    function renderTablePager(total, pageCount) {
+      const pager = $('tablePager');
+      if (!pager) return;
+      if (!total || pageCount <= 1) {
+        pager.hidden = true;
+        pager.innerHTML = '';
+        return;
+      }
+      pager.hidden = false;
+      const from = (state.tablePage - 1) * TABLE_PAGE_SIZE + 1;
+      const to = Math.min(state.tablePage * TABLE_PAGE_SIZE, total);
+      pager.innerHTML = `
+        <span class="pager-info">显示 ${from}–${to} / 共 ${total} 条</span>
+        <button type="button" data-pager="first" ${state.tablePage <= 1 ? 'disabled' : ''}>首页</button>
+        <button type="button" data-pager="prev" ${state.tablePage <= 1 ? 'disabled' : ''}>上一页</button>
+        <span>第 ${state.tablePage} / ${pageCount} 页</span>
+        <button type="button" data-pager="next" ${state.tablePage >= pageCount ? 'disabled' : ''}>下一页</button>
+        <button type="button" data-pager="last" ${state.tablePage >= pageCount ? 'disabled' : ''}>末页</button>
+        <input class="pager-jump" type="number" min="1" max="${pageCount}" value="${state.tablePage}" title="跳到指定页" aria-label="跳到指定页">
+      `;
+    }
+
+    function goTablePage(target, pageCount) {
+      const next = Math.max(1, Math.min(pageCount || 1, Number(target) || 1));
+      if (next === state.tablePage) return;
+      state.tablePage = next;
+      renderRowsV2();
+      const wrap = document.querySelector('#restockView .table-wrap');
+      if (wrap) wrap.scrollTop = 0;
+    }
+
+    function setTableFilter(mode) {
+      // 再次点同一个按钮 = 取消;'all' 也表示取消
+      const next = (mode === state.tableFilter || mode === 'all') ? 'all' : mode;
+      state.tableFilter = next;
+      state.tablePage = 1;
+      // 若正处于「处理清单」等其它视图,切回备货明细表才能看到筛选结果
+      if (state.activeView !== 'restock') setActiveView('restock');
+      renderStockoutComparisonMetrics();
+      renderRowsV2();
+      if (next !== 'all') {
+        const panel = document.querySelector('#restockView .table-panel');
+        if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function stageName(row) {
+      const days = listingDaysOf(row);
+      if (!days) return '上架时间缺失';
+      if (days <= 60) return '新品期';
+      if (days <= 120) return '成长期';
+      if (days <= 180) return '稳定期';
+      return '老品期';
+    }
+
+    function listingAgeText(row) {
+      const days = listingDaysOf(row);
+      if (!days) return '上架时间缺失';
+      const shelf = row.shelfTime || row.listingTime || '';
+      return `${shelf ? `${shelf} · ` : ''}上架${fmt(days)}天`;
+    }
+
+    function addDaysIso(dateText, days) {
+      const baseText = dateOnly(dateText || state.snapshotDate || new Date().toISOString().slice(0, 10));
+      const base = /^\d{4}-\d{2}-\d{2}$/.test(baseText) ? new Date(`${baseText}T00:00:00Z`) : new Date();
+      base.setUTCDate(base.getUTCDate() + days);
+      return base.toISOString().slice(0, 10);
+    }
+
+    function normalizeIsoDateText(value) {
+      const raw = String(value || '').trim();
+      if (!raw || raw === '-') return '';
+      const match = raw.match(/(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})/);
+      if (!match) return '';
+      return `${match[1]}-${String(match[2]).padStart(2, '0')}-${String(match[3]).padStart(2, '0')}`;
+    }
+
+    function restockMonitorDate(row) {
+      return [
+        row.planEtaDateText,
+        row.inboundAirEtaDate,
+        row.inboundSeaEtaDate,
+        row.planShipDateText,
+        row.inboundAirShipDate,
+        row.inboundSeaShipDate,
+      ].map(normalizeIsoDateText).find(Boolean) || '';
+    }
+
+    function skuKeys(row) {
+      return [row && row.localSku, row && row.asin]
+        .map((value) => String(value || '').trim().toLowerCase())
+        .filter(Boolean);
+    }
+
+    function sameSku(row, item) {
+      const keys = skuKeys(row);
+      const itemKeys = [item && item.localSku, item && item.asin]
+        .map((value) => String(value || '').trim().toLowerCase())
+        .filter(Boolean);
+      return keys.some((key) => itemKeys.includes(key));
+    }
+
+    function latestGradeChange(row) {
+      return (state.gradeChangeLogs || []).find((log) => sameSku(row, log)) || null;
+    }
+
+    function gradeChangeCell(row) {
+      const log = latestGradeChange(row);
+      if (!log) return '<span class="stage-change-note empty">无变化</span>';
+      const displayText = `${log.oldGrade || '-'} → ${log.newGrade || '-'} · ${log.date || '-'} 变化`;
+      return `
+        <span class="stage-change-note" title="${escapeHtml(displayText)}">
+          <span>${escapeHtml(log.oldGrade || '-')} → ${escapeHtml(log.newGrade || '-')}</span>
+          <span class="stage-change-date">${escapeHtml(log.date || '-')}</span>
+        </span>
+      `;
+    }
+
+    // 动作日志按 SKU 建索引，避免每行全量扫日志（补历史后日志上千条，O(行×日志) 会卡渲染）。
+    // state.actionLogs 变动时(loadData / mergeActionLog)把 actionLogIndex 置 null 触发重建。
+    function buildActionLogIndex() {
+      const idx = new Map();
+      for (const log of (state.actionLogs || [])) {
+        [log && log.localSku, log && log.asin]
+          .map((v) => String(v || '').trim().toLowerCase()).filter(Boolean)
+          .forEach((k) => { let a = idx.get(k); if (!a) { a = []; idx.set(k, a); } a.push(log); });
+      }
+      state.actionLogIndex = idx;
+      return idx;
+    }
+
+    function actionHistoryFor(row) {
+      const idx = state.actionLogIndex || buildActionLogIndex();
+      const rowOperator = String(row && row.operator || '').trim();
+      const seen = new Set();
+      const out = [];
+      for (const k of skuKeys(row)) {
+        const arr = idx.get(k);
+        if (!arr) continue;
+        for (const log of arr) {
+          if (seen.has(log)) continue;
+          seen.add(log);
+          const logOperator = String(log && log.operator || '').trim();
+          if (rowOperator && logOperator !== rowOperator) continue;
+          out.push(log);
+        }
+      }
+      return out;
+    }
+
+    function latestActionLog(row) {
+      return actionHistoryFor(row).slice().sort((a, b) => {
+        const at = Date.parse(a.createdAt || '') || 0;
+        const bt = Date.parse(b.createdAt || '') || 0;
+        return bt - at;
+      })[0] || null;
+    }
+
+    function isStageActionDeferred(row) {
+      const log = latestActionLog(row);
+      if (!log) return false;
+      const nextDate = dateOnly(log.nextDate || '');
+      if (nextDate && daysUntil(nextDate) > 0) return true;
+      const savedDate = dateOnly(log.createdAt || log.snapshotDate || state.gradeSnapshotDate || state.snapshotDate || todayIso());
+      const reviewDate = addDaysLocal(savedDate, 14);
+      if (daysUntil(reviewDate) > 0) return true;
+      return savedDate === todayIso();
+    }
+
+    // 低等级(C/新C/D/新D):建议备货恒为 0,但按等级规则必须处理(C=调整/清货、D=弃置)。
+    // 等级处理清单不能像备货清单那样只看"建议备货>0",否则 C/D 永远进不来(选 C 永远"暂无")。
+    function isLowGrade(grade) {
+      return /C$|D$/.test(String(grade || '').trim().toUpperCase());
+    }
+
+    function needsDailyStageAction(row) {
+      if (!row || row.canSave === false) return false;
+      if (isStageActionDeferred(row)) return false;
+      // 需补货(S/A/B 建议>0)或 属于需"调整/清货/弃置"决策的 C/D 级 → 进等级处理清单。
+      return inputTotal(row) > 0 || isLowGrade(row.grade);
+    }
+
+    function addDaysLocal(dateText, days) {
+      const raw = dateOnly(dateText);
+      const base = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00`) : new Date();
+      base.setDate(base.getDate() + days);
+      const year = base.getFullYear();
+      const month = String(base.getMonth() + 1).padStart(2, '0');
+      const day = String(base.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function daysUntil(dateText) {
+      const target = dateOnly(dateText);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(target)) return 0;
+      const today = new Date(`${todayIso()}T00:00:00`);
+      const date = new Date(`${target}T00:00:00`);
+      return Math.ceil((date - today) / 86400000);
+    }
+
+    function reviewItems(rows) {
+      return (rows || []).map((row) => {
+        const log = latestActionLog(row);
+        if (!log) return null;
+        const savedDate = dateOnly(log.createdAt || log.snapshotDate || state.gradeSnapshotDate || state.snapshotDate || todayIso());
+        const reviewDate = addDaysLocal(savedDate, 14);
+        const remainDays = daysUntil(reviewDate);
+        return { row, log, savedDate, reviewDate, remainDays };
+      }).filter(Boolean).sort((a, b) => {
+        if ((a.remainDays <= 0) !== (b.remainDays <= 0)) return a.remainDays <= 0 ? -1 : 1;
+        if (a.remainDays !== b.remainDays) return a.remainDays - b.remainDays;
+        return number(b.row.s30) - number(a.row.s30);
+      });
+    }
+
+    function renderReviewPanel(rows) {
+      state.reviewRows = rows || [];
+      const allItems = reviewItems(rows);
+      const dueCount = allItems.filter((item) => item.remainDays <= 0).length;
+      // 分页：到期在前，一次只渲染一页(跟踪数会随保存/自动入账增多)。
+      const pageCount = Math.max(1, Math.ceil(allItems.length / REVIEW_PAGE_SIZE));
+      if (state.reviewPage > pageCount) state.reviewPage = pageCount;
+      if (state.reviewPage < 1) state.reviewPage = 1;
+      const items = allItems.slice((state.reviewPage - 1) * REVIEW_PAGE_SIZE, state.reviewPage * REVIEW_PAGE_SIZE);
+      const meta = $('reviewMeta');
+      if (meta) meta.textContent = `${dueCount} 个到期 / ${allItems.length} 个跟踪${pageCount > 1 ? ` · 第 ${state.reviewPage}/${pageCount} 页` : ''}`;
+      const pager = $('reviewPager');
+      if (pager) pager.innerHTML = pageCount > 1 ? `
+        <button type="button" data-review-pager="first" ${state.reviewPage <= 1 ? 'disabled' : ''}>首页</button>
+        <button type="button" data-review-pager="prev" ${state.reviewPage <= 1 ? 'disabled' : ''}>上一页</button>
+        <span>第 ${state.reviewPage} / ${pageCount} 页 · 共 ${allItems.length} 个</span>
+        <button type="button" data-review-pager="next" ${state.reviewPage >= pageCount ? 'disabled' : ''}>下一页</button>
+        <button type="button" data-review-pager="last" ${state.reviewPage >= pageCount ? 'disabled' : ''}>末页</button>` : '';
+      const list = $('reviewList');
+      if (!list) return;
+      if (!allItems.length) {
+        list.innerHTML = '<div class="review-empty">暂无需要14天复盘的产品。运营保存处理动作后会自动进入这里。</div>';
+        return;
+      }
+      list.innerHTML = items.map(({ row, log, savedDate, reviewDate, remainDays }) => {
+        const statusText = remainDays <= 0 ? `到期 ${Math.abs(remainDays)}天` : `还剩 ${remainDays}天`;
+        const statusClass = remainDays <= 0 ? '' : ' waiting';
+        return `
+          <div class="review-card">
+            <div class="review-title">
+              <span class="review-main" title="${escapeHtml(row.name || '')}">${escapeHtml(row.asin || '-')} · ${escapeHtml(row.localSku || '-')}</span>
+              <span class="review-sub">${escapeHtml(row.name || '-')} · ${escapeHtml(row.shop || '-')}${row.operator ? ` / ${escapeHtml(row.operator)}` : ''}</span>
+            </div>
+            <div class="review-metric">
+              等级 <strong>${escapeHtml(row.grade || '-')}</strong><br>
+              近7/14/30：${fmt(row.s7)} / ${fmt(row.s14)} / ${fmt(row.s30)}
+            </div>
+            <div class="review-metric">
+              库存 <strong>${row.totalDays === null || row.totalDays === undefined ? '-' : `${fmt(row.totalDays, 1)}天`}</strong><br>
+              建议合计 ${fmt(inputTotal(row))}
+            </div>
+            <div class="review-note" title="${escapeHtml(log.note || '')}">
+              ${escapeHtml(actionLabel(log.action))}：${escapeHtml(log.note || '-')}<br>
+              <span class="review-sub">保存 ${escapeHtml(savedDate || '-')} · 复盘 ${escapeHtml(reviewDate)}</span>
+            </div>
+            <div class="review-status${statusClass}">
+              <strong>${escapeHtml(statusText)}</strong>
+              <span class="review-sub">14天复盘</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function mergeActionLog(log) {
+      if (!log || (!log.id && !log.createdAt)) return;
+      state.actionLogs = state.actionLogs || [];
+      const exists = state.actionLogs.some((item) => (
+        (log.id && item.id === log.id) ||
+        (sameSku(log, item) && item.createdAt === log.createdAt && item.action === log.action)
+      ));
+      if (!exists) { state.actionLogs.unshift(log); state.actionLogIndex = null; }
+    }
+
+    function updateStageHistoryButton(item, row) {
+      const button = item && item.querySelector('[data-stage-history]');
+      if (!button) return;
+      const count = actionHistoryFor(row).length;
+      button.disabled = count <= 0;
+      button.textContent = `历史${count ? ` ${count}` : ''}`;
+    }
+
+    function updateStageSelectedCount() {
+      const count = document.querySelectorAll('#stageGrid [data-stage-select]:checked').length;
+      const el = $('stageSelectedCount');
+      if (el) el.textContent = String(count);
+      const all = $('stageSelectAll');
+      if (all) {
+        const boxes = Array.from(document.querySelectorAll('#stageGrid [data-stage-select]'));
+        all.checked = boxes.length > 0 && boxes.every((box) => box.checked);
+        all.indeterminate = boxes.some((box) => box.checked) && !all.checked;
+      }
+    }
+
+    function selectedStageItems() {
+      return Array.from(document.querySelectorAll('#stageGrid [data-stage-select]:checked'))
+        .map((box) => box.closest('[data-stage-index]'))
+        .filter(Boolean);
+    }
+
+    function stageMetaPolicy(name) {
+      const map = {
+        '新品期': { desc: '0-60天 · 14天复盘，允许新品慢起量', reviewDays: 14, deadlineDays: 60 },
+        '成长期': { desc: '61-120天 · 14天复盘，重点看能否升级', reviewDays: 14, deadlineDays: 120 },
+        '稳定期': { desc: '121-180天 · 30天维护，防缺货和降级', reviewDays: 30, deadlineDays: 180 },
+        '老品期': { desc: '180天以上 · 14天无改善进入淘汰评估', reviewDays: 14, deadlineDays: 180 },
+        '上架时间缺失': { desc: '先补上架日期，否则无法进入周期提醒', reviewDays: 7, deadlineDays: 0 },
+      };
+      return map[name] || map['上架时间缺失'];
+    }
+
+    function stageSuggestion(row) {
+      const name = stageName(row);
+      const meta = stageMetaPolicy(name);
+      const days = listingDaysOf(row);
+      const totalSuggest = inputTotal(row);
+      const stockDays = row.totalDays === null || row.totalDays === undefined ? null : number(row.totalDays);
+      if (name === '上架时间缺失') {
+        return { action: '补上架日期', nextDate: addDaysIso(state.snapshotDate, 3), reason: '缺少上架日期，无法判断新品/成长/老品周期。', tone: 'hot' };
+      }
+      if (riskScore(row) >= 80 || (stockDays !== null && stockDays <= 7)) {
+        return { action: '已备货', nextDate: addDaysIso(state.snapshotDate, 7), reason: '库存天数偏低或存在断货风险，优先确认补货。', tone: 'hot' };
+      }
+      if (totalSuggest > 0) {
+        return { action: '已备货', nextDate: addDaysIso(state.snapshotDate, meta.reviewDays), reason: `系统建议备货 ${fmt(totalSuggest)} 件，到期复盘是否仍需补。`, tone: 'hot' };
+      }
+      if (days > meta.deadlineDays && number(row.s30) <= 0) {
+        return { action: '淘汰评估', nextDate: addDaysIso(state.snapshotDate, 7), reason: '已超过当前阶段观察期且近30天无销量，建议进入淘汰或清库存评估。', tone: 'hot' };
+      }
+      if (number(row.s14) <= 0 && days > 60) {
+        return { action: '调整广告', nextDate: addDaysIso(state.snapshotDate, 14), reason: '近14天无销量，先排查广告、价格、主图和关键词。', tone: '' };
+      }
+      return { action: '观察', nextDate: addDaysIso(state.snapshotDate, meta.reviewDays), reason: `按 ${meta.reviewDays} 天周期继续复盘，到期记录动作。`, tone: '' };
+    }
+
+    function parseStageAdvice(text) {
+      const raw = String(text || '').trim();
+      if (!raw.includes('[等级处理]')) return { action: '', nextDate: '', note: raw };
+      const parts = Object.fromEntries(raw.replace('[等级处理]', '').split(';').map((part) => {
+        const [key, ...rest] = part.split(':');
+        return [String(key || '').trim(), rest.join(':').trim()];
+      }).filter(([key]) => key));
+      const action = parts['动作'] || '';
+      const nextDate = parts['下次'] || '';
+      const note = parts['备注'] || '';
+      return { action, nextDate: nextDate === '-' ? '' : nextDate, note: note === '-' ? '' : note };
+    }
+
+    function composeStageAdvice({ action, nextDate, note }) {
+      return `[等级处理] 动作:${action || '观察'}; 下次:${nextDate || '-'}; 备注:${note || '-'}`;
+    }
+
+    // 显示层：动作以"建议"措辞呈现（列名已是「建议动作」）。内部 value 保持原词，
+    // 不改已保存记录/保存逻辑；历史与复盘展示也走 actionLabel 保持一致。
+    const ACTION_LABELS = {
+      '观察': '建议观察', '已备货': '建议备货', '暂不备货': '建议暂不备货',
+      '调整广告': '建议调整广告', '优化Listing': '建议优化Listing', '清库存': '建议清库存',
+      '下架': '建议下架', '淘汰评估': '建议淘汰评估', '补上架日期': '建议补上架日期',
+    };
+    function actionLabel(value) {
+      return ACTION_LABELS[value] || value || '建议观察';
+    }
+    function actionOptions(selected) {
+      const options = ['观察', '已备货', '已提交采购计划', '已提交发货计划', '已到货', '暂不备货', '调整广告', '优化Listing', '清库存', '下架', '淘汰评估', '补上架日期'];
+      return options.map((value) => `<option value="${escapeHtml(value)}"${value === selected ? ' selected' : ''}>${escapeHtml(actionLabel(value))}</option>`).join('');
+    }
+
+    let stageImageVersion = 0;
+    async function renderDecisionPanels() {
+      const imageVersion = ++stageImageVersion;
+      const rows = sortRows((state.gradeRows && state.gradeRows.length) ? state.gradeRows : state.rows);
+      const stages = ['新品期', '成长期', '稳定期', '老品期', '上架时间缺失'];
+      state.stageRows = [];
+      const deferredCount = rows.filter(isStageActionDeferred).length;
+      const orderedRows = rows.slice().sort((a, b) => {
+        const ai = stages.indexOf(stageName(a));
+        const bi = stages.indexOf(stageName(b));
+        if (ai !== bi) return ai - bi;
+        const riskDiff = riskScore(b) - riskScore(a);
+        if (riskDiff) return riskDiff;
+        const suggestDiff = inputTotal(b) - inputTotal(a);
+        if (suggestDiff) return suggestDiff;
+        return number(b.s30) - number(a.s30);
+      });
+      // 「运营处理动作」是否已填：运营保存过的备注非空，或 AI 已预填采购计划草稿(planQty>0)——两者都算"已填"。
+      const adviceFilled = (r) => String(parseStageAdvice(r.operatorAdvice).note || '').trim() !== '' || Number(r.planQty) > 0 || Number(r.shipQty) > 0;
+      const doneRows = orderedRows.filter(adviceFilled);                                        // 已填(AI 预填 或 运营已填)
+      const todoRows = orderedRows.filter((r) => needsDailyStageAction(r) && !adviceFilled(r));  // 未填(待处理且运营处理动作为空)
+      // 关键词搜索时展示所有命中，方便回查/补记；否则按处理状态：未填(待处理,默认) / 已填 / 全部。
+      const searchActive = String(state.filters.search || '').trim() !== '';
+      const status = state.filters.stageStatus || 'todo';
+      const listRows = searchActive ? orderedRows
+        : (status === 'done' ? doneRows : (status === 'all' ? orderedRows : todoRows));
+      // 分页：一次只渲染一页(避免"全部"几千行卡渲染)。
+      const stagePageCount = Math.max(1, Math.ceil(listRows.length / STAGE_PAGE_SIZE));
+      if (state.stagePage > stagePageCount) state.stagePage = stagePageCount;
+      if (state.stagePage < 1) state.stagePage = 1;
+      const pageRows = listRows.slice((state.stagePage - 1) * STAGE_PAGE_SIZE, state.stagePage * STAGE_PAGE_SIZE);
+      await preloadProductImageFields(pageRows, ['imageUrl', 'largeImageUrl'], AUTH.fetch.bind(AUTH));
+      if (imageVersion !== stageImageVersion) return;
+      const pageInfo = stagePageCount > 1 ? ` · 第 ${state.stagePage}/${stagePageCount} 页` : '';
+      const suffix = `${deferredCount ? ` · 已在提醒周期 ${deferredCount}` : ''}${state.gradeSnapshotDate ? ` · 等级快照 ${state.gradeSnapshotDate}` : ''}`;
+      const countText = status === 'done' ? `${doneRows.length || 0} 个已填运营处理动作 / ${rows.length || 0} 个 SKU`
+        : status === 'all' ? `全部 ${orderedRows.length || 0} 个 SKU`
+        : `${todoRows.length || 0} 个待处理 / ${rows.length || 0} 个 SKU`;
+      $('stageMeta').textContent = (searchActive
+        ? `搜索命中 ${listRows.length || 0} 个 SKU（含已处理）${state.gradeSnapshotDate ? ` · 等级快照 ${state.gradeSnapshotDate}` : ''}`
+        : countText + suffix) + pageInfo;
+      $('stageGrid').innerHTML = `
+        <div class="stage-table-wrap">
+          <div class="stage-bulk-bar">
+            <label class="stage-bulk-meta"><input id="stageSelectAll" type="checkbox"> 全选</label>
+            <select class="stage-control" id="bulkStageAction">${actionOptions('已备货')}</select>
+            <input class="stage-control" id="bulkStageDate" type="date" value="${escapeHtml(todayIso())}" title="批量下次提醒日期">
+            <input class="stage-control stage-note" id="bulkStageNote" type="text" maxlength="120" placeholder="批量备注">
+            <button class="stage-bulk-button hot" type="button" data-stage-bulk-restocked>批量建议备货</button>
+            <button class="stage-bulk-button" type="button" data-stage-bulk-save>批量保存</button>
+            <span class="stage-bulk-meta">已选 <strong id="stageSelectedCount">0</strong> 项</span>
+          </div>
+          <table class="stage-table">
+            <thead>
+              <tr>
+                <th class="stage-col-check"></th>
+                <th class="stage-col-image">图片</th>
+                <th class="stage-col-stage">等级</th>
+                <th class="stage-col-change">等级变化</th>
+                <th class="stage-col-sku">ASIN / 领星SKU</th>
+                <th class="stage-col-name">品名</th>
+                <th class="stage-col-date">上架日期</th>
+                <th class="stage-col-sales">近7/14/30d</th>
+                <th class="stage-col-num">近90d</th>
+                <th class="stage-col-stock">销速 / 库存</th>
+                <th class="stage-col-suggest">建议备货</th>
+                <th class="stage-col-action">建议动作</th>
+                <th class="stage-col-advice">运营处理动作</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${pageRows.map((row) => {
+                row.inputSuggestAir = inputAir(row);
+                row.inputSuggestKahang = inputKahang(row);
+                row.inputSuggestSea = inputSea(row);
+                row.inputSuggestTotal = inputTotal(row);
+                const stageIndex = state.stageRows.push(row) - 1;
+                const suggestion = stageSuggestion(row);
+                const saved = parseStageAdvice(row.operatorAdvice);
+                // 运营已在领星提交采购计划(erp_purchase_plans)→ 自动预填「运营处理动作」草稿 + 把建议动作预置为"已提交采购计划"，
+                // 运营点保存即确认。只要有计划就预置(不管系统是否还建议再补)；仅在运营未保存过动作时预填，不覆盖已保存内容。
+                const planNote = row.planQty ? `采购计划${row.planSn || ''}：${fmt(row.planQty)}套（${String(row.planTime || '').slice(0, 10)}提交）` : '';
+                const shipMethod = (String(row.shipChannel || '').match(/空派|海派|卡航|陆运|铁路|快递|卡车/) || [''])[0];
+                const arrivedNote = row.shipArrived ? `已到货：${fmt(row.shipQty)}套（${row.shipDate || ''}发·${row.shipStore || ''}${shipMethod ? '·' + shipMethod : ''}，在途清零）` : '';
+                const shipNote = (row.shipQty && !row.shipArrived) ? `发货计划：${fmt(row.shipQty)}套（${row.shipDate || ''}发往${row.shipStore || ''}${shipMethod ? '·' + shipMethod : ''}）` : '';
+                // 链路最靠后的状态优先：已到货(在途清零) → 已提交发货计划(在途) → 已提交采购计划。
+                const selectedAction = saved.action || (row.shipArrived ? '已到货' : (row.shipQty > 0 ? '已提交发货计划' : (row.planQty > 0 ? '已提交采购计划' : suggestion.action)));
+                const nextDate = saved.nextDate || todayIso();
+                const note = saved.note || arrivedNote || shipNote || planNote;
+                const historyCount = actionHistoryFor(row).length;
+                return `
+                  <tr data-stage-index="${stageIndex}">
+                    <td class="stage-col-check"><input type="checkbox" data-stage-select aria-label="选择 ${escapeHtml(row.localSku || row.asin || '')}"></td>
+                    <td class="stage-col-image">${productThumb(row)}</td>
+                    <td class="stage-col-stage">
+                      <span class="grade-pill ${gradeClassV2(row.grade)}">${escapeHtml(row.grade || '-')}</span>
+                    </td>
+                    <td class="stage-col-change">${gradeChangeCell(row)}</td>
+                    <td class="stage-col-sku" title="${escapeHtml(`${row.asin || '-'} / ${row.localSku || '-'}`)}">
+                      <span class="stage-sku-main">${escapeHtml(row.asin || '-')}</span>
+                      <span class="stage-sub">${escapeHtml(row.localSku || '-')}</span>
+                    </td>
+                    <td class="stage-col-name" title="${escapeHtml(row.name || '')}">
+                      <span class="stage-name-main">${escapeHtml(row.name || '-')}</span>
+                      <span class="stage-sub">${escapeHtml(row.shop || '-')}${row.operator ? ` / ${escapeHtml(row.operator)}` : ''}</span>
+                    </td>
+                    <td class="stage-col-date">
+                      <span class="stage-name-main">${escapeHtml(row.shelfTime || row.listingTime || '缺失')}</span>
+                    </td>
+                    <td class="stage-col-sales"><div class="stage-sales-stack">
+                      ${salesChip(row.s7, 'sales-7', '近7天销量')}
+                      ${salesChip(row.s14, 'sales-14', '近14天销量')}
+                      ${salesChip(row.s30, 'sales-30', '近30天销量')}
+                    </div></td>
+                    <td class="stage-col-num">${fmt(row.s90)}</td>
+                    <td class="stage-col-stock">${totalDaysText(row)}</td>
+                    <td class="stage-col-suggest">
+                      <span class="small-pill ${suggestion.tone}">合计 ${fmt(row.inputSuggestTotal)}</span>
+                      ${row.inputSuggestTotal > 0 ? `<span class="stage-sub">空 ${fmt(row.inputSuggestAir)} / 卡 ${fmt(row.inputSuggestKahang)} / 海 ${fmt(row.inputSuggestSea)}</span>` : ''}
+                      ${row.method ? `<span class="stage-sub" title="${escapeHtml(row.method)}" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#b45309;">${escapeHtml(row.method)}</span>` : ''}
+                      ${row.shipArrived ? `<span class="stage-sub" title="发货计划 ${escapeHtml(row.shipSerial || '')} · ${escapeHtml(row.shipChannel || '')} · 发起 ${escapeHtml(row.shipInitiator || '')}（在途已清零=已到货）" style="color:#059669;font-weight:800;">✅ 已到货 ${fmt(row.shipQty)}套 · ${escapeHtml(String(row.shipDate || '').slice(5, 10))}</span>`
+                        : (row.shipQty ? `<span class="stage-sub" title="发货计划 ${escapeHtml(row.shipSerial || '')} · ${escapeHtml(row.shipChannel || '')} · 发起 ${escapeHtml(row.shipInitiator || '')}" style="color:#7c3aed;font-weight:800;">📦 已发货 ${fmt(row.shipQty)}套${Number(row.airTransit) > 0 ? '·在途' + fmt(row.airTransit) : ''}</span>`
+                        : (row.planQty ? `<span class="stage-sub" title="采购计划 ${escapeHtml(row.planSn || '')} · 创建人 ${escapeHtml(row.planCreator || '')} · ${escapeHtml(row.planStatus || '')}" style="color:#0369a1;font-weight:800;">📋 已提交 ${fmt(row.planQty)}套 · ${escapeHtml(String(row.planTime || '').slice(5, 10))}</span>` : ''))}
+                    </td>
+                    <td class="stage-col-action">
+                      ${((saved.action || saved.note) && !state.stageEditing.has(row.id))
+                        ? `<div class="stage-action-row"><span class="stage-recorded">✓ 已入账</span><span class="stage-sub">${escapeHtml(actionLabel(saved.action))}${saved.nextDate ? ` · ${escapeHtml(saved.nextDate)}` : ''}</span></div>`
+                        : `<div class="stage-action-row">
+                        <select class="stage-control" data-stage-field="action">${actionOptions(selectedAction)}</select>
+                        <input class="stage-control" data-stage-field="nextDate" type="date" value="${escapeHtml(nextDate)}" title="下次提醒日期">
+                      </div>`}
+                    </td>
+                    <td class="stage-col-advice">
+                      ${((saved.action || saved.note) && !state.stageEditing.has(row.id))
+                        ? `<div class="stage-advice-row">
+                        <span class="stage-sub" title="${escapeHtml(saved.note || '')}" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${escapeHtml(saved.note || '-')}</span>
+                        <button class="stage-history" type="button" data-stage-history${historyCount ? '' : ' disabled'}>历史${historyCount ? ` ${historyCount}` : ''}</button>
+                        <button class="stage-edit" type="button" data-stage-edit>编辑</button>
+                      </div>`
+                        : `<div class="stage-advice-row">
+                        <input class="stage-control stage-note" data-stage-field="note" type="text" value="${escapeHtml(note)}" placeholder="运营处理动作">
+                        <button class="stage-history" type="button" data-stage-history${historyCount ? '' : ' disabled'}>历史${historyCount ? ` ${historyCount}` : ''}</button>
+                        <button class="stage-save" type="button" data-stage-save${row.canSave === false ? ' disabled title="该等级记录未匹配到备货快照，暂不能保存处理动作"' : ''}>${row.canSave === false ? '仅展示' : '保存'}</button>
+                      </div>`}
+                    </td>
+                  </tr>
+                `;
+              }).join('') || `<tr><td colspan="13"><div class="empty">今天暂无需要处理的 SKU。已记录动作的产品会进入 14 天复盘。</div></td></tr>`}
+            </tbody>
+          </table>
+          ${stagePageCount > 1 ? `
+          <div class="stage-pager">
+            <button type="button" data-stage-pager="first" ${state.stagePage <= 1 ? 'disabled' : ''}>首页</button>
+            <button type="button" data-stage-pager="prev" ${state.stagePage <= 1 ? 'disabled' : ''}>上一页</button>
+            <span>第 ${state.stagePage} / ${stagePageCount} 页 · 共 ${listRows.length} 条</span>
+            <button type="button" data-stage-pager="next" ${state.stagePage >= stagePageCount ? 'disabled' : ''}>下一页</button>
+            <button type="button" data-stage-pager="last" ${state.stagePage >= stagePageCount ? 'disabled' : ''}>末页</button>
+          </div>` : ''}
+        </div>
+      `;
+      renderReviewPanel(orderedRows);
+
+    }
+
+    function hideLegacyFilters() {
+      ['riskFilter', 'minDays', 'maxDays'].forEach((id) => {
+        const el = $(id);
+        const field = el && el.closest('.field');
+        if (field) field.style.display = 'none';
+      });
+    }
+
+    function setActiveView(view) {
+      state.activeView = view === 'stage' ? 'stage' : 'restock';
+      const isStage = state.activeView === 'stage';
+      $('restockView').hidden = isStage;
+      $('stageView').hidden = !isStage;
+      document.querySelectorAll('[data-view-tab]').forEach((button) => {
+        button.classList.toggle('active', button.dataset.viewTab === state.activeView);
+      });
+      // 按视图切换筛选可见性：今日清单(等级处理)用「处理状态」；备货建议(SKU表)用「备货方式」。
+      const methodField = $('methodFilter') && $('methodFilter').closest('.field');
+      const statusField = $('stageStatusFilter') && $('stageStatusFilter').closest('.field');
+      if (methodField) methodField.style.display = isStage ? 'none' : '';
+      if (statusField) statusField.style.display = isStage ? '' : 'none';
+      if (!isStage) setTimeout(renderStockoutComparisonChart, 0);
+    }
+
+    function updateSaveDot(tr, status, title) {
+      const dot = tr && tr.querySelector('[data-save-dot]');
+      if (!dot) return;
+      dot.className = `save-dot${status ? ` ${status}` : ''}`;
+      dot.title = title || '';
+    }
+
+    function updateComputedCells(tr, row) {
+      row.inputSuggestTotal = inputTotal(row);
+      row.postSuggestionDays = calcPostSuggestionDays(row);
+      const totalCell = tr.querySelector('[data-total-cell]');
+      const afterDaysCell = tr.querySelector('[data-after-days-cell]');
+      if (totalCell) totalCell.textContent = fmt(row.inputSuggestTotal);
+      if (afterDaysCell) afterDaysCell.textContent = row.postSuggestionDays === null ? '-' : fmt(row.postSuggestionDays, 1);
+      renderKpis();
+    }
+
+    function scheduleRowSave(row, tr) {
+      if (!row || !row.id) return;
+      updateSaveDot(tr, 'saving', '保存中');
+      clearTimeout(saveTimers.get(row.id));
+      saveTimers.set(row.id, setTimeout(() => saveRow(row, tr), 520));
+    }
+
+    async function saveRow(row, tr) {
+      try {
+        const response = await fetch(`/api/restock-suggestions/${encodeURIComponent(row.id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            feedbackVersion: row.feedbackVersion,
+            opsSuggestedAirQty: inputAir(row),
+            opsSuggestedKahangQty: inputKahang(row),
+            opsSuggestedSeaQty: inputSea(row),
+            opsActualAdvice: row.operatorAdvice || '',
+          }),
+        });
+        const payload = await readJsonResponse(response);
+        if (!response.ok || payload.ok === false) throw new Error(payload.error || payload.detail || `HTTP ${response.status}`);
+        row.opsUpdatedAt = payload.row && payload.row.opsUpdatedAt ? payload.row.opsUpdatedAt : new Date().toISOString();
+        row.feedbackVersion = payload.row && payload.row.feedbackVersion;
+        updateSaveDot(tr, 'saved', '已保存');
+      } catch (err) {
+        updateSaveDot(tr, 'error', err.message || '保存失败');
+      }
+    }
+
+    function handleEditableInput(event) {
+      const input = event.target.closest('[data-edit-field]');
+      if (!input) return;
+      const tr = input.closest('tr[data-index]');
+      if (!tr) return;
+      const row = (state.renderedRows || state.rows)[Number(tr.dataset.index)];
+      if (!row) return;
+
+      const field = input.dataset.editField;
+      if (field === 'inputSuggestAir' || field === 'inputSuggestKahang' || field === 'inputSuggestSea') {
+        const qty = Math.max(0, Math.min(999999, Math.round(number(input.value))));
+        row[field] = qty;
+      } else if (field === 'operatorAdvice') {
+        row.operatorAdvice = input.value;
+        input.closest('td')?.setAttribute('title', input.value);
+      }
+      updateComputedCells(tr, row);
+      scheduleRowSave(row, tr);
+    }
+
+    async function saveStageDecision(row, item, options = {}) {
+      if (!row || !row.id || !item) return;
+      const button = item.querySelector('[data-stage-save]');
+      const action = item.querySelector('[data-stage-field="action"]')?.value || '观察';
+      const nextDate = item.querySelector('[data-stage-field="nextDate"]')?.value || '';
+      const note = item.querySelector('[data-stage-field="note"]')?.value || '';
+      row.operatorAdvice = composeStageAdvice({ action, nextDate, note });
+      if (button) {
+        button.className = 'stage-save';
+        button.textContent = '保存中';
+        button.disabled = true;
+      }
+      try {
+        const response = await fetch(`/api/restock-suggestions/${encodeURIComponent(row.id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            feedbackVersion: row.feedbackVersion,
+            opsSuggestedAirQty: inputAir(row),
+            opsSuggestedKahangQty: inputKahang(row),
+            opsSuggestedSeaQty: inputSea(row),
+            stageAction: action,
+            stageNextDate: nextDate,
+            stageNote: note,
+            opsActualAdvice: row.operatorAdvice || '',
+          }),
+        });
+        const payload = await readJsonResponse(response);
+        if (!response.ok || payload.ok === false) throw new Error(payload.error || payload.detail || `HTTP ${response.status}`);
+        row.opsUpdatedAt = payload.row && payload.row.opsUpdatedAt ? payload.row.opsUpdatedAt : new Date().toISOString();
+        row.feedbackVersion = payload.row && payload.row.feedbackVersion;
+        mergeActionLog(payload.actionLog || {
+          id: `local-${Date.now()}`,
+          snapshotDate: state.gradeSnapshotDate || state.snapshotDate || todayIso(),
+          shop: row.shop || '',
+          operator: row.operator || '',
+          asin: row.asin || '',
+          localSku: row.localSku || '',
+          grade: row.grade || '',
+          action,
+          nextDate,
+          note,
+          createdBy: '',
+          createdAt: row.opsUpdatedAt,
+        });
+        state.stageEditing.delete(row.id);   // 保存成功 → 退出编辑态，重渲染回到"已入账"只读
+        updateStageHistoryButton(item, row);
+        renderReviewPanel(state.stageRows || []);
+        if (options.rerender !== false) {
+          setTimeout(() => renderDecisionPanels(), 260);
+        }
+        if (button) {
+          button.className = 'stage-save saved';
+          button.textContent = '已保存';
+        }
+      } catch (err) {
+        if (button) {
+          button.className = 'stage-save error';
+          button.textContent = '保存失败';
+          button.title = err.message || '保存失败';
+        }
+      } finally {
+        if (button) {
+          button.disabled = false;
+          setTimeout(() => {
+            if (button.classList.contains('saved')) {
+              button.className = 'stage-save';
+              button.textContent = '保存';
+            }
+          }, 1600);
+        }
+      }
+    }
+
+    async function saveBulkStageDecision(forceAction = '') {
+      const items = selectedStageItems();
+      if (!items.length) return;
+      const action = forceAction || $('bulkStageAction')?.value || '观察';
+      const nextDate = $('bulkStageDate')?.value || todayIso();
+      const note = $('bulkStageNote')?.value || '';
+      const buttons = document.querySelectorAll('[data-stage-bulk-save], [data-stage-bulk-restocked]');
+      buttons.forEach((button) => {
+        button.disabled = true;
+        button.textContent = button.matches('[data-stage-bulk-restocked]') ? '保存中' : '批量保存中';
+      });
+      try {
+        for (const item of items) {
+          const row = (state.stageRows || [])[Number(item.dataset.stageIndex)];
+          if (!row || row.canSave === false) continue;
+          const actionEl = item.querySelector('[data-stage-field="action"]');
+          const dateEl = item.querySelector('[data-stage-field="nextDate"]');
+          const noteEl = item.querySelector('[data-stage-field="note"]');
+          if (actionEl) actionEl.value = action;
+          if (dateEl) dateEl.value = nextDate;
+          if (noteEl && note) noteEl.value = note;
+          await saveStageDecision(row, item, { rerender: false });
+        }
+      } finally {
+        renderDecisionPanels();
+      }
+    }
+
+    function closeActionPopover() {
+      const popover = $('actionPopover');
+      if (!popover) return;
+      popover.hidden = true;
+      popover.innerHTML = '';
+    }
+
+    function showActionHistory(row, anchor) {
+      const logs = actionHistoryFor(row);
+      const popover = $('actionPopover');
+      if (!popover || !logs.length) return;
+      popover.innerHTML = `
+        <div class="action-popover-title">${escapeHtml(row.localSku || row.asin || '-')} 历史动作</div>
+        ${logs.map((log) => `
+          <div class="action-popover-row">
+            <div class="action-popover-main">${escapeHtml(actionLabel(log.action))} · ${escapeHtml(log.createdAt || '-')}</div>
+            <span class="action-popover-sub">下次 ${escapeHtml(log.nextDate || '-')}；备注 ${escapeHtml(log.note || '-')}；保存 ${escapeHtml(log.createdBy || '-')}</span>
+          </div>
+        `).join('')}
+      `;
+      const rect = anchor.getBoundingClientRect();
+      const width = 360;
+      const left = Math.min(Math.max(12, rect.right - width), window.innerWidth - width - 12);
+      const top = Math.min(Math.max(12, rect.bottom + 8), window.innerHeight - 340);
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
+      popover.hidden = false;
+    }
+
+    function handleStageDecisionClick(event) {
+      const pagerButton = event.target.closest('[data-stage-pager]');
+      if (pagerButton) {
+        const a = pagerButton.dataset.stagePager;
+        const next = a === 'first' ? 1 : a === 'prev' ? state.stagePage - 1
+          : a === 'next' ? state.stagePage + 1 : a === 'last' ? 999999 : state.stagePage;
+        state.stagePage = Math.max(1, next);
+        renderDecisionPanels();   // renderDecisionPanels 会把 stagePage 夹到实际页数
+        return;
+      }
+      const bulkRestocked = event.target.closest('[data-stage-bulk-restocked]');
+      if (bulkRestocked) {
+        saveBulkStageDecision('已备货');
+        return;
+      }
+      const bulkSave = event.target.closest('[data-stage-bulk-save]');
+      if (bulkSave) {
+        saveBulkStageDecision();
+        return;
+      }
+      const selectAll = event.target.closest('#stageSelectAll');
+      if (selectAll) {
+        document.querySelectorAll('#stageGrid [data-stage-select]').forEach((box) => {
+          box.checked = selectAll.checked;
+        });
+        updateStageSelectedCount();
+        return;
+      }
+      const historyButton = event.target.closest('[data-stage-history]');
+      if (historyButton) {
+        const item = historyButton.closest('[data-stage-index]');
+        if (!item) return;
+        const row = (state.stageRows || [])[Number(item.dataset.stageIndex)];
+        showActionHistory(row, historyButton);
+        return;
+      }
+      const editButton = event.target.closest('[data-stage-edit]');
+      if (editButton) {
+        const item = editButton.closest('[data-stage-index]');
+        if (!item) return;
+        const row = (state.stageRows || [])[Number(item.dataset.stageIndex)];
+        if (row) { state.stageEditing.add(row.id); renderDecisionPanels(); }
+        return;
+      }
+      const button = event.target.closest('[data-stage-save]');
+      if (!button) return;
+      const item = button.closest('[data-stage-index]');
+      if (!item) return;
+      const row = (state.stageRows || [])[Number(item.dataset.stageIndex)];
+      saveStageDecision(row, item);
+    }
+
+    function handleStageDecisionChange(event) {
+      if (event.target.closest('[data-stage-select]')) {
+        updateStageSelectedCount();
+      }
+    }
+
+    function render() {
+      renderMeta();
+      renderKpis();
+      renderRowsV2();
+      renderStockoutComparisonChart();
+      renderDecisionPanels();
+      setActiveView(state.activeView);
+    }
+
+    function inventoryBars(row) {
+      const parts = [
+        ['FBA可售', number(row.fba), 'bar-fba'],
+        ['本地仓', number(row.local), 'bar-local'],
+        ['采购中', number(row.buying), 'bar-buying'],
+        ['在途', number(row.airTransit) + number(row.seaTransit), 'bar-transit'],
+      ];
+      const max = Math.max(...parts.map((part) => part[1]), 1);
+      return parts.map(([label, value, cls]) => `
+        <div class="bar-row">
+          <span>${label}</span>
+          <div class="bar"><span class="${cls}" style="width:${Math.max(4, value / max * 100)}%"></span></div>
+          <strong>${fmt(value)}</strong>
+        </div>
+      `).join('');
+    }
+
+    function salesTrend(row) {
+      const points = [['近7d', row.s7], ['近14d', row.s14], ['近30d', row.s30]];
+      const max = Math.max(...points.map((item) => number(item[1])), 1);
+      return points.map(([label, value]) => `
+        <div class="trend-item">
+          <div class="trend-fill" style="height:${Math.max(8, number(value) / max * 78)}px"></div>
+          <span>${label}</span>
+          <strong>${fmt(value)}</strong>
+        </div>
+      `).join('');
+    }
+
+    function explanation(row) {
+      const risk = riskMeta(row.risk, row.stockDays).label;
+      const transit = number(row.airTransit) + number(row.seaTransit);
+      const parts = [
+        `现货覆盖 ${row.stockDays === null ? '-' : `${fmt(row.stockDays, 1)} 天`}，风险 ${risk}`,
+        `总库存覆盖 ${row.totalDays === null ? '-' : `${fmt(row.totalDays, 1)} 天`}，在途 ${fmt(transit)} 件`,
+      ];
+      if (inputAir(row) > 0) parts.push(`建议空派 ${fmt(inputAir(row))} 件`);
+      if (inputKahang(row) > 0) parts.push(`建议卡航 ${fmt(inputKahang(row))} 件`);
+      if (inputSea(row) > 0) parts.push(`建议海派 ${fmt(inputSea(row))} 件`);
+      if (number(row.profitCny) < 0) parts.push('单件毛利为负，需复核成本或售价');
+      if (row.local > 0) parts.push(`本地仓 ${fmt(row.local)} 件可优先调拨`);
+      return parts.join('；');
+    }
+
+    function openDrawer(row) {
+      state.activeRow = row;
+      const risk = riskMeta(row.risk, row.stockDays);
+      $('drawer').innerHTML = `
+        <div class="drawer-head">
+          <div>
+            <h2 class="drawer-title">${escapeHtml(row.name || row.asin)}</h2>
+            <div class="drawer-sub">${escapeHtml(row.shop)} / ${escapeHtml(row.operator || '-')} / ${escapeHtml(row.asin)}</div>
+          </div>
+          <button class="drawer-close" type="button" id="closeDrawer">×</button>
+        </div>
+        <div class="drawer-body">
+          <section class="section">
+            <h3>产品基础信息</h3>
+            <div class="drawer-product">
+              ${drawerImage(row)}
+              <div class="fact-grid">
+                <div class="fact"><div class="k">等级</div><div class="v">${escapeHtml(row.grade || '-')}</div></div>
+                <div class="fact"><div class="k">售价</div><div class="v">${row.price ? fmt(row.price, 2) : '-'}</div></div>
+                <div class="fact"><div class="k">现货风险</div><div class="v"><span class="risk-pill ${risk.cls}">${risk.label}</span></div></div>
+                <div class="fact"><div class="k">系统方式</div><div class="v">${escapeHtml(row.method || '-')}</div></div>
+                <div class="fact"><div class="k">销速口径</div><div class="v">${escapeHtml(row.rateSource || '-')}</div></div>
+                <div class="fact"><div class="k">采用窗口</div><div class="v">${escapeHtml(row.rateWindow || '-')}</div></div>
+              </div>
+            </div>
+          </section>
+          <section class="section">
+            <h3>销量趋势</h3>
+            <div class="trend-bars">${salesTrend(row)}</div>
+          </section>
+          <section class="section">
+            <h3>库存构成</h3>
+            <div class="bars">${inventoryBars(row)}</div>
+          </section>
+          <section class="section">
+            <h3>系统建议解释</h3>
+            <div class="fact"><div class="v" style="font-size:13px;line-height:1.6;font-weight:800;">${escapeHtml(explanation(row))}</div></div>
+          </section>
+          <section class="section">
+            <h3>利润与物流</h3>
+            <div class="fact-grid">
+              <div class="fact"><div class="k">单件毛利</div><div class="v">${row.profitCny === null ? '-' : money(row.profitCny)}</div></div>
+              <div class="fact"><div class="k">预计月利润</div><div class="v">${money(row.monthProfit || 0)}</div></div>
+              <div class="fact"><div class="k">建议空派</div><div class="v">${fmt(inputAir(row))} 件</div></div>
+              <div class="fact"><div class="k">建议卡航</div><div class="v">${fmt(inputKahang(row))} 件</div></div>
+              <div class="fact"><div class="k">建议海派</div><div class="v">${fmt(inputSea(row))} 件</div></div>
+            </div>
+          </section>
+        </div>
+      `;
+      $('drawer').classList.add('open');
+      $('drawerBackdrop').classList.add('open');
+      $('drawer').setAttribute('aria-hidden', 'false');
+      $('closeDrawer').addEventListener('click', closeDrawer);
+    }
+
+    function closeDrawer() {
+      $('drawer').classList.remove('open');
+      $('drawerBackdrop').classList.remove('open');
+      $('drawer').setAttribute('aria-hidden', 'true');
+    }
+
+    function bindEvents() {
+      hideLegacyFilters();
+      document.querySelectorAll('[data-view-tab]').forEach((button) => {
+        button.addEventListener('click', () => setActiveView(button.dataset.viewTab));
+      });
+      const ids = ['shopFilter', 'operatorFilter', 'gradeFilter', 'methodFilter', 'suggestFilter'];
+      ids.forEach((id) => {
+        $(id).addEventListener('change', (event) => {
+          const map = {
+            shopFilter: 'shop',
+            operatorFilter: 'operator',
+            gradeFilter: 'grade',
+            methodFilter: 'method',
+            suggestFilter: 'suggest',
+          };
+          state.filters[map[id]] = event.target.value;
+          loadData();
+        });
+      });
+
+      // 处理状态：纯客户端筛选(按是否已保存处理动作)，只需重渲染今日清单，不必重查后端。
+      const stageStatusEl = $('stageStatusFilter');
+      if (stageStatusEl) {
+        stageStatusEl.addEventListener('change', (event) => {
+          state.filters.stageStatus = event.target.value;
+          state.stagePage = 1;
+          renderDecisionPanels();
+        });
+      }
+
+      let searchTimer = null;
+      $('searchBox').addEventListener('input', (event) => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          state.filters.search = event.target.value;
+          loadData();
+        }, 260);
+      });
+
+      $('tableBody').addEventListener('click', (event) => {
+        if (event.target.closest('input, a, button')) return;
+        const tr = event.target.closest('tr[data-index]');
+        if (!tr) return;
+        const row = (state.renderedRows || state.rows)[Number(tr.dataset.index)];
+        if (row) openDrawer(row);
+      });
+      $('tableBody').addEventListener('input', handleEditableInput);
+
+      $('tablePager').addEventListener('click', (event) => {
+        const btn = event.target.closest('button[data-pager]');
+        if (!btn) return;
+        const pageCount = Math.max(1, Math.ceil((state.renderedRows || state.rows).length / TABLE_PAGE_SIZE));
+        const action = btn.dataset.pager;
+        const target = action === 'first' ? 1
+          : action === 'prev' ? state.tablePage - 1
+          : action === 'next' ? state.tablePage + 1
+          : action === 'last' ? pageCount
+          : state.tablePage;
+        goTablePage(target, pageCount);
+      });
+      $('tablePager').addEventListener('change', (event) => {
+        const jump = event.target.closest('input.pager-jump');
+        if (!jump) return;
+        const pageCount = Math.max(1, Math.ceil((state.renderedRows || state.rows).length / TABLE_PAGE_SIZE));
+        goTablePage(jump.value, pageCount);
+      });
+
+      $('stockoutDrill').addEventListener('click', (event) => {
+        const btn = event.target.closest('.drill-btn[data-drill]');
+        if (!btn) return;
+        setTableFilter(btn.dataset.drill);
+      });
+
+      $('stageGrid').addEventListener('click', handleStageDecisionClick);
+      $('stageGrid').addEventListener('change', handleStageDecisionChange);
+      $('reviewPager').addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-review-pager]');
+        if (!btn) return;
+        const a = btn.dataset.reviewPager;
+        const next = a === 'first' ? 1 : a === 'prev' ? state.reviewPage - 1
+          : a === 'next' ? state.reviewPage + 1 : a === 'last' ? 999999 : state.reviewPage;
+        state.reviewPage = Math.max(1, next);
+        renderReviewPanel(state.reviewRows || []);
+      });
+      document.addEventListener('click', (event) => {
+        if (event.target.closest('[data-stage-history]') || event.target.closest('#actionPopover')) return;
+        closeActionPopover();
+      });
+
+      $('drawerBackdrop').addEventListener('click', closeDrawer);
+    }
+
+    bindEvents();
+    setActiveView(state.activeView);
+    loadData();
+  </script>
+</body>
+</html>

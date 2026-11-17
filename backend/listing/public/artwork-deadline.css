@@ -1,0 +1,31 @@
+.artwork-deadline-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 24px; border-bottom: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-warning) 9%, var(--color-surface));
+  font-size: 14px; letter-spacing: 0;
+}
+.artwork-deadline-banner div { display: grid; gap: 5px; }
+.artwork-deadline-banner button { flex-shrink: 0; }
+.artwork-deadline-clock { display: block; font-size: 14px; line-height: 1.6; font-variant-numeric: tabular-nums; color: var(--color-accent); letter-spacing: 0; }
+.artwork-deadline-clock.urgent, .deadline-error { color: var(--color-danger); }
+.artwork-deadline-dialog { width: min(860px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); margin: auto; padding: 0; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-bg-elevated); color: var(--color-text); font-size: 14px; letter-spacing: 0; }
+.artwork-deadline-dialog::backdrop { background: color-mix(in srgb, var(--color-text) 40%, transparent); }
+.deadline-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--color-border); }
+.deadline-header h2 { margin: 0; font-size: 18px; }
+.deadline-header button { min-width: 36px; min-height: 36px; }
+.deadline-content { padding: 16px 20px; }
+.deadline-rules { line-height: 1.8; margin: 0 0 16px; }
+.deadline-tabs, .deadline-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0; }
+.deadline-tabs [aria-selected="true"] { color: var(--color-accent); border-color: var(--color-accent); }
+.deadline-row { display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--color-border); }
+.deadline-row input { width: 18px; height: 18px; flex-shrink: 0; }
+.deadline-product { min-width: 0; display: grid; gap: 5px; overflow-wrap: anywhere; }
+.deadline-product a { color: var(--color-accent); font-weight: 600; }
+.deadline-pager { justify-content: flex-end; }
+.deadline-confirm { border-block: 1px solid var(--color-border); padding: 12px 0; line-height: 1.7; }
+.deadline-confirm button { margin-right: 10px; min-height: 36px; }
+.deadline-notice { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+@media (max-width: 600px) {
+  .artwork-deadline-banner { align-items: flex-start; flex-direction: column; padding: 12px 16px; }
+  .deadline-content, .deadline-header { padding: 12px; }
+}

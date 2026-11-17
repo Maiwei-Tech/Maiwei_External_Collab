@@ -1,0 +1,19 @@
+name: 协作环境检查
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Safety contracts
+        run: python3 -m unittest discover -s sandbox -p 'test_*.py' -v
+      - name: Build and initialize only local synthetic databases
+        run: python3 dev.py up
+      - name: HTTP and database verification
+        run: python3 dev.py verify
+      - name: Stop this test project
+        if: always()
+        run: python3 dev.py stop

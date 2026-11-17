@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<meta name="theme-color" content="#024eba" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>收板</title>
+<!-- 门户 token 映射(与 qc-workbench.html / receiving.html 共用一份)。必须在下面的样式块之前。 -->
+<link rel="stylesheet" href="./portal-tokens.css?v=5" />
+<style>
+  /* 视觉语汇**照抄 qc-workbench.html** —— 同一批人在菜单「质检」下来回切的两个页面,
+     按钮圆角 / 字号 / 色块口径不一致会显得是两个系统。改这里之前先去看那边。
+     ⚠️ 本页**没有自己的标题栏、也没有「‹ 回台面」** —— 标题与导航都由门户外壳给(计划 §五)。 */
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px;line-height:1.5}
+  .wrap{padding:14px 14px 110px;max-width:520px;margin:0 auto}
+  .card{background:var(--card);border:.5px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .muted{color:var(--ink2)} .small{font-size:13.5px}
+  .lbl{font-size:13.5px;color:var(--ink2);margin:0 0 6px}
+  .hidden{display:none!important}
+
+  /* ---- 段内小节 / 一行(与工作台台面同一套) ---- */
+  .hsec{margin-top:22px}
+  .htitle{display:flex;align-items:baseline;gap:7px;font-size:13.5px;color:var(--ink2);
+          margin-bottom:2px}
+  .htitle b{font-size:14px;color:var(--ink);font-weight:700}
+  .htitle .hint{margin-left:auto;font-size:13px;color:var(--ink3)}
+  .hrow{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;font:inherit;
+        color:inherit;background:var(--card);border:.5px solid var(--line);border-radius:12px;
+        padding:11px 12px;margin-top:6px}
+  .hrow .l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .hrow .sku{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+             font-size:15px;font-weight:600;color:var(--ink);word-break:break-all}
+  .hrow .rt{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--ink3);flex:none}
+  .hrow .l2{font-size:13.5px;color:var(--ink2);margin-top:3px;line-height:1.45}
+  .hempty{font-size:13.5px;color:var(--ink3);padding:10px 2px;line-height:1.6}
+
+  input[type=text]{width:100%;height:48px;border:.5px solid var(--line);border-radius:10px;
+    padding:0 12px;font-size:16px;background:var(--card);color:var(--ink);
+    font-family:inherit}                       /* 16px:iOS 聚焦不缩放 */
+  .row{display:flex;gap:10px}
+
+  .btn{height:48px;border:none;border-radius:10px;font-size:15px;font-weight:600}
+  .btn:disabled{opacity:.5}
+  .btn-brand{background:var(--brand);color:#fff;padding:0 16px}
+  .btn-ghost{background:var(--card);border:.5px solid var(--line);color:var(--ink);padding:0 14px}
+  .btn-block{display:block;width:100%}
+
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+
+  /* 板上的行 + 行内小动作按钮(下板) */
+  .bsel{display:flex;align-items:flex-start;gap:10px}
+  .bsel .bd{flex:1;min-width:0}
+  .bact{flex:none;align-self:center;height:34px;padding:0 12px;font-size:13px;border-radius:8px;
+        background:var(--card);border:.5px solid var(--line);color:var(--ink2)}
+  .bchip{display:flex;align-items:center;min-height:38px;font-size:13.5px;padding:0 12px;border-radius:9px;
+         background:var(--card);border:.5px solid var(--line);color:var(--ink2)}
+  .bchip.on{background:var(--info-bg);border-color:var(--brand);color:var(--brand-d);font-weight:600}
+
+  /* ---- 连扫收板的两个回显 ----
+     两个都长在**扫描层**里,底永远是黑的(与主题无关),所以沿用这一层已有的 `#fff`,
+     **不新造颜色**。
+     🔴 出错那一条**不能只把字染成 `var(--danger)`** —— 那个 token 是给浅底上的
+        小字定的深红,压在黑底上对比度只有 2:1,现场隔一臂远根本看不清。
+        改成「深红实底 + 白字」:同一个 token,当底色用,白字对它 7:1。
+     `.tally` 是最近几条的流水,只有板号 / 计数降到 11px(mono 机器事实,不是要读的正文)。 */
+  .bigecho{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:22px;font-weight:700;line-height:1.3;text-align:center;color:#fff;
+    word-break:break-all}
+  .bigecho.bad{background:var(--danger);border-radius:10px;padding:8px 12px}
+  .tally{margin-bottom:12px;color:#fff;text-align:center}
+  .tally .tn{font-family:ui-monospace,Menlo,monospace;font-size:11px;opacity:.75;
+    margin-bottom:6px}
+  .tally .tl{font-size:13.5px;line-height:1.5;opacity:.9;text-align:left;
+    max-width:340px;margin:4px auto 0}
+  .tally .tl i{font-style:normal;font-family:ui-monospace,Menlo,monospace;font-size:11px;
+    opacity:.7;margin-right:6px}
+
+  /* 封板完成条 —— **常驻**,刷新前不消失。组装单是 A4 横版,手机打不了,
+     所以这里只说「去哪打」,不假装点一下就能出纸(弹窗被拦时那句 toast 划走就没了)。 */
+  .bdone{border-left:2px solid var(--ok);background:var(--ok-bg);color:var(--ok);
+    border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13.5px;line-height:1.6}
+  .bdone b{font-family:ui-monospace,Menlo,monospace;font-size:15px}
+
+  .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);
+    background:var(--card);border-top:.5px solid var(--line);display:flex;gap:10px}
+  .bar .btn{flex:1}
+  /* pointer-events:none —— toast 浮在中间,不该挡住底下的输入框与按钮 */
+  .toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:rgba(20,20,20,.92);color:#fff;pointer-events:none;
+    padding:14px 22px;border-radius:12px;font-size:15px;z-index:60;text-align:center;max-width:82%}
+
+  /* ---- 全屏扫描层(与 qc-workbench.html 同一套,别另起一套) ---- */
+  #scanner{position:fixed;inset:0;z-index:50;background:#000;overflow:hidden}
+  .scan-manual{display:flex;gap:8px;margin-top:14px}
+  .scan-manual input{flex:1;height:46px;border-radius:10px;border:none;padding:0 12px;
+    font-size:16px;background:rgb(255 255 255 / .95);color:#14181f}
+  .scan-manual button{flex:none;width:64px;height:46px;border:none;border-radius:10px;
+    background:var(--brand);color:#fff;font-size:15px;font-weight:600}
+  #scanVideo{width:100%;height:100%;object-fit:cover}
+  .scan-frame{position:absolute;inset:22% 10%;pointer-events:none}
+  .scan-frame .corner{position:absolute;width:28px;height:28px;border-color:var(--scan)}
+  .scan-frame .c1{top:0;left:0;border-top:3px solid;border-left:3px solid}
+  .scan-frame .c2{top:0;right:0;border-top:3px solid;border-right:3px solid}
+  .scan-frame .c3{bottom:0;left:0;border-bottom:3px solid;border-left:3px solid}
+  .scan-frame .c4{bottom:0;right:0;border-bottom:3px solid;border-right:3px solid}
+  .laser{position:absolute;left:6px;right:6px;height:2px;background:var(--scan);
+    box-shadow:0 0 8px var(--scan);animation:sweep 2.2s linear infinite}
+  @keyframes sweep{0%{top:4%}50%{top:96%}100%{top:4%}}
+  .scan-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;
+    gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;color:#fff;font-size:14px;
+    background:linear-gradient(rgba(0,0,0,.55),transparent)}
+  .scan-close{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;
+    margin:-10px -12px -10px 0;font-size:26px;opacity:.9}
+  .scan-bottom{position:absolute;left:0;right:0;bottom:0;padding:14px 14px calc(env(safe-area-inset-bottom) + 14px);
+    background:linear-gradient(transparent,rgba(0,0,0,.75) 30%)}
+
+  /* ---- 扫板签那一层里的「输板名选板」(用户 2026-08-20)----
+     底同样是黑的,沿用这一层已有的 `#fff` 与 `var(--danger)` 实底,**不新造颜色**。
+     🔴 「就用这个板名」不能长得像「选板」:选已有的板是一排实心 chip,
+        对不上的板名是**下面另一个虚线框**、另一种形状 —— 打错一个字符
+        不该看着跟点中一块板一模一样(现场总共 3 块板)。 */
+  .sbpick{margin-bottom:12px;color:#fff}
+  .sbpick .sbt{font-size:13px;opacity:.8;line-height:1.5;margin-bottom:8px}
+  .sbrow{display:flex;flex-wrap:wrap;gap:8px}
+  .sbchip{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;
+    border-radius:10px;background:rgb(255 255 255 / .16);border:.5px solid rgb(255 255 255 / .38);
+    color:#fff;font-family:ui-monospace,Menlo,monospace;font-size:16px;font-weight:600}
+  .sbchip.on{background:var(--brand);border-color:var(--brand)}
+  .sbchip .sbn{font-family:inherit;font-size:12px;font-weight:400;opacity:.75;margin-left:8px}
+  .sbnew{display:block;width:100%;min-height:44px;margin-top:10px;padding:9px 12px;
+    border-radius:10px;border:1px dashed rgb(255 255 255 / .6);background:rgb(255 255 255 / .08);
+    color:#fff;font-size:14px;line-height:1.55;text-align:left}
+  .sbnew b{font-family:ui-monospace,Menlo,monospace;font-size:16px}
+  .sbwarn{background:var(--danger);color:#fff;border-radius:10px;padding:10px 12px;
+    font-size:13.5px;line-height:1.55}
+</style>
+</head>
+<body>
+
+  <!-- ================= 收板(批次 G,2026-09-24 从质检工作台搬出来成独立一页)=================
+       🔴 **收板是「进去连扫一批」的集体工作,不是质检流程里顺手做的一步**(用户 2026-08-20:
+          质检做完了先放着,上板**任何质检员**都可以集中地做,一气呵成:连扫一批、封板、
+          去电脑上打组装单)。所以:
+            ① 这一页是**集体的** —— 扫谁的面单都能收,板上列表每行标出**是谁质检的**;
+            ② 门禁与质检工作台同一把钥匙(warehouse_qc,拍板 8),不加角色判断;
+            ③ 录入屏提交后**不诱导人顺手上一件**,那边也不再跳进这一页(拍板 7「乙」)。
+       入口:门户菜单「质检 › 收板」;台面「待上板」抽屉里的「去收板 · 板号」深链到
+       `/#/warehouse-qc/board?board=<板号>`,门户外壳把 query 透传进本页的 location.search。
+       🔴 **手机上不放打印按钮**(拍板 18):每件的「面单」和「整板补打面单 / 标号贴」都已去掉,
+          换成一句去电脑上打。组装单也一样:2026-09-24 起封板**不再**在手机上开组装单预览
+          (用户:「又在手机上显示打印？」),按钮就叫「封板」;组装单在电脑端「质检打印」
+          顶上的「最近封板」那条打印。 -->
+  <section id="view-board">
+    <div class="wrap">
+      <!-- 封板后的常驻完成条 —— 见 $('close') 里的说明,刷新前不消失 -->
+      <div id="boarddone"></div>
+
+      <div class="card">
+        <div class="lbl">选择周转板</div>
+        <div id="boardpick" class="seg"></div>
+        <!-- 开新板放最后:先把装载中的板摆出来逼人复用(现场总共 3 块) -->
+        <div class="row" style="margin-top:10px">
+          <input type="text" id="board" placeholder="新板：输入板上的板号" autocomplete="off" style="flex:1" />
+          <button class="btn btn-ghost" id="scanBoard" style="flex:none;width:88px">扫板签</button>
+        </div>
+        <div id="boardstat" class="small muted" style="margin-top:10px"></div>
+      </div>
+
+      <button class="btn btn-brand btn-block" id="collect">扫面单收货上板</button>
+      <div class="small muted" style="margin:8px 0 4px" id="collecthint"></div>
+
+      <div class="hsec">
+        <div class="htitle"><b>板上货物</b><span id="onboardn"></span>
+          <span class="hint">跨人跨箱</span></div>
+        <div id="onboard"></div>
+        <div class="small muted" style="margin-top:12px">面单与标号贴请在电脑端「质检打印」打印</div>
+      </div>
+
+      <div class="small muted" style="margin-top:14px" id="boardhint"></div>
+    </div>
+    <!-- 🔴 解封是**纠错**不是主线,所以是 ghost 且排左边;且只在「待组装」那一格
+         出现。封板此前是单向门 —— 手滑早封一格,那块物理周转板就永久锁死
+         (board_no 是 unique,板号换不了),而现场总共只有 3 块板。 -->
+    <div class="bar">
+      <button class="btn btn-ghost hidden" id="reopen">解封，继续上板</button>
+      <button class="btn btn-brand" id="close">封板</button>
+    </div>
+  </section>
+
+  <!-- 全屏扫描层 —— 结构与 qc-workbench.html 一致 -->
+  <div id="scanner" class="hidden">
+    <video id="scanVideo" playsinline muted></video>
+    <div class="scan-frame">
+      <span class="corner c1"></span><span class="corner c2"></span>
+      <span class="corner c3"></span><span class="corner c4"></span>
+      <div class="laser" id="scanLaser"></div>
+    </div>
+    <div class="scan-top">
+      <span id="scanHint">正在启动摄像头…</span>
+      <span class="scan-close" onclick="closeScanner()">&times;</span>
+    </div>
+    <div class="scan-bottom">
+      <!-- 连扫的回显,由 collectOne 自己管(renderTally)。不在连扫模式时隐藏。 -->
+      <div class="tally hidden" id="scanTally">
+        <div class="tn" id="tallyHead"></div>
+        <div class="bigecho" id="tallyEcho"></div>
+        <div class="tl" id="tallyLog"></div>
+      </div>
+      <!-- 🔴 **板号不该靠默写**(用户 2026-08-20:「扫板签处可以输入板名选板」)。
+           扫不出来 / 板上还没贴码时,这里把**装载中的板**直接摆出来点,
+           下面那个输入框在板模式下当**筛选**用。板号是 `A01` / `B-01` / `E-1` 这种,
+           默写打错一个字符就会开出一块新板,而现场总共只有 3 块。
+           板模式之外这一条是空的、隐藏的(由 renderScanBoardPick 管)。 -->
+      <div class="sbpick hidden" id="scanBoardPick"></div>
+      <!-- 手输并进扫描层 —— 相机起不来时这里是唯一出路 -->
+      <div class="scan-manual" id="scanManual">
+        <input type="text" id="manualNo" inputmode="text" autocomplete="off"
+               placeholder="相机不可用时，手动输入单元号" />
+        <button id="manualGo">确定</button>
+      </div>
+    </div>
+  </div>
+
+<script src="/js/auth-helper.js"></script>
+<script src="./lib/scan-decoder.js"></script>
+<script>
+/* 🔴 本页是**自带一整套小工具的独立页**($ / esc / toast / req / 扫码循环都是自己的一份),
+   与 outbound.html / inbound.html 同一个做法。**不抽公共 JS**:public/ 下只有 HTML 是
+   no-cache 的,抽出来的 .js 会被手机缓存,发版后现场跑旧代码;测试的 node 桩也只读 HTML。 */
+const QC = '/api/purchase-warehouse/qc';
+
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+function toast(msg, ms){
+  const d = document.createElement('div');
+  d.className = 'toast'; d.textContent = msg; document.body.appendChild(d);
+  setTimeout(() => d.remove(), ms || 2600);
+}
+
+/* 🔴 **422 的 detail 是数组,不是字符串。** 直接塞进 toast 会渲染成
+   `[object Object]`,所以把字段名和原因摊出来(同 qc-workbench.html 那份)。 */
+function detailOf(d){
+  const t = d && d.detail;
+  if(typeof t === 'string' && t) return t;
+  if(Array.isArray(t) && t.length){
+    return t.slice(0, 3).map(e => {
+      const f = (e.loc || [])
+        .filter(x => typeof x === 'string' && x !== 'body').join('.');
+      return (f ? f + '：' : '') + (e.msg || '格式有误')
+        + (e.input !== undefined ? '（收到 ' + JSON.stringify(e.input) + '）' : '');
+    }).join('；');
+  }
+  return '';
+}
+
+async function req(method, path, body){
+  const opt = {method, credentials:'include'};
+  if(body !== undefined){
+    opt.headers = {'Content-Type':'application/json'};
+    opt.body = JSON.stringify(body);
+  }
+  const r = await fetch(QC + path, opt);
+  let d = null;
+  try{ d = await r.json(); }catch(e){}
+  if(!r.ok) throw new Error(detailOf(d) || ('请求失败 ' + r.status));
+  return d;
+}
+
+/* ---------- 摄像头扫码 ----------
+   解码引擎在 lib/scan-decoder.js(MWScan),与质检工作台、收货页等共用一份。
+   ⚠️ getUserMedia **只在安全上下文可用** —— 明文 HTTP 下 navigator.mediaDevices 是
+      undefined,按钮会直接提示改用手动输入。生产必须 HTTPS。
+   本页摄像头两种用途:'board' 扫周转板上的固定标签、'collect' 连扫 10×10 面单
+   (一张接一张,**镜头不关**)。closeScanner() 复位成 'idle',所以每次开镜头前自己置一次。 */
+let camStream = null;
+let scanning = false, lastTick = 0, scanHitNo = null;
+let scanMode = 'idle';
+
+MWScan.warmup();   // 页面加载就探原生 + 预拉 wasm(1MB),别等到点扫码才开始下
+
+/* 🔴 **声音是 iPhone 上唯一的非视觉通道** —— iOS Safari 不支持
+   `navigator.vibrate`,震动那一路在 iPhone 上是空的。而此前每响一声都
+   `new AudioContext()`:连扫时第 2 声起已经脱离了用户手势,iOS 直接把新建的
+   context 判成 suspended,于是**一声不响**。改成全页复用一个 context,
+   并在「扫面单收货上板」那次点击手势里 resume 一次(unlockAudio)。 */
+let audioCtx = null;
+function _actx(){
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }catch(e){ audioCtx = null; }
+  return audioCtx;
+}
+function unlockAudio(){
+  const a = _actx();
+  if(a && a.state === 'suspended'){ try{ a.resume(); }catch(e){} }
+}
+function beep(freq){
+  try{
+    const a = _actx();
+    if(!a) return;
+    if(a.state === 'suspended'){ try{ a.resume(); }catch(e){} }
+    const o = a.createOscillator(), g = a.createGain();
+    o.connect(g); g.connect(a.destination);
+    o.frequency.value = freq || 880; g.gain.value = .15; o.start();
+    setTimeout(() => { try{ o.stop(); }catch(e){} }, 120);   // **不 close** —— 还要接着响
+  }catch(e){}
+}
+/* 成功 / 失败两种手感。震动在 iPhone 上是空的,所以两者都各自配了不同的音高。 */
+function buzz(ok){
+  try{ navigator.vibrate && navigator.vibrate(ok ? 60 : [40, 60, 40]); }catch(e){}
+  beep(ok ? 880 : 320);
+}
+
+function scanHint(){
+  if(scanMode === 'collect') return '连续扫描 10×10 面单，完成后按 × 退出';
+  return '对准周转板上的标签';
+}
+
+function scanFail(msg){
+  closeScanner();
+  toast(msg, 6000);
+}
+
+async function openScanner(){
+  scanHitNo = null;
+  $('manualNo').value = '';
+  // 连扫时手输的是**面单上的单元号**;扫板签那一层输的是**板名**,而且它在那儿是筛选
+  // (见 renderScanBoardPick)—— 提示语跟着模式走
+  $('manualNo').placeholder = scanMode === 'board'
+    ? '无法扫描时，输入板名选板，如 A01' : '相机不可用时，手动输入单元号';
+  renderScanBoardPick();     // 板模式才画;连扫模式下这一步就是把它收起来
+  $('scanLaser').style.display = 'block';
+  $('scanHint').textContent = '正在启动摄像头…';
+  $('scanner').classList.remove('hidden');
+
+  if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)){
+    scanFail(window.isSecureContext
+      ? '当前浏览器无法打开摄像头，请使用下方手动输入。'
+      : '当前为 HTTP 访问，浏览器已禁用摄像头。请使用 HTTPS 地址，或使用下方手动输入。');
+    return;
+  }
+
+  const video = $('scanVideo');
+  try{
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode: 'environment', width: {ideal: 1280}}
+    });
+    video.setAttribute('playsinline', '');
+    video.srcObject = camStream;
+    await video.play();
+  }catch(e){
+    scanFail('摄像头打开失败（' + ((e && e.name) || '') + '），请使用下方手动输入。');
+    return;
+  }
+
+  $('scanHint').textContent = scanHint();
+  scanning = true;
+
+  // 必须 await:页面加载那次 warmup 可能还没落地,不等就恒为「可用」,
+  // 引擎真挂了会变成「镜头亮着但永远没反应」,人只能干等。
+  await MWScan.warmup();
+  if(MWScan.unavailable()){
+    scanFail('扫码库未加载，请使用下方手动输入。');
+    return;
+  }
+  scanLoop(video);
+}
+
+/* 解码循环 —— 拿当前帧问一次 MWScan。只开一条 getUserMedia(两条流在 iOS 上会互相抢摄像头)。 */
+async function scanLoop(video){
+  if(!scanning) return;
+  const now = Date.now();
+  if(now - lastTick >= 180){
+    lastTick = now;
+    const v = await MWScan.decode(video);     // 解不出返回 null,不抛
+    /* 🔴 连扫**不 return** —— 那个 return 是「一次会话只扫一张」的收尾(扫板签),
+          在 collect 模式下会打死 rAF 链,第二张就再也扫不到了。
+          重复触发由 collectOne 自己的 lastCode + 冷却窗口挡,不靠停掉镜头。 */
+    if(v && scanning){ onScanned(v); if(scanMode !== 'collect') return; }
+  }
+  requestAnimationFrame(() => scanLoop(video));
+}
+
+/* 扫到一个码。
+   🔴 连扫**不走下面这条路**:不置 scanning=false、不关镜头、不调 useScanned()。
+      它是重复动作,暂停一次就断一次节奏(与扫板签正相反 —— 那个只扫一张)。
+      去重、回显、发请求全在 collectOne 里。 */
+function onScanned(no){
+  if(!scanning) return;
+  if(scanMode === 'collect'){ collectOne(no); return; }
+  scanning = false;
+  beep(); navigator.vibrate && navigator.vibrate(60);
+  scanHitNo = no;
+  $('scanLaser').style.display = 'none';
+  $('scanHint').textContent = '已识别';
+  useScanned();
+}
+
+/* ---------- 收板连扫:一张 10×10 面单 = 上一件板 ----------
+
+   🔴 **不暂停、不乐观。** 每一件都是**扫到 → 发请求 → 成功才进列表**:
+      账实不符在仓库里是要命的,宁可等那 200ms。
+
+   🔴 **「第 N 件」与「已在本板」只能由前端说。** 后端对同板重复上板是幂等返 200
+      (service.load_unit_to_board 那段注释:组合品有 N 个子件行,前端会调 N 次),
+      它不会告诉你这是第二次。所以 collectSeen 必须在**换板时清零** ——
+      换板有三条路(openBoard / setBoardNo / #board 的 oninput),三处都要重置,
+      漏一条就会跨板串号。 */
+let collectSeen = new Map();      // unit_id → 本板的第几件
+let collectBusy = false;          // 只防并发
+let collectLast = '', collectLastAt = 0;   // 防重复(见 collectOne 的冷却窗口)
+let collectLog = [];              // 最近几条回显,新的在前
+
+function resetCollect(){
+  collectSeen = new Map();
+  collectBusy = false;
+  collectLast = ''; collectLastAt = 0;
+  collectLog = [];
+  renderTally('');
+}
+
+/** 连扫的回显面板 —— 板号 + 本轮已上板几件 + 最近几条 */
+function renderTally(text, ok){
+  const box = $('scanTally');
+  if(!box) return;
+  if(scanMode !== 'collect'){ box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const b = $('board') ? $('board').value.trim() : '';
+  $('tallyHead').textContent = (b ? '板 ' + b : '未选板')
+    + ' · 本轮已上板 ' + collectSeen.size + ' 件';
+  const e = $('tallyEcho');
+  e.className = ok === false ? 'bigecho bad' : 'bigecho';
+  // ✓/✗ 只在渲染时加一次 —— 文案里不带,不然大字和流水各加一个就成了「✓✓」
+  e.textContent = text ? (ok === false ? '✗ ' : '✓ ') + text : '';
+  $('tallyLog').innerHTML = collectLog.slice(1, 4)
+    .map(x => `<div><i>${x.ok ? '✓' : '✗'}</i>${esc(x.text)}</div>`).join('');
+}
+
+function echoCollect(ok, text){
+  collectLog.unshift({ok: ok, text: text});
+  if(collectLog.length > 4) collectLog.length = 4;
+  buzz(ok);
+  renderTally(text, ok);
+}
+
+/* 面单条码只编 `warehouse_qc_units.id`(models.py 那条红字注释)—— 纯数字、而且不长。
+   与 qc-workbench.html 的同名常量同一个口径:护栏,不是识别规则。 */
+const UNIT_ID_MAX_DIGITS = 8;
+
+async function collectOne(no){
+  if(collectBusy) return;
+  /* 🔴 `collectBusy` **只防并发,防不了重复**:解码 180ms 一帧 —— 一张条码在镜头前
+     停一秒就是 5 次以上命中。后端幂等不会写坏数据,但会把 200ms 的节奏拖成排队,
+     人以为卡死了又扫一遍。 */
+  const now = Date.now();
+  if(no === collectLast && now - collectLastAt < 800) return;
+  collectLast = no; collectLastAt = now;
+
+  const b = $('board').value.trim();
+  if(!b){ echoCollect(false, '未选板，请按 × 退出后先选板'); return; }
+
+  // 本地先拦掉两种明显不是面单的,不白打一次请求
+  if(!/^\d+$/.test(no)){ echoCollect(false, '非面单条码：' + no); return; }
+  if(no.length > UNIT_ID_MAX_DIGITS){
+    echoCollect(false, '疑似快递单号，非 10×10 面单：' + no); return;
+  }
+
+  collectBusy = true;
+  try{
+    const u = await req('POST', `/units/${no}/load`, {board_no: b});
+    const uid = (u && u.id != null) ? u.id : Number(no);
+    const sku = (u && u.target_sku) || ('单元 #' + uid);
+    /* 🔴 计件归 `qc_started_by`(models.py 写死),优先级不能倒:
+       开工人 → 提交人 → 质检人;三个都空**写出来**,不写空串。 */
+    const who = (u && (u.qc_started_by_name || u.submitted_by_name || u.qc_user_name))
+      || '质检人（未记录）';
+    if(collectSeen.has(uid)){
+      echoCollect(true, `已在本板 · 第 ${collectSeen.get(uid)} 件 · ${sku} · ${who}`);
+    }else{
+      collectSeen.set(uid, collectSeen.size + 1);
+      echoCollect(true, `${sku} · 第 ${collectSeen.get(uid)} 件 · ${who}`);
+    }
+  }catch(e){
+    echoCollect(false, await explainLoadFailure(no, e));
+  }finally{
+    collectBusy = false;
+  }
+}
+
+/* 🔴 **不要转述后端那句 detail。**
+
+   `POST /units/{id}/load` 对**所有**拒绝都回 400 + 一句纯字符串,没有机器码;
+   更要命的是 `_assert_has_process_plan` / `_assert_children_all_arrived` 排在
+   状态检查**之前**(service.py)—— 扫到一件「待质检的组合品缺子件」时,后端那句
+   话是劝他「点数已经保存,等货到齐了再**提交**」。对正在收板的人这是**完全错的
+   下一步**:他该去找那件的质检员,不是站在板前面等货。
+
+   所以这里回头 `GET /units/{id}` 拿**真实状态**,按数据自己组句。
+   三态纪律:GET 回了「没有这一件」和 GET 根本没查成,是两句话。 */
+async function explainLoadFailure(no, err){
+  let u = null;
+  try{
+    u = await req('GET', `/units/${no}`);
+  }catch(e2){
+    if(e2.message === '质检单元不存在'){
+      return `单元 #${no} 不存在，疑似其他条码，请更换面单`;
+    }
+    return `${err.message} · 单元状态查询失败（${e2.message}），请人工核对`;
+  }
+  const b = $('board').value.trim();
+  const sku = u.target_sku || ('单元 #' + no);
+  const who = u.qc_started_by_name || u.submitted_by_name || u.qc_user_name || '';
+  const find = who ? ' · 联系 ' + who : ' · 质检人（未记录）';
+  if(u.board_no && u.board_no !== b){
+    return `${sku} 已在板 ${u.board_no} 上，如需换板，请先确认该板未封板`;
+  }
+  if(u.status === '待运营确认'){
+    return `${sku} 待运营确认，暂不可上板` + (who ? `（${who} 质检）` : '');
+  }
+  if(u.status === '挂起'){
+    return `${sku} 已挂起（异常未处理），暂不可上板` + find;
+  }
+  if(u.status === '待质检' || u.status === '质检中' || u.status === '运营驳回'){
+    return `${sku} 未完成质检（${u.status}）` + find + '，提交后方可上板';
+  }
+  /* 🔴 兜底:GET 成了、上面一条分支都不匹配。最常见的一种就是**这块板已经不是
+     装载中**(load 的第 7 道闸)—— 那时 status 是「质检完成」、board_no 为空,
+     四条全不中。不给兜底的话现场会看到一句与事实无关的话。 */
+  return `${sku} 单元状态正常，可能该板已不是装载中，请刷新后重试`
+    + `（原因：${err.message}）`;
+}
+
+function stopStream(){
+  if(camStream){ camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+}
+
+function closeScanner(){
+  const wasCollect = scanMode === 'collect';
+  scanning = false;
+  scanMode = 'idle';         // 扫完 / 取消都复位,下次开镜头前由入口自己置模式
+  stopStream();
+  const v = $('scanVideo');
+  if(v && v.srcObject) v.srcObject = null;
+  $('scanner').classList.add('hidden');
+  renderTally('');           // scanMode 已复位 → 这一步就是把连扫的回显收起来
+  renderScanBoardPick();     // 同理:scanMode 已复位 → 这一步就是把选板那一条收起来
+  /* 🔴 收工后把板上的货**拉回服务器口径** —— 连扫期间的「第 N 件」是前端自己数的。
+     这里**不能写 `await`**:closeScanner 不是 async,它还有几个同步调用点
+     (扫描层的 inline onclick / scanFail / useScanned / pickBoardFromScan),
+     加个 await 就是 SyntaxError,整页 JS 全死。 */
+  if(wasCollect){ refreshBoard(); loadBoardPick(); }
+}
+
+/** 扫到板签 → 关镜头、落到同一个点(setBoardNo) */
+function useScanned(){
+  if(!scanHitNo) return;
+  // 🔴 mode 要在 closeScanner() **之前**取 —— 它会把 scanMode 复位
+  const no = scanHitNo, mode = scanMode;
+  closeScanner();
+  if(mode === 'board') setBoardNo(no);
+}
+
+/* ---------- 收板 / 封板 ----------
+   🔴 这一页是**板的视角**,不是包裹的视角(用户 2026-08-18),而且是**跨人**的
+      (用户 2026-08-20:上板是集体工作,任何质检员都能集中地做)。所以整页只有
+      一个数据源 —— `GET /boards/{no}`,跨人跨箱。 */
+/* 🔴 boardInfo 是**三态**,别退回两态:
+     对象      查到了,板长这样
+     null      板号为空,或这块板还没建过(**新板** —— 上板时自动建,不是错误)
+     undefined 这块板**获取失败**(网络 / 500 / 403)—— 既不知道它是不是装载中,
+               也不知道它上面有什么,此时**不许开扫、不许封板** */
+let boardInfo = null;
+let boardErr  = '';          // boardInfo === undefined 时的原话
+let boardPickErr = '';       // 「装载中的板」获取失败时的原话
+/* 装载中的板 —— loadBoardPick 拉回来的原样。页面上的 chip 和**扫板签那一层的
+   「输板名选板」**吃的是同一份,不各查各的:两处对不上时,现场会以为有两套板。
+   🔴 与 boardPickErr 成对:获取失败时这里清空,不留上一次的残影当「查过了没有」。 */
+let boardOpts = [];
+let boardTimer = null;
+let boardDone = '';          // 刚封的板号 —— 常驻完成条,刷新前不消失
+
+/* 进这一页 / 换到某一块板的入口。深链带板号时直接锁定那块;传空串 = 空板号(点装载中的板,
+   或输一个新板号开新板)。 */
+function openBoard(boardNo){
+  resetCollect();
+  boardErr = ''; boardPickErr = ''; boardDone = '';
+  if(boardNo !== undefined) $('board').value = boardNo;
+  renderBoard(); refreshBoard(); loadBoardPick();
+}
+
+/* 🔴 换板有**三条**路:openBoard / setBoardNo / 手输。三条都要重置连扫计数 ——
+      「第 N 件」和「已在本板」只有前端知道(后端同板重复上板幂等返 200),
+      漏一条就会跨板串号:在 B 板上扫到 A 板收过的那件,界面会说「已在本板」。 */
+$('board').oninput = () => {
+  boardInfo = null; boardErr = ''; resetCollect(); renderBoard();
+  clearTimeout(boardTimer);
+  boardTimer = setTimeout(refreshBoard, 400);   // 手输时别每敲一个字打一次
+};
+$('scanBoard').onclick = () => { scanMode = 'board'; openScanner(); };
+
+$('manualGo').onclick = () => {
+  const no = $('manualNo').value.trim();
+  const mode = scanMode;
+  if(!no){
+    toast(mode === 'board' ? '请输入板名，或点选装载中的板' : '请输入面单上的单元号');
+    return;
+  }
+  /* 🔴 收板连扫**不关镜头** —— 手输是它的备用输入(相机起不来时走同一条路),
+        人可能连着敲好几个;关掉的话每敲一个就要重开一次。 */
+  if(mode === 'collect'){ $('manualNo').value = ''; collectOne(no); return; }
+  /* 🔴 板号这一路**不在这里落地**(用户 2026-08-20 加了「输板名选板」之后)。
+        此前是 `closeScanner(); setBoardNo(no);` —— 打错一个字符就是静默开一块
+        新板。现在交给 submitScanBoard:对得上装载中的板才走 setBoardNo,
+        对不上要人再点一次那个把后果写在脸上的按钮。 */
+  if(mode === 'board'){ submitScanBoard(no); return; }
+  closeScanner();
+};
+$('manualNo').addEventListener('keydown', e => {
+  // 键盘模拟型扫码枪扫完自动回车
+  if(e.key === 'Enter'){ e.preventDefault(); $('manualGo').click(); }
+});
+/* 板模式下这个框是**筛选** —— 每敲一个字重画上面那排装载中的板。
+   连扫模式下它是单元号输入框,不该跟着重画。 */
+$('manualNo').addEventListener('input', () => {
+  if(scanMode === 'board') renderScanBoardPick();
+});
+
+/** 扫到板号 / 点了「装载中的板」之后走这条 */
+function setBoardNo(no){
+  $('board').value = no;
+  clearTimeout(boardTimer);
+  boardInfo = null; boardErr = ''; resetCollect(); renderBoard(); refreshBoard();
+}
+
+async function refreshBoard(){
+  const b = $('board').value.trim();
+  if(!b){ boardInfo = null; boardErr = ''; renderBoard(); return; }
+  try{
+    boardInfo = await req('GET', '/boards/' + encodeURIComponent(b));
+    boardErr = '';
+  }catch(e){
+    /* 🔴 **「查过了没有」和「获取失败」是两件事,不许合成一个 null。**
+       404「周转板不存在」= 这块板还没建过,那是**新板**,上板时自动建;
+       其余(断网 / 500 / 403)是我们**没拿到** —— 那时它可能已经封板了,
+       往上扫等于把货记到一块组装正在拿的板上。所以后者要拦住扫码和封板。 */
+    if(e.message === '周转板不存在'){ boardInfo = null; boardErr = ''; }
+    else{ boardInfo = undefined; boardErr = e.message || '原因未知'; }
+  }
+  renderBoard();
+}
+
+/** 装载中的板 —— 手输板号最怕记错,把现在能装的直接摆出来点(用户 2026-08-18:
+    「1 或手输」,板上有固定标签的扫,临时加的板当场编号) */
+async function loadBoardPick(){
+  let d = null;
+  try{
+    d = await req('GET', '/boards?limit=8');
+    boardPickErr = '';
+  }catch(e){
+    /* 🔴 此前这里是裸 `return` —— 拿不到时屏幕上留着上一次的内容(或者一片空),
+       人会当成「一块板都没开」,转头去开一块新的,于是同一批货散到两块板上。
+       获取失败就说获取失败,并给一条重试的路。 */
+    boardPickErr = e.message || '原因未知';
+    boardOpts = [];
+    $('boardpick').innerHTML = '<span class="small" style="color:var(--warn)">'
+      + `装载中的板获取失败（${esc(boardPickErr)}） · 请先重试，勿开新板`
+      + '</span><button class="bchip" id="bpRetry" style="margin-left:8px">重试</button>';
+    const rt = $('bpRetry');
+    if(rt) rt.onclick = () => loadBoardPick();
+    renderScanBoardPick();      // 扫板签那一层开着的话,它也要跟着说「获取失败」
+    return;
+  }
+  const bs = (d && d.boards) || [];
+  boardOpts = bs;
+  const cur = $('board').value.trim();
+  $('boardpick').innerHTML = bs.length
+    ? bs.map(b => `<button class="bchip${b.board_no === cur ? ' on' : ''}"`
+        + ` data-no="${esc(b.board_no)}">${esc(b.board_no)}`
+        + `<span style="margin-left:6px;opacity:.7">${b.count}</span></button>`).join('')
+    : '<span class="small muted">暂无装载中的板，在下方输入新板号即可开板</span>';
+  $('boardpick').querySelectorAll('.bchip').forEach(c => {
+    c.onclick = () => setBoardNo(c.dataset.no);
+  });
+  renderScanBoardPick();        // 扫板签那一层开着的话,把新拉到的这批画进去
+}
+
+/* ---------- 扫板签那一层里的「输板名选板」(用户 2026-08-20) ----------
+
+   「扫板签处可以输入板名选板」—— 板签码扫不出来 / 板上还没贴码时的另一条路。
+   **扫码那条路不动**,这是它旁边的第二条。
+
+   🔴 **选已有的板和开新板必须分得清。** 板号是 `A01` / `B-01` / `E-1` 这种,
+      现场总共 3 块;默写打错一个字符,`openBoard('')` 那条「空串 = 开新板」的
+      契约就会被「打字打错」冒名顶替 —— 静默多出一块板,货散成两堆。所以:
+        输进来的号与装载中的某块**同名**(不分大小写)→ 按那块板的**原写法**选中
+        对不上                                        → **不落地**,另画一个
+                                                        虚线框、把后果写在上面,
+                                                        要人再点一次
+   🔴 **三态**:「查过了,不在里面」和「根本没拿到」不是一回事。boardPickErr
+      有值时这里**不许**说「不在装载中的板中」—— 我们没拿到,没资格这么说。 */
+function renderScanBoardPick(){
+  const box = $('scanBoardPick');
+  if(!box) return;
+  if(scanMode !== 'board'){ box.innerHTML = ''; box.classList.add('hidden'); return; }
+  const q = (($('manualNo') && $('manualNo').value) || '').trim();
+  const lc = q.toLowerCase();
+  const same = b => String(b.board_no).toLowerCase() === lc;
+  const hit = boardOpts.filter(b => String(b.board_no).toLowerCase().indexOf(lc) >= 0);
+  const exact = !!q && boardOpts.some(same);
+
+  let h = '';
+  if(boardPickErr){
+    h += `<div class="sbwarn">装载中的板获取失败（${esc(boardPickErr)}）`
+       + ' · 无法核对板名，请勿急于开新板'
+       + '<div class="sbrow" style="margin-top:8px">'
+       + '<button class="sbchip" id="sbRetry">重试</button></div></div>';
+  }else if(!boardOpts.length){
+    h += '<div class="sbt">暂无装载中的板，输入板上的板号即可开新板</div>';
+  }else{
+    h += '<div class="sbt">装载中的板 · 点选，或在下方输入板名筛选</div>'
+       + '<div class="sbrow">'
+       + (hit.length
+          ? hit.map(b => `<button class="sbchip${same(b) ? ' on' : ''}"`
+              + ` data-no="${esc(b.board_no)}">${esc(b.board_no)}`
+              + `<span class="sbn">${b.count} 件</span></button>`).join('')
+          : `<span class="sbt">无板名含「${esc(q)}」的板</span>`)
+       + '</div>';
+  }
+  // 对不上的号 —— 单独一个虚线框,后果写在按钮上,不混进上面那排 chip
+  if(q && !exact){
+    h += '<button class="sbnew" id="sbNew">'
+       + (boardPickErr
+          ? `未能核对装载中的板，仍使用板名 <b>${esc(q)}</b>`
+          : `「<b>${esc(q)}</b>」不在装载中的板中 · 使用此板名`)
+       + '<br><span class="sbt" style="opacity:.7">该板尚未创建时，首件上板即自动创建新板'
+       + '，请确认与板上板号一致</span></button>';
+  }
+  box.innerHTML = h;
+  box.classList.remove('hidden');
+
+  const rt = $('sbRetry');
+  if(rt) rt.onclick = () => loadBoardPick();
+  const nb = $('sbNew');
+  if(nb) nb.onclick = () => pickBoardFromScan(q);
+  box.querySelectorAll('.sbchip[data-no]').forEach(c => {
+    c.onclick = () => pickBoardFromScan(c.dataset.no);
+  });
+}
+
+/** 在扫板签那一层里选定一块板 —— 与扫到板签落到**同一个**点(setBoardNo):
+    关镜头、回到本页,由状态条说这块板是「装载中 N 件 / 已封 / 新板 / 获取失败」。
+    🔴 选完**不自动开扫** —— 落地即停,让人先看一眼状态条再决定收不收。 */
+function pickBoardFromScan(no){
+  no = String(no == null ? '' : no).trim();
+  if(!no) return;
+  closeScanner();
+  setBoardNo(no);
+}
+
+/** 手输的板名按「确定」/ 回车之后 —— 只有对得上装载中的板时才直接落地。
+    🔴 落地用**列表里的原写法**:输 `a01` 建出来的 `a01` 和现场贴着 `A01`
+       的是两块板,而板上的标签只有一个。 */
+function submitScanBoard(no){
+  const lc = String(no).toLowerCase();
+  const hit = boardOpts.find(b => String(b.board_no).toLowerCase() === lc);
+  if(hit){ pickBoardFromScan(hit.board_no); return; }
+  renderScanBoardPick();
+  toast(boardPickErr
+    ? `装载中的板获取失败，无法核对「${no}」。如需使用此板名，请点上方按钮`
+    : `「${no}」不在装载中的板中。如需以此板名开新板，请点上方按钮`, 4500);
+}
+
+/* 🔴 **收板连扫的唯一入口。** 没有它,collectOne / scanMode==='collect' 全是死代码。
+      三道前置各对应一个现场事实,不是凑数的校验:
+        板号为空       不知道往哪收
+        boardInfo 未知 这块板**获取失败** —— 可能已经封了,扫进去就是把货记到
+                       组装正在拿的那块板上
+        板不是装载中   后端第 7 道闸会逐件拒,与其扫十张收十句拒绝,不如现在说 */
+function startCollect(){
+  const b = $('board').value.trim();
+  if(!b){ toast('请先选板，或在上方输入新板号', 4000); return; }
+  if(boardInfo === undefined){
+    toast('板信息获取失败，请重试后再上板：' + boardErr, 5000); return;
+  }
+  if(boardInfo && boardInfo.board.status !== '装载中'){
+    toast(`该板状态为「${boardInfo.board.status}」，不可上板`, 4000); return;
+  }
+  scanMode = 'collect';
+  /* 🔴 必须在**这一次点击手势里** resume 音频 —— 晚一步 iOS 就把它判成
+        suspended,之后每一声都是静默的。而 iPhone 不支持 navigator.vibrate,
+        声音是那台机器上唯一的非视觉通道。 */
+  unlockAudio();
+  renderTally('');
+  openScanner();
+}
+$('collect').onclick = startCollect;
+
+function renderBoard(){
+  const b = $('board').value.trim();
+
+  /* ── 封板完成条 —— **常驻**,刷新前不消失 ──
+     组装单是 A4 横版,手机上不打(拍板 18;用户 2026-08-20:「打印机就在旁边,人走两步去点」),
+     2026-09-24 起封板也不在手机上开组装单预览。所以封板成功之后必须把**板号 + 去哪打**
+     留在屏幕上:只有一句 toast 的话一划就没,人以为打出来了,组装那边扫不到码开不了工。 */
+  $('boarddone').innerHTML = boardDone
+    ? `<div class="bdone">板 <b>${esc(boardDone)}</b> 已封板`
+      + ' · 组装单请在电脑端「质检打印」打印（A4 横版）</div>'
+    : '';
+
+  /* ── 板号状态条 ── */
+  if(!b){
+    $('boardstat').textContent = '请点选装载中的板，或在上方输入新板号';
+  }else if(boardInfo === undefined){
+    // 🔴 「获取失败」自己一句话、自己一种颜色 —— 绝不和「新板」合并
+    $('boardstat').innerHTML = `<b>${esc(b)}</b> · <span style="color:var(--warn)">`
+      + `板信息获取失败：${esc(boardErr)} · 暂不可封板、上板</span>`;
+  }else if(boardInfo){
+    const st = boardInfo.board.status, n = (boardInfo.units || []).length;
+    // 「已封，不能再上下货」把三种完全不同的处境说成同一句 —— 待组装还救得回来
+    // (解封),组装中要去找人,组装完成则货根本不在板上了。分开说。
+    const tail = { '待组装': ' · 已封板，待组装开工',
+                   '组装中': ' · 组装中，不可修改',
+                   '组装完成': ' · 组装完成，货物已离板' }[st] || '';
+    $('boardstat').innerHTML = `<b>${esc(b)}</b> · ${esc(st)} · ${n} 件` + tail;
+  }else{
+    $('boardstat').innerHTML = `<b>${esc(b)}</b> · 新板，首件上板时自动创建`;
+  }
+
+  /* ── 板上货物(跨人跨箱) ──
+     🔴 每一行必须写出**是谁质检的**:一块板收的是一堆别人的活,出了问题要找得到人。
+        优先级 `qc_started_by`(计件归它,models.py 写死)→ 提交人 → 质检人;
+        三个都空**写出来**「（未记录） 质检」,不写空串。
+        「谁上的板」是另一件事,分开写,别合成一句。
+     🔴 行上**只有「下板」**(拍板 18):每件的「面单」按钮已去掉 —— 手机旁边没有打印机,
+        面单去电脑上的「质检打印」打。 */
+  const onb = (boardInfo && boardInfo.units) || [];
+  const closed = !!(boardInfo && boardInfo.board.status !== '装载中');
+  $('onboardn').textContent = onb.length ? onb.length + ' 件' : '';
+  $('onboard').innerHTML = onb.length
+    ? onb.map(u => {
+        const bits = [];
+        if(u.kind === 'combo') bits.push('组合品');
+        const who = u.qc_started_by_name || u.submitted_by_name || u.qc_user_name;
+        bits.push((who ? esc(who) : '（未记录）') + ' 质检');
+        if(u.board_loaded_by_name) bits.push(esc(u.board_loaded_by_name) + ' 上板');
+        return `<div class="hrow"><div class="bsel"><div class="bd">`
+          + `<div class="l1"><span class="sku">${esc(u.target_sku)}</span>`
+          + `<span class="rt">单元 #${u.id}</span></div>`
+          + `<div class="l2">${bits.join(' · ')}</div>`
+          + `</div>`
+          + `<button class="bact bunload" data-uid="${u.id}"${closed ? ' disabled' : ''}>下板</button>`
+          + `</div></div>`;
+      }).join('')
+    : `<div class="hempty">${b ? '空板，点击「扫面单收货上板」开始上板' : '未选板'}</div>`;
+
+  /* ── 扫码 CTA:板获取失败 / 板已封时不许开扫 ── */
+  const canCollect = !!b && boardInfo !== undefined && !closed;
+  $('collect').disabled = !canCollect;
+  $('collect').textContent = !b ? '请先选板'
+    : (boardInfo === undefined ? '板信息获取失败，请重试'
+    : (closed ? '已封板，不可上板' : '扫面单收货上板'));
+  $('collecthint').textContent = canCollect
+    ? '镜头保持开启，连续扫描：每扫一张即上板并回显，完成后按 × 退出。'
+    : '';
+
+  /* 底栏按钮跟着板状态走 —— 一块板在哪一格,底下就只该出现那一格能做的事。
+     此前不论什么状态都挂着一个灰掉的封板按钮,读起来像"还差一步",
+     实际是"这条路已经走完了"。 */
+  const bst = boardInfo === undefined ? '' : (boardInfo ? boardInfo.board.status : '装载中');
+  const canClose = bst === '装载中';
+  $('close').classList.toggle('hidden', !canClose);
+  $('close').disabled = !b || !onb.length;
+  $('reopen').classList.toggle('hidden', bst !== '待组装');
+  $('boardhint').textContent = boardInfo === undefined
+    ? '板信息获取失败，状态未知时不可封板，请先重试。'
+    : (canClose
+    ? '封板后转「待组装」，组装可扫码开工；封板后不可上板、下板。'
+    : (bst === '待组装'
+        ? '组装未开工，可解封回「装载中」继续上板、下板。已打印的组装单作废，封板后需重新打印。'
+        : (bst === '组装中'
+            ? '组装中，本板不可修改。如需调整请联系组装。'
+            : '本板货物已交组装、已离板。入库全部完成后板号自动释放，可重新使用。')));
+
+  document.querySelectorAll('#view-board .bunload').forEach(x => {
+    x.onclick = () => unloadUnit(Number(x.dataset.uid));
+  });
+}
+
+/* 上错板是**硬错** —— 组装照着错的组装单找货,现场对不上、系统里还查不出。
+   此前唯一的纠错手段是找 IT 改库。封板前给一条自助路(用户 2026-08-18)。 */
+async function unloadUnit(uid){
+  if(!confirm(`将单元 #${uid} 下板？`)) return;
+  try{
+    await req('POST', `/units/${uid}/unload`);
+    toast('已下板');
+    await refreshBoard(); loadBoardPick();
+  }catch(e){ toast(e.message, 4000); }
+}
+
+/* 解封 —— 封板的反操作(用户 2026-08-19「请问封的板有流程给他解封吗？」)。
+   后端三道前置拦着(只有「待组装」能解),这里只负责把代价说清楚:
+   已经打出来的组装单会作废。 */
+$('reopen').onclick = async () => {
+  const b = $('board').value.trim();
+  if(!b) return;
+  if(!confirm(`解封 ${b}？板将回到「装载中」，可继续上板、下板。
+已打印的组装单作废，封板时需重新打印。`)) return;
+  try{
+    await req('POST', `/boards/${encodeURIComponent(b)}/reopen`);
+    toast('已解封，可继续上板');
+    boardDone = '';                 // 又开着了,那条「已封板」的完成条不能再挂着
+    await refreshBoard(); loadBoardPick();
+  }catch(e){ toast(e.message, 4000); }
+};
+
+$('close').onclick = async () => {
+  const b = $('board').value.trim();
+  if(!b){ toast('请先选板'); return; }
+  const n = ((boardInfo && boardInfo.units) || []).length;
+  if(!n){ toast('本板暂无货物'); return; }
+  if(!confirm(`封板 ${b}？板上 ${n} 件。封板后不可上板、下板。`)) return;
+  /* 🔴 **封板只封板:不开窗口、不开组装单预览、不跳转**(拍板 18「手机上不放打印按钮」,
+     2026-09-24 用户看到封板又在手机上弹出组装单:「又在手机上显示打印？」)。
+     组装单是 A4 横版,现场是「手机上封板 → 走两步到电脑 → 打印」:电脑端「质检打印」
+     顶上常驻「最近封板」一条(#justclosed,30 秒轮询),点「打印组装单」即可。
+     手机上只留一条**常驻**完成条(板号 + 去哪打),刷新前不消失 —— 见 renderBoard 里的
+     #boarddone;只有一句 toast 的话一划就没,人以为打出来了,组装那边扫不到码开不了工。
+     (历史:此前这里在 await 之前同步 window.open 占住手势 —— iOS Safari 会静默拦掉
+      await 之后的 window.open。窗口已整个撤掉,别加回来。) */
+  try{
+    await req('POST', `/boards/${encodeURIComponent(b)}/close`);
+    boardDone = b;
+    toast(`板 ${b} 已封板，组装单请在电脑端「质检打印」打印`, 8000);
+    resetCollect();
+    await refreshBoard(); loadBoardPick();
+  }catch(e){ toast(e.message, 4000); }
+};
+
+/* 启动。深链 `/#/warehouse-qc/board?board=<板号>`(台面「待上板」抽屉的「去收板 · 板号」)
+   由门户外壳把 query 透传进来,进来直接锁定那块板;不带板号 = 空板号。外壳还可能附带
+   t=<时间戳> 之类的参数 —— 只认 board。
+   🔴 这一句**必须在所有顶层 let 之后**:openBoard 第一步就读写 collectSeen / boardErr,
+      写在 let 之前会撞上暂时性死区,整页脚本当场抛错。 */
+openBoard(new URLSearchParams(location.search).get('board') || '');
+</script>
+</body>
+</html>

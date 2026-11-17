@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DEMO-2E96-UK · 一个月经营改善跟踪</title>
+    <link rel="stylesheet" href="css/style.css?v=20261019-a89-sort" />
+    <link rel="stylesheet" href="css/a89-improvement.css?v=20261019-a89-sort" />
+    <script src="js/auth-helper.js?v=20260622-portal-auth"></script>
+    <script src="js/bi-theme.js?v=20260930-signed-purchase"></script>
+    <script src="js/a89-echarts.min.js?v=6.0.0"></script>
+    <script defer src="js/a89-improvement.js?v=20261019-a89-sort"></script>
+  </head>
+  <body class="embedded">
+    <main class="a89-page">
+      <div id="load-state" class="data-notice" role="status">
+        正在核验访问权限…
+      </div>
+      <div class="page-title">
+        <div>
+          <div class="eyebrow">DEMO-2E96-UK · 领星订单利润 · 人民币</div>
+          <h1>一个月经营改善跟踪</h1>
+          <p>
+            2026.10.15 — 11.15 · 32天　｜　运营：演示人员008　｜　每周复盘：演示人员018
+          </p>
+        </div>
+        <div class="page-controls">
+          <button id="definition" type="button">指标口径</button
+          ><button id="refresh" type="button">重新读取</button>
+        </div>
+      </div>
+      <div id="authorized-content" hidden>
+        <section class="target-panel">
+          <div class="target-main">
+            <div class="section-heading">
+              <h2>订单利润目标</h2>
+              <span class="tag neutral">累计 ¥20,000</span>
+            </div>
+            <div class="target-amount">
+              <strong id="profit">—</strong><span>元 / 20,000元</span>
+            </div>
+            <div class="progress-track">
+              <div id="profit-bar"></div>
+              <i id="time-mark" title="时间进度"></i>
+            </div>
+            <div class="progress-label">
+              <span id="completion">等待数据</span><span id="elapsed"></span>
+            </div>
+            <div class="target-note" id="pace-note"></div>
+          </div>
+          <div class="target-facts">
+            <div>
+              <span>距离目标还差</span><strong id="gap">—</strong
+              ><small>保留实际亏损</small>
+            </div>
+            <div>
+              <span>剩余日均需实现</span><strong id="required">—</strong
+              ><small id="remaining"></small>
+            </div>
+            <div>
+              <span>近7日日均订单利润</span><strong id="recent">—</strong
+              ><small id="recent-note"></small>
+            </div>
+            <div>
+              <span>按近7日速度推算期末</span><strong id="forecast">—</strong
+              ><small>完整日累计推算，非完成承诺</small>
+            </div>
+          </div>
+        </section>
+        <div class="analysis-grid">
+          <section class="panel">
+            <div class="section-heading">
+              <div>
+                <h2>累计利润进度</h2>
+                <p>
+                  各点为10月15日至该日累计；今日点为暂计值，费用回补可能修订历史值。
+                </p>
+              </div>
+              <button type="button" id="load-trend">加载逐日进度</button>
+            </div>
+            <div
+              id="progress-chart"
+              role="img"
+              aria-label="累计订单利润与目标参考线"
+              class="chart"
+            ></div>
+            <div class="chart-footer">
+              <span>参考日均 <b>¥625</b></span
+              ><span id="trend-state">逐日数据按需读取，避免阻塞首屏</span>
+            </div>
+          </section>
+          <section class="panel focus">
+            <div class="section-heading">
+              <h2>本次优先核对</h2>
+              <span class="tag neutral" id="focus-window">—</span>
+            </div>
+            <ol id="focus-items"></ol>
+          </section>
+        </div>
+        <section class="panel">
+          <div class="section-heading">
+            <div>
+              <h2>改善有没有质量</h2>
+              <p id="metric-basis">
+                对比启动前28天；规模比较日均，比率比较百分点。
+              </p>
+            </div>
+            <span class="tag neutral">基线 09.17 — 10.14</span>
+          </div>
+          <div id="metrics" class="metric-grid"></div>
+        </section>
+        <section class="panel products" id="products">
+          <div class="section-heading">
+            <div>
+              <h2>产品利润与广告投入</h2>
+              <p id="product-basis"></p>
+            </div>
+            <label
+              >明细区间
+              <select id="product-period">
+                <option value="current">本次观察期</option>
+                <option value="baseline">启动前28天基线</option>
+              </select></label
+            >
+          </div>
+          <div class="table-toolbar">
+            <div class="segments" id="filters">
+              <button data-filter="all" class="selected" type="button">
+                全部产品</button
+              ><button data-filter="profit" type="button">利润贡献</button
+              ><button data-filter="loss" type="button">亏损产品</button
+              ><button data-filter="ads" type="button">广告拖累</button>
+            </div>
+            <input
+              id="product-search"
+              type="search"
+              aria-label="搜索产品"
+              placeholder="搜索产品 / MSKU / ASIN"
+            />
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>产品 / MSKU</th>
+                  <th aria-sort="none">
+                    <button
+                      type="button"
+                      class="sort-button"
+                      data-sort="units"
+                      data-label="销量"
+                    >
+                      销量<span class="sort-direction" aria-hidden="true"
+                        >↕</span
+                      >
+                    </button>
+                  </th>
+                  <th aria-sort="none">
+                    <button
+                      type="button"
+                      class="sort-button"
+                      data-sort="sales"
+                      data-label="销售额"
+                    >
+                      销售额<span class="sort-direction" aria-hidden="true"
+                        >↕</span
+                      >
+                    </button>
+                  </th>
+                  <th aria-sort="none">
+                    <button
+                      type="button"
+                      class="sort-button"
+                      data-sort="profit"
+                      data-label="订单利润"
+                    >
+                      订单利润<span class="sort-direction" aria-hidden="true"
+                        >↕</span
+                      >
+                    </button>
+                  </th>
+                  <th aria-sort="none">
+                    <button
+                      type="button"
+                      class="sort-button"
+                      data-sort="margin"
+                      data-label="毛利率"
+                    >
+                      毛利率<span class="sort-direction" aria-hidden="true"
+                        >↕</span
+                      >
+                    </button>
+                  </th>
+                  <th aria-sort="none">
+                    <button
+                      type="button"
+                      class="sort-button"
+                      data-sort="unit_price"
+                      data-label="件均成交价"
+                    >
+                      件均成交价<span class="sort-direction" aria-hidden="true"
+                        >↕</span
+                      >
+                    </button>
+                  </th>
+                  <th aria-sort="none">
+                    <button
+                      type="button"
+                      class="sort-button"
+                      data-sort="ads"
+                      data-label="广告费"
+                    >
+                      广告费<span class="sort-direction" aria-hidden="true"
+                        >↕</span
+                      >
+                    </button>
+                    /
+                    <button
+                      type="button"
+                      class="sort-button"
+                      data-sort="tacos"
+                      data-label="TACOS"
+                    >
+                      TACOS<span class="sort-direction" aria-hidden="true"
+                        >↕</span
+                      >
+                    </button>
+                  </th>
+                  <th aria-sort="none">
+                    <button
+                      type="button"
+                      class="sort-button"
+                      data-sort="refunds"
+                      data-label="退款金额"
+                    >
+                      退款金额<span class="sort-direction" aria-hidden="true"
+                        >↕</span
+                      >
+                    </button>
+                  </th>
+                  <th aria-sort="none">
+                    <button
+                      type="button"
+                      class="sort-button"
+                      data-sort="returns"
+                      data-label="退货量"
+                    >
+                      退货量<span class="sort-direction" aria-hidden="true"
+                        >↕</span
+                      >
+                    </button>
+                  </th>
+                  <th aria-sort="none">
+                    <button
+                      type="button"
+                      class="sort-button"
+                      data-sort="refund_quantity"
+                      data-label="退款量"
+                    >
+                      退款量<span class="sort-direction" aria-hidden="true"
+                        >↕</span
+                      >
+                    </button>
+                  </th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="product-rows"></tbody>
+            </table>
+          </div>
+          <div class="table-toolbar pagination">
+            <span id="product-count"></span>
+            <div>
+              <button type="button" id="prev-page">上一页</button
+              ><span id="page-number"></span
+              ><button type="button" id="next-page">下一页</button>
+            </div>
+          </div>
+          <p class="table-footnote">
+            各项指标来自领星同区间订单利润响应；广告费、退款金额不重复扣减。退款金额保留领星正负号，退货量与退款量分别统计。零销量但有费用的商品仍计入。
+          </p>
+        </section>
+        <section class="panel">
+          <div class="section-heading">
+            <div>
+              <h2>措施 → 结果 → 下一步</h2>
+              <p>
+                关联MSKU或记录店铺级措施；保存时留存数据证据，修改形成新版本。
+              </p>
+            </div>
+            <button type="button" id="add-action" disabled>＋ 记录措施</button>
+          </div>
+          <p id="records-state" role="status">正在读取记录…</p>
+          <div id="actions" class="actions"></div>
+        </section>
+        <section class="panel">
+          <div class="section-heading">
+            <div>
+              <h2>每周复盘</h2>
+              <p>演示人员018记录结果、措施效果与后续安排；期满仍可补充结算复核。</p>
+            </div>
+            <span class="tag neutral">4个完整周 + 最后4天</span>
+          </div>
+          <div class="weeks" id="weeks"></div>
+          <div id="review-body"></div>
+        </section>
+        <footer class="page-foot">
+          本期累计含今日已返回数据；完整日趋势截至英国站昨天，目标区间固定；费用可能回补，最终结果待核定。页面不执行广告、调价、采购或消息发送。
+        </footer>
+      </div>
+    </main>
+    <dialog id="detail-dialog">
+      <div class="dialog-heading">
+        <h2 id="dialog-title"></h2>
+        <button type="button" id="close-dialog" aria-label="关闭详情">
+          关闭 ×
+        </button>
+      </div>
+      <div id="dialog-body"></div>
+    </dialog>
+  </body>
+</html>

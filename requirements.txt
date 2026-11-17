@@ -1,0 +1,70 @@
+# BI_system 项目依赖统一清单(顶层唯一来源)
+#
+# PowerShell 安装（先按 README.md「团队本地开发命令」核实并设置解释器）:
+#   & $env:PORTAL_PYTHON -m pip install -r requirements.txt
+#
+# 升级或加新依赖也走这里;不要再在 backend/ 单独维护一份(2026-05 合并)。
+
+# ── Web 框架 ──
+fastapi>=0.115
+uvicorn[standard]>=0.32
+python-multipart>=0.0.9
+email-validator>=2.1
+
+# ── ORM / 数据库 ──
+sqlalchemy>=2.0.30
+pymysql>=1.1.0
+psycopg2-binary>=2.9          # 领星 PostgreSQL 业务库(sku_board)
+
+# ── 配置 / 序列化 ──
+pyyaml>=6.0.1
+pydantic>=2.9
+orjson>=3.10                  # 领星 openapi 签名 format_params 排序序列化(purchase_warehouse/lingxing_openapi.py)
+
+# ── 认证 ──
+bcrypt>=4.1                   # 实际用 bcrypt(backend/auth/utils.py),不用 passlib
+python-jose[cryptography]>=3.3.0
+
+# ── HTTP 客户端 ──
+httpx>=0.27
+requests>=2.31
+pycryptodome==3.23.0         # 网站库存领星请求 AES 签名
+PySocks>=1.7.1                # 领星固定出口:requests 走 socks5h:// 必需,缺了会静默降级成「拉不到数据」
+
+# ── 定时任务 ──
+apscheduler==3.10.4           # 工作日 8:30 todo 推送 + listing feishu 同步
+
+# ── 飞书集成 ──
+lark-oapi==1.6.5              # 主站 IM 通知 + todo 每日推送(生产实际版本,2026-05 从老 backend/requirements.txt 的 ==1.3.2 升级)
+
+# ── Excel 处理 ──
+openpyxl==3.1.5               # 模板生成/读取 + 网站库存计划表富文本保真
+xlrd==2.0.1                   # 兼容旧 .xls
+
+# ── PDF 处理(brand_generator 核名报告区域裁剪)──
+pdfplumber==0.10.3
+pypdfium2>=4.30
+
+# 质检面单 / 小标签的 PDF 渲染(qc/pdf.py)。
+# 🔴 **不是为了好看,是为了能打**:Xprinter 热敏机 + Chrome 打印只有 1/3 大小
+#    (203dpi 机器 × Chrome 600dpi 光栅化),而同一份 PDF 用系统阅读器打就是对的。
+#    中文走 reportlab 内置 CID 字体 STSong-Light —— 仓库里不用塞 TTF、生产也不用装字体包。
+reportlab==5.0.0
+Pillow>=10.0
+
+
+# ── 日志(多进程安全文件轮转)──
+concurrent-log-handler==0.9.29   # 生产多进程(N worker + scheduler)共写 app.log:文件锁 + Windows 安全轮转,替代 stdlib RotatingFileHandler(多进程下丢行 / 跳号 / 轮转失败静默停记);依赖 portalocker(自动装)
+
+# ── 测试 ──
+# 🔴 2026-08-24 补上:这个仓库有 3,900+ 条测试,但 **pytest 从来没被声明过** ——
+#    唯一能跑测试的地方是某个开发容器里手工 `pip install` 过的那一份,
+#    全新环境起来就是 `No module named pytest`。
+#    直接后果:没人能在干净环境复现测试结果,发版链路也从来不看它们,
+#    于是全量跑出来 15 条真红的可以长期没人发现。
+#    放进主 requirements 而不是单独的 requirements-dev:这个仓库没有 dev/prod 分装的先例,
+#    多一个文件就多一处会漂的真相,而 pytest 本身只有几百 KB。
+pytest==9.1.1
+
+# Single-elimination topology and winner propagation for the company tournament.
+single-elimination==1.2.0

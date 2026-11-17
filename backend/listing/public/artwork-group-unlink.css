@@ -1,0 +1,33 @@
+.artwork-unlink-dialog {
+  width: min(780px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
+  box-sizing: border-box; padding: 0; margin: auto;
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  background: var(--color-bg-elevated); color: var(--color-text);
+  font-family: inherit; font-size: 14px; line-height: 1.6;
+}
+.artwork-unlink-dialog::backdrop { background: color-mix(in srgb, var(--color-text) 35%, transparent); }
+.artwork-unlink-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.artwork-unlink-dialog header, .artwork-unlink-dialog footer { display: flex; align-items: center; gap: 12px; padding: 14px 18px; flex-shrink: 0; }
+.artwork-unlink-dialog header { justify-content: space-between; border-bottom: 1px solid var(--color-border); }
+.artwork-unlink-dialog h2 { margin: 0; font-size: 16px; }
+.artwork-unlink-dialog footer { justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid var(--color-border); }
+.artwork-unlink-body { padding: 0 18px 18px; overflow: auto; min-height: 0; }
+.artwork-unlink-scroll { overflow: auto; }
+.artwork-unlink-dialog table { width: 100%; border-collapse: collapse; }
+.artwork-unlink-dialog th, .artwork-unlink-dialog td { text-align: left; padding: 8px; border-bottom: 1px solid var(--color-border); overflow-wrap: anywhere; }
+.artwork-unlink-dialog label { display: grid; gap: 6px; margin-top: 14px; }
+.artwork-unlink-dialog textarea, .artwork-unlink-dialog button { box-sizing: border-box; font: inherit; color: inherit; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-elevated); padding: 6px 10px; }
+.artwork-unlink-dialog textarea { width: 100%; resize: vertical; }
+.artwork-unlink-dialog button { cursor: pointer; min-height: 36px; }
+.artwork-unlink-dialog button:disabled { cursor: wait; opacity: .6; }
+.artwork-unlink-dialog .artwork-unlink-consent { display: flex; align-items: flex-start; gap: 8px; }
+.artwork-unlink-consent input { flex-shrink: 0; margin-top: 5px; }
+.artwork-unlink-dialog .artwork-unlink-primary { background: var(--color-accent); color: var(--color-bg-elevated); border-color: var(--color-accent); }
+.artwork-unlink-error { color: var(--color-danger); overflow-wrap: anywhere; }
+.artwork-unlink-note { color: var(--color-text-sec); }
+@media (max-width: 520px) {
+  .artwork-unlink-dialog th, .artwork-unlink-dialog td { padding: 6px 4px; }
+  .artwork-unlink-dialog td:first-child { max-width: 125px; }
+  .artwork-unlink-dialog footer button { flex: 1; }
+  .artwork-unlink-dialog footer .artwork-unlink-primary { flex: 1.4; white-space: nowrap; }
+}

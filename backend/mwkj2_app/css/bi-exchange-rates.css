@@ -1,0 +1,26 @@
+/* Shared BI toolbar disclosure; keep the migrated dashboard visual language. */
+.bi-fx { flex: 0 0 auto; }
+.bi-fx summary { cursor: pointer; white-space: nowrap; list-style: none; }
+.bi-fx summary::-webkit-details-marker { display: none; }
+.bi-fx summary:focus-visible { outline: 2px solid var(--bi-on-brand); outline-offset: 2px; }
+.bi-fx-panel {
+    position: fixed;
+    z-index: 2000;
+    box-sizing: border-box;
+    width: min(38rem, calc(100vw - 1rem));
+    max-height: 65vh;
+    overflow: auto;
+    padding: 1rem;
+    border: 1px solid var(--bi-line-strong);
+    border-radius: var(--bi-radius);
+    background: var(--bi-panel);
+    color: var(--bi-ink);
+    font-size: inherit;
+    text-align: left;
+    white-space: normal;
+}
+.bi-fx-panel p { margin: 0 0 .75rem; color: var(--bi-ink-3); font-weight: normal; }
+.bi-fx-panel p:last-child { margin: .75rem 0 0; }
+.bi-fx-panel table { width: 100%; border-collapse: collapse; font: inherit; }
+.bi-fx-panel th, .bi-fx-panel td { padding: .5rem; border-bottom: 1px solid var(--bi-line); white-space: nowrap; }
+.bi-fx-panel thead { background: var(--bi-sunken); }

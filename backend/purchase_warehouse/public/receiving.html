@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<meta name="theme-color" content="#024eba" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>收货登记</title>
+<!-- 门户 token 映射(与 receive.html / qc.html 共用一份)。必须在下面的样式块之前。 -->
+<link rel="stylesheet" href="./portal-tokens.css?v=5" />
+<!-- 内嵌进门户 iframe 时打标:标题与导航由外壳负责,本页不再画自己的头。 -->
+<script>if(window.self!==window.top)document.documentElement.classList.add('embedded');</script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px;line-height:1.5}
+  .hd{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;background:var(--brand);color:#fff}
+  .hd h1{margin:0;font-size:17px;font-weight:600}
+  .hd .x{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;
+    margin:-10px -14px -10px 0;font-size:22px;opacity:.9;cursor:pointer}
+  .wrap{padding:14px 14px 110px;max-width:520px;margin:0 auto}
+  .card{background:var(--card);border:.5px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .muted{color:var(--ink2)} .small{font-size:13.5px}
+  .lbl{font-size:13.5px;color:var(--ink2);margin:0 0 6px}
+  .hidden{display:none!important}
+
+  /* 步骤条 —— 线性流程,一次只做一件事 */
+  .steps{display:flex;align-items:center;gap:6px;padding:10px 14px;background:var(--card);
+    border-bottom:.5px solid var(--line);position:sticky;top:0;z-index:4;font-size:13.5px}
+  .steps .s{display:flex;align-items:center;gap:6px;color:var(--ink3)}
+  .steps .s.on{color:var(--brand-d);font-weight:600}
+  .steps .s.done{color:var(--ink2)}
+  .steps .n{display:flex;align-items:center;justify-content:center;width:20px;height:20px;flex:none;
+    border-radius:50%;background:var(--fill);color:var(--ink3);font-size:12px}
+  .steps .s.on .n{background:var(--brand);color:#fff}
+  .steps .s.done .n{background:var(--info-bg);color:var(--brand-d)}
+  .steps .arrow{color:var(--ink3);flex:none}
+
+  /* 拍摄大按钮 */
+  .shoot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    width:100%;min-height:150px;border-radius:12px;border:1px solid var(--brand);background:var(--card);
+    color:var(--brand-d);font-size:16px;font-weight:600;padding:16px;text-align:center}
+  /* 主拍照按钮 2026-08-20 从 <label> 换成 <button>(改走页面内相机):
+     button 不继承字体、还自带 cursor,补齐这几样才跟原来长得一样 */
+  .shoot{font-family:inherit;cursor:pointer;-webkit-appearance:none}
+  .shoot:disabled{opacity:.6}
+  .shoot .ico{font-size:40px;line-height:1}
+  .shoot .sub{font-size:13.5px;font-weight:400;color:var(--ink2)}
+  .shoot input{display:none}
+  /* 回落那个(系统相机)平时不出现,出现时压一档 —— 它是退路不是主路 */
+  .shoot.mini{min-height:96px;margin-top:10px;border-style:dashed}
+  .shoot.mini .ico{font-size:28px}
+
+  .or{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--ink3);font-size:13.5px}
+  .or::before,.or::after{content:'';flex:1;height:.5px;background:var(--line)}
+
+  input[type=text],select,textarea{width:100%;border:.5px solid var(--line);border-radius:10px;
+    padding:0 12px;font-size:16px;background:var(--card);color:var(--ink);
+    font-family:inherit}                       /* 16px:iOS 聚焦不缩放 */
+  input[type=text],select{height:48px}
+  textarea{padding:10px 12px;resize:none;line-height:1.5}
+  select{appearance:none;-webkit-appearance:none;
+    background-image:linear-gradient(45deg,transparent 50%,var(--ink2) 50%),linear-gradient(135deg,var(--ink2) 50%,transparent 50%);
+    background-position:calc(100% - 18px) 21px,calc(100% - 13px) 21px;background-size:5px 5px;background-repeat:no-repeat}
+  .row{display:flex;gap:10px}
+  .btn{height:48px;border:none;border-radius:10px;font-size:15px;font-weight:600}
+  .btn:disabled{opacity:.5}
+  .btn-brand{background:var(--brand);color:#fff;padding:0 16px}
+  .btn-ghost{background:var(--card);border:.5px solid var(--line);color:var(--ink);padding:0 14px}
+
+  .working{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13.5px;color:var(--ink2)}
+  .working::before{content:'';width:16px;height:16px;flex:none;border:2px solid var(--line);
+    border-top-color:var(--brand);border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .redo{margin-top:12px;padding:10px 12px;border-radius:10px;background:#fdeaea;color:var(--danger);font-size:13.5px}
+  .errdetail{margin-top:6px;font-family:ui-monospace,Menlo,monospace;font-size:12px;
+    word-break:break-all;opacity:.85;user-select:all}
+  .dupblock{margin-top:12px;padding:12px;border-radius:10px;background:#faeeda;color:#854f0b;font-size:13.5px}
+  .dupblock .t{font-weight:600;font-size:14px}
+  .dupblock .no{font-family:ui-monospace,Menlo,monospace;font-weight:600;margin-top:4px;word-break:break-all}
+  .req{color:var(--danger);font-weight:600}
+  .company-auto{display:flex;align-items:center;min-height:44px;padding:0 14px;font-size:14px;
+    border-radius:10px;background:var(--info-bg);color:var(--brand-d);font-weight:600}
+
+  /* 单号条 */
+  .nobar{display:flex;align-items:center;gap:10px;background:var(--info-bg);border-radius:10px;
+    padding:10px 12px;margin-bottom:12px}
+  .nobar .no{font-family:ui-monospace,Menlo,monospace;font-weight:600;font-size:15px;
+    color:var(--brand-d);word-break:break-all}
+  .nobar .src{font-size:12px;color:var(--ink2);margin-top:1px}
+
+  /* 匹配结果 */
+  /* 补发件横幅 —— 品牌色实底,是确认页上最先被看到的东西 */
+  .resup{background:var(--brand);color:#fff;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .resup .rt{font-size:15px;font-weight:600;margin-bottom:2px}
+  .resup .rs{font-size:13.5px;opacity:.92;line-height:1.5}
+  .mres{border-left:3px solid var(--ink3);padding:2px 0 2px 12px;margin-bottom:6px}
+  .mres.matched{border-color:#2e9e5b}
+  .mres.unmatched{border-color:var(--warn)}
+  .mres.pending{border-color:var(--ink3)}
+  .mres .t{font-size:14px;font-weight:600}
+  .mres.unmatched .t{color:var(--warn)}
+  .po{padding:8px 0;border-top:.5px solid var(--line);font-size:13.5px}
+  .po b{font-family:ui-monospace,Menlo,monospace}
+  .po .sup{color:var(--ink2);font-size:13.5px}
+  .dup{background:#faeeda;color:#854f0b;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13.5px}
+
+  /* 到货状态 */
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg .c{display:flex;align-items:center;min-height:44px;font-size:14px;padding:0 16px;border-radius:10px;
+    border:.5px solid var(--line);background:var(--card);color:var(--ink2)}
+  .seg .c.on{background:var(--info-bg);border-color:var(--brand);color:var(--brand-d);font-weight:600}
+
+  /* 已登记列表 */
+  .listbar{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    flex-wrap:wrap;margin:20px 0 10px}
+  .listcount{font-size:13.5px;color:var(--ink2);white-space:nowrap}
+  .listfoot{padding:10px 0 4px;text-align:center;font-size:13.5px;color:var(--ink3)}
+  .listempty{padding:26px 14px;text-align:center;font-size:13.5px;color:var(--ink3);
+    background:var(--card);border:.5px solid var(--line);border-radius:12px}
+  .pkg .time{font-size:12px;color:var(--ink3);font-family:ui-monospace,Menlo,monospace;
+    float:right;margin-left:8px}
+  .pkg{position:relative;background:var(--card);border:.5px solid var(--line);border-radius:12px;
+    padding:10px 12px 10px 15px;margin-bottom:8px;overflow:hidden}
+  .pkg::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--ink3)}
+  .pkg.matched::before{background:#2e9e5b}
+  .pkg.unmatched::before{background:var(--warn)}
+  .pkg .no{font-family:ui-monospace,Menlo,monospace;font-size:14px;font-weight:600;word-break:break-all}
+  .pkg .meta{font-size:13.5px;color:var(--ink2);margin-top:2px}
+  .thumbs{display:flex;gap:8px;margin-top:8px}
+  .thumb{width:56px;height:56px;flex:none;border-radius:8px;object-fit:cover;
+    background:var(--fill);border:.5px solid var(--line);cursor:zoom-in}
+  /* ---- 大图查看器 ---- */
+  #viewer{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.94);
+    display:flex;align-items:center;justify-content:center}
+  #viewer img{max-width:96%;max-height:82%;object-fit:contain;border-radius:8px}
+  .vw-cap{position:absolute;top:calc(env(safe-area-inset-top) + 14px);left:0;right:0;
+    text-align:center;color:#fff;font-size:14px;padding:0 56px}
+  .vw-close{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:10px;
+    display:flex;align-items:center;justify-content:center;width:44px;height:44px;
+    border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:22px}
+  .vw-nav{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 18px);left:0;right:0;
+    display:flex;align-items:center;justify-content:center;gap:14px;color:#fff}
+  .vw-nav button{min-width:88px;height:44px;border:0;border-radius:10px;font-size:15px;
+    background:rgba(255,255,255,.18);color:#fff}
+  .flags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .flag{font-size:12px;padding:2px 7px;border-radius:6px;background:var(--fill);color:var(--ink2)}
+  .flag.warn{background:#faeeda;color:#854f0b}
+  .flag.resup{background:var(--brand);color:#fff}
+
+  .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);
+    background:var(--card);border-top:.5px solid var(--line);display:flex;gap:10px}
+  .bar .btn{flex:1}
+  .toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:rgba(20,20,20,.92);color:#fff;
+    padding:14px 22px;border-radius:12px;font-size:15px;z-index:60;text-align:center;max-width:82%}
+
+  /* ---- 全屏扫描层 ---- */
+  #scanner{position:fixed;inset:0;z-index:50;background:#000;overflow:hidden}
+  #scanVideo{width:100%;height:100%;object-fit:cover}
+  .scan-frame{position:absolute;inset:22% 10%;pointer-events:none}
+  .scan-frame .corner{position:absolute;width:28px;height:28px;border-color:var(--scan)}
+  .scan-frame .c1{top:0;left:0;border-top:3px solid;border-left:3px solid}
+  .scan-frame .c2{top:0;right:0;border-top:3px solid;border-right:3px solid}
+  .scan-frame .c3{bottom:0;left:0;border-bottom:3px solid;border-left:3px solid}
+  .scan-frame .c4{bottom:0;right:0;border-bottom:3px solid;border-right:3px solid}
+  .laser{position:absolute;left:6px;right:6px;height:2px;background:var(--scan);
+    box-shadow:0 0 8px var(--scan);animation:sweep 2.2s linear infinite}
+  @keyframes sweep{0%{top:4%}50%{top:96%}100%{top:4%}}
+  .scan-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;
+    gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;color:#fff;font-size:14px;
+    background:linear-gradient(rgba(0,0,0,.55),transparent)}
+  .scan-close{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;
+    margin:-10px -12px -10px 0;font-size:26px;opacity:.9}
+  .scan-bottom{position:absolute;left:0;right:0;bottom:0;padding:14px 14px calc(env(safe-area-inset-bottom) + 14px);
+    background:linear-gradient(transparent,rgba(0,0,0,.75) 30%)}
+  .hit{margin-bottom:12px;text-align:center;color:#fff}
+  .hit-lbl{font-size:13.5px;opacity:.8}
+  .hit-no{font-family:ui-monospace,Menlo,monospace;font-size:20px;font-weight:600;
+    word-break:break-all;margin-top:2px}
+  /* 🔴 底栏两个按钮的排法:**主按钮撑满剩余宽度**(顶到右边、拇指够得着),
+     次要按钮按内容宽缩在左边。写进 CSS 而不是逐个挂 style="flex:1" ——
+     2026-08-20 加拍照那组时就是漏了那个内联样式,两个按钮全挤在左边,
+     跟上一步的扫码底栏对不上。 */
+  .scan-acts{display:flex;gap:10px}
+  .scan-acts .btn-brand{flex:1}
+
+  /* 确认页的选填照片。尺寸沿用 receive.html(两页的照片区看着是一个东西),
+     但圆角 / 边框 / 字号一律走**本页**的量:控件 10px 圆角、.5px 线、字不小于 13.5px。 */
+  .photos{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+  .ph-wrap{position:relative;width:56px;height:56px;flex:none}
+  .ph{width:56px;height:56px;border-radius:10px;background:var(--fill);object-fit:cover;
+    border:.5px solid var(--line)}
+  .ph-spin{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.42);border-radius:10px}
+  .ph-spin::after{content:'';width:20px;height:20px;border:2px solid rgba(255,255,255,.4);
+    border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+  /* 删除键顶在角上,自己带 22px 触区 —— 缩略图才 56,不留触区戴手套点不中。
+     ⚠️ 底色**不能用 var(--ink)**:深色主题下它是近白色(#f8f9fb),白底白字直接消失。
+        这个键叠在照片上,固定深色遮罩在两种主题下都压得住。 */
+  .ph-del{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;
+    background:rgba(0,0,0,.66);color:#fff;font-size:12px;display:flex;align-items:center;
+    justify-content:center;z-index:3;cursor:pointer}
+  /* ＋ 与 .shoot.mini 同一个语言(虚线 = 可添加、非主路),只是缩到缩略图那么大 */
+  .ph-add{width:56px;height:56px;border-radius:10px;border:1px dashed var(--brand);
+    color:var(--brand-d);display:flex;align-items:center;justify-content:center;
+    font-size:26px;background:var(--card);font-family:inherit;cursor:pointer;-webkit-appearance:none}
+  .ph-add:disabled{opacity:.6}
+  /* 系统相机回落:本页所有次级操作都是 .btn-ghost 那一套(48 高 / 10 圆角 / .5px 线) */
+  .ph-fb{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:10px;
+    padding:0 14px;border:.5px solid var(--line);border-radius:10px;background:var(--card);
+    color:var(--ink);font-size:13.5px}
+  .ph-fb input{display:none}
+</style>
+</head>
+<body>
+  <div class="hd"><h1>收货登记</h1><span class="x" onclick="history.back()">&times;</span></div>
+
+  <div class="steps">
+    <span class="s on" id="st1"><span class="n">1</span>面单</span>
+    <span class="arrow">›</span>
+    <span class="s" id="st2"><span class="n">2</span>确认</span>
+  </div>
+
+  <!-- ================= 屏 1 · 拍面单 / 手输 ================= -->
+  <section id="view-label">
+    <div class="wrap">
+      <div class="card">
+        <button class="shoot" onclick="openScanner()">
+          <span class="ico">📷</span>
+          <span>扫描面单</span>
+          <span class="sub">对准条码,识别后可保存这一帧</span>
+        </button>
+
+        <!-- 报错紧贴扫描按钮:它是扫描失败引起的,放卡片底部既离得远、
+             文案里的「下面」也会指错地方(手动录入区在它上面) -->
+        <div class="redo hidden" id="redo">
+          <div id="redoText">没读到条码。</div>
+          <div id="redoErr" class="hidden errdetail"></div>
+        </div>
+
+        <div class="or">或</div>
+
+        <p class="lbl">手动录入快递单号 / PO 采购单号</p>
+        <div class="row">
+          <input type="text" id="manualNo" placeholder="如 SF123… 或 PO260812001"
+                 autocomplete="off" style="flex:1" />
+          <button class="btn btn-brand" style="flex:0 0 84px" onclick="onManualQuery()">录入</button>
+        </div>
+
+        <div class="working hidden" id="labelWorking">查询中…</div>
+        <div class="redo hidden" id="identityBlock" role="status"></div>
+
+        <!-- 重复件在第一步就拦死:不进拍整体,免得白拍一张 -->
+        <div class="dupblock hidden" id="dupBlock">
+          <div class="t">⚠️ 这个包裹已经收过了</div>
+          <div class="no" id="dupNo"></div>
+          <div id="dupWhen"></div>
+          <button class="btn btn-ghost" style="width:100%;margin-top:10px" onclick="clearDup()">知道了,换下一个</button>
+        </div>
+      </div>
+
+      <div class="listbar">
+        <div class="seg" id="segRange">
+          <span class="c on" data-s="today">今日</span>
+          <span class="c" data-s="yesterday">昨日</span>
+          <span class="c" data-s="last7">近 7 天</span>
+        </div>
+        <span class="listcount" id="listCount">—</span>
+      </div>
+      <div id="doneList"></div>
+      <div id="listFoot" class="listfoot"></div>
+    </div>
+  </section>
+
+  <!-- ================= 屏 2 · 确认信息 =================
+       这之前还夹着一屏「拍包裹整体」(必拍)。2026-08-21 按用户要求砍掉,
+       改成本屏备注下面的**选填**拍照 —— 跟旧版 receive.html 一个形态。 -->
+  <section id="view-confirm" class="hidden">
+    <div class="wrap">
+      <div class="nobar">
+        <span style="font-size:20px">📦</span>
+        <div style="min-width:0">
+          <div class="no" id="cNo">—</div>
+          <div class="src" id="cSrc">—</div>
+        </div>
+      </div>
+
+      <div class="dup hidden" id="cDup"></div>
+
+      <details class="card" id="parentDetails">
+        <summary class="lbl">一票多箱？核对所属母单</summary>
+        <p class="small muted" id="parentHint">本箱号码保持不变，母单仅用于关联采购。请按同一张面单填写，不要猜测。</p>
+        <div class="row">
+          <input id="parentNo" type="text" autocomplete="off" placeholder="所属母单号 · 选填" style="flex:1" />
+          <button class="btn btn-ghost" type="button" onclick="openScanner('parent')">扫码填写</button>
+        </div>
+        <label class="lbl"><input id="parentConfirmed" type="checkbox" /> 已核对这箱与母单的对应关系</label>
+        <label class="ph-fb">补拍面单照片（需同时看清本箱号与母单号）
+          <input type="file" accept="image/*" capture="environment" onchange="setParentLabel(this)" />
+        </label>
+        <p class="small muted" id="parentPhotoState"></p>
+        <button class="btn btn-ghost" type="button" onclick="refreshParentMatch()">核对采购关联</button>
+      </details>
+
+      <!-- 补发件横幅放在匹配结果**之上**:它比「匹配到几张采购单」更要紧 ——
+           看到它就知道这箱不是普通新货,而是某单异常的补发,后面要回到那条异常去销账。 -->
+      <div class="resup hidden" id="cResup"></div>
+
+      <div class="card">
+        <div class="mres" id="cMatch">
+          <div class="t" id="cMatchTitle">—</div>
+          <div class="small muted" id="cMatchHint"></div>
+        </div>
+        <div id="cOrders"></div>
+        <div id="cUrgency" class="flags" role="status"></div>
+      </div>
+
+      <div class="card">
+        <p class="lbl" style="margin-top:0">到货状态</p>
+        <div class="seg" id="segArrival">
+          <span class="c on" data-s="normal">正常</span>
+          <span class="c" data-s="partial">部分到货</span>
+          <span class="c" data-s="damaged">破损到货</span>
+        </div>
+
+        <!-- 归属公司一律显示。匹配到的直接显示结果(caigoudan 是迈为的,匹配上就是迈为的货,
+             不用问也不该留空);没匹配到的才让人选,并且必选。 -->
+        <div id="companyRow">
+          <p class="lbl" style="margin-top:16px">归属公司<span id="companyReq" class="req hidden"> · 必选</span></p>
+          <div class="seg" id="segCompany"></div>
+          <div class="company-auto hidden" id="companyAuto"></div>
+        </div>
+
+        <p class="lbl" style="margin-top:16px">备注</p>
+        <textarea id="cRemark" rows="3" placeholder="选填。别家的货、异常情况等写这里…"></textarea>
+
+        <!-- 选填照片。**点 ＋ 走页面内相机**(复用扫面单那条取流,点一下就出预览),
+             不用 `<input capture>` —— 那个要唤起系统相机 App,冷启动好几秒且期间
+             页面毫无反应(2026-08-20 现场反馈过)。系统相机只作打不开时的回落。 -->
+        <p class="lbl" style="margin-top:16px">现场照片 · 选填</p>
+        <div class="photos" id="cPhotos">
+          <button type="button" class="ph-add" id="cPhAdd" onclick="openCamera()">＋</button>
+        </div>
+        <label class="ph-fb hidden" id="shootFallback">📷 用系统相机拍
+          <input type="file" accept="image/*" capture="environment"
+                 onchange="onFallbackShot(this)" />
+        </label>
+
+        <p class="lbl" style="margin-top:16px">暂存位</p>
+        <select id="cLocation"></select>
+      </div>
+
+      <div class="working hidden" id="cWorking">登记中…</div>
+    </div>
+    <div class="bar">
+      <button class="btn btn-ghost" style="flex:0 0 96px" onclick="resetFlow()">重来</button>
+      <button class="btn btn-brand" id="cSubmit" onclick="submitPackage()">确认登记</button>
+    </div>
+  </section>
+
+  <!-- 大图查看器:左右按钮切换,也可左右滑动;点图片以外的地方关闭 -->
+  <div id="viewer" class="hidden">
+    <div class="vw-cap" id="vwCap"></div>
+    <div class="vw-close" onclick="closeViewer()">&times;</div>
+    <img id="vwImg" src="" alt="">
+    <div class="vw-nav" id="vwNav">
+      <button onclick="viewerNav(-1)">上一张</button>
+      <button onclick="viewerNav(1)">下一张</button>
+    </div>
+  </div>
+
+  <!-- ============ 全屏扫描层 ============
+       盖在所有内容之上的固定层,不用 Fullscreen API —— iOS Safari 对 video 的
+       全屏行为不可控(会弹系统播放器),固定覆盖层两端行为一致。 -->
+  <div id="scanner" class="hidden">
+    <video id="scanVideo" playsinline muted></video>
+    <div class="scan-frame">
+      <span class="corner c1"></span><span class="corner c2"></span>
+      <span class="corner c3"></span><span class="corner c4"></span>
+      <div class="laser" id="scanLaser"></div>
+    </div>
+    <div class="scan-top">
+      <span id="scanHint">正在启动摄像头…</span>
+      <span class="scan-close" onclick="closeScanner()">&times;</span>
+    </div>
+    <div class="scan-bottom" id="scanResult">
+      <div class="hit hidden" id="scanHit">
+        <div class="hit-lbl">识别到条码</div>
+        <div class="hit-no" id="scanNo"></div>
+      </div>
+      <!-- 拍照模式的快门。与扫码模式的 scanActs 互斥显示 -->
+      <div class="scan-acts hidden" id="shotActs">
+        <button class="btn btn-ghost" onclick="closeScanner()">取消</button>
+        <button class="btn btn-brand" onclick="shootPackage()">拍这张</button>
+      </div>
+      <div class="scan-acts hidden" id="scanActs">
+        <button class="btn btn-ghost" onclick="resumeScan()">重扫</button>
+        <button class="btn btn-brand" onclick="keepFrame()">保存这张图,继续</button>
+      </div>
+    </div>
+  </div>
+
+<script src="/js/auth-helper.js"></script>
+<script src="/listing-app/local-image.js"></script>
+<script src="./lib/scan-decoder.js"></script>
+<script src="./lib/waybill-input.js"></script>
+<script>
+const API_BASE = '/api/purchase-warehouse';
+const RECV = API_BASE + '/receiving';
+// 暂存位从后台名录取,不再写死 —— 现场加/改位置不用改代码发版
+let LOCATIONS = [];
+// ⚠️ 必须与 backend/purchase_warehouse/receiving/schemas.py 的 COMPANIES 保持一致
+const COMPANIES = ['迈为','智汇创富','火唛','鼎诺','众鑫环'];
+// caigoudan 里只有这家的采购单 —— 匹配上就是它的货。与后端 service.SOURCE_COMPANY 一致
+const SOURCE_COMPANY = '迈为';
+const ARRIVAL_TEXT = {normal:'正常', partial:'部分到货', damaged:'破损到货'};
+const SRC_TEXT = {barcode_client:'条码识别', manual:'手动录入', po:'采购单反查'};
+
+// 当前这一单的全部状态。一次只处理一个包裹,登记完就清空。
+let cur = null;
+let busy = false;
+let parentMatchToken = 0;
+
+function $(id){return document.getElementById(id);}
+function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;
+  document.body.appendChild(el);setTimeout(()=>el.remove(),2000);}
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();
+  const o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);
+  o.frequency.value=880;g.gain.value=.15;o.start();setTimeout(()=>{o.stop();a.close();},120);}catch(e){}}
+function esc(s){return String(s == null ? '' : s).replace(/[&<>"]/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function showStep(n){
+  const views = {1:'view-label', 2:'view-confirm'};
+  for(const k in views) $(views[k]).classList.toggle('hidden', +k !== n);
+  for(let i = 1; i <= 2; i++){
+    const s = $('st' + i);
+    s.className = 's' + (i === n ? ' on' : (i < n ? ' done' : ''));
+  }
+  window.scrollTo(0, 0);
+}
+
+function resetFlow(){
+  cur = null; busy = false;
+  $('manualNo').value = '';
+  $('redo').classList.add('hidden');
+  $('dupBlock').classList.add('hidden');
+  $('labelWorking').classList.add('hidden');
+  $('cWorking').classList.add('hidden');
+  $('cSubmit').disabled = false;
+  $('cRemark').value = '';
+  resetParentInputs();
+  $('identityBlock').classList.add('hidden');
+  clearConfirmPhoto();
+  document.querySelectorAll('#segArrival .c').forEach(x => x.classList.toggle('on', x.dataset.s === 'normal'));
+  // 公司不给默认值 —— 默认选中第一家会让「没选」和「真是迈为的」无法区分
+  document.querySelectorAll('#segCompany .c').forEach(x => x.classList.remove('on'));
+  showStep(1);
+}
+
+/* 手机拍照动辄十几 MB;上传前压到长边≤1920、JPEG q0.8。
+   非图 / HEIC 加载失败 / 压不小 → 用原图兜底。(与 receive.html 同一份实现) */
+function compressImage(file){
+  return new Promise(resolve=>{
+    try{
+      if(!file||!file.type||file.type.indexOf('image/')!==0){resolve(file);return;}
+      const url=URL.createObjectURL(file);const img=new Image();
+      img.onload=()=>{URL.revokeObjectURL(url);
+        try{
+          const MAX=1920;let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+          if(!w||!h){resolve(file);return;}
+          const s=Math.min(1,MAX/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
+          const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+          cv.getContext('2d').drawImage(img,0,0,w,h);
+          cv.toBlob(b=>{resolve(b&&b.size<file.size?b:file);},'image/jpeg',0.8);
+        }catch(e){resolve(file);}
+      };
+      img.onerror=()=>{URL.revokeObjectURL(url);resolve(file);};
+      img.src=url;
+    }catch(e){resolve(file);}
+  });
+}
+
+/* 图床上传,3 次仍失败返回 null —— 调用方据此标「照片待补」并放行,不拦收货。
+   拦住会让整批停摆,而仓库现场停不起;单号已在客户端解出,照片可事后补。 */
+async function uploadWithRetry(file, tries){
+  tries = tries || 3;
+  let cf;
+  try{ cf = await compressImage(file); }catch(e){ cf = file; }
+  for(let i = 0; i < tries; i++){
+    try{
+      const fd = new FormData(); fd.append('file', cf, cf.name || 'photo.jpg');
+      const r = await fetch(API_BASE + '/upload', {method:'POST', credentials:'include', body: fd});
+      const d = await r.json();
+      if(d && d.url) return d.url;
+    }catch(e){}
+  }
+  return null;
+}
+
+async function post(path, body, failMsg){
+  const r = await fetch(RECV + path, {method:'POST', credentials:'include',
+    headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  const d = await r.json();
+  if(!r.ok) throw new Error((d && d.detail) || failMsg);
+  return d;
+}
+// 判重:只查本地登记表的唯一索引,毫秒级。第一步只等这个。
+async function callPrecheck(body){ return post('/precheck', body, '判重失败'); }
+// 采购单匹配:要跨库查 caigoudan(连不上时 5 秒超时),慢的那一半。异步发,别挡快门。
+async function callLookup(body){ return post('/lookup', body, '查询失败'); }
+
+/* ---------- 屏 1:全屏扫描 ----------
+   解**视频流**而不是拍静态图:调系统相机要跳出应用、拍完还要等回传,现场嫌慢。
+   ⚠️ getUserMedia 只在安全上下文可用 —— 明文 HTTP 下 navigator.mediaDevices 是
+      undefined,扫描按钮会直接提示改用手动录入。生产必须 HTTPS。 */
+let camStream = null;
+let scanning = false, lastTick = 0;
+let scanHitNo = null;                      // 已识别、等用户确认保存的单号
+let scanCandidates = [], scanPurpose = 'package', scanSession = 0;
+
+/* 解码引擎在 lib/scan-decoder.js(MWScan)—— 原生 BarcodeDetector 探针 + zxing-wasm 兜底,
+   5 个现场页共用同一份。这里只管循环取帧和 UI,不关心用的是哪条路径。 */
+MWScan.warmup();   // 页面加载就探原生 + 预拉 wasm(1MB),别等到点扫码才开始下
+
+function scanFail(msg){
+  closeScanner();
+  $('redoText').textContent = msg;
+  $('redoErr').classList.add('hidden');
+  $('redo').classList.remove('hidden');
+  toast(msg);
+}
+
+/* 扫码与拍照共用 #scanner 那一层和同一条取流,区别只在**要不要跑解码循环** ——
+   拍照那条根本不启动循环,所以不需要额外的模式标志来分流。 */
+
+/**
+ * 打开**页面内相机**拍现场照 —— 只取流预览,不解码。确认页那个 ＋ 调它。
+ *
+ * 🔴 为什么不用 `<input capture>`:那会唤起手机自带的相机 App,冷启动好几秒
+ *    (第一次进浏览器、隔天内存被清之后各一次),而那几秒页面毫无反应,
+ *    人以为没点上就连点。这条路权限早在扫面单时就给过了,点一下立刻出预览。
+ *
+ * 打不开就露出系统相机那条回落 —— 拍照没有「手动输入」这种替代,不能没退路。
+ */
+async function openCamera(){
+  if(busy) return;
+  // 点下去**立刻**改文案 + 亮出预览层:治的就是「点了没反应所以连点」
+  $('cPhAdd').disabled = true;
+  $('scanHit').classList.add('hidden');
+  $('scanActs').classList.add('hidden');
+  $('shotActs').classList.add('hidden');
+  $('scanLaser').style.display = 'none';    // 激光线是扫码的语言,拍照别显示
+  $('scanHint').textContent = '正在打开相机…';
+  $('scanner').classList.remove('hidden');
+
+  let ok = true;
+  try{ await startPreview(); }catch(e){ ok = false; }
+  $('cPhAdd').disabled = false;
+  if(!ok){
+    closeScanner();
+    // 页面内相机这条路走不通 —— 把系统相机那条露出来,别让人卡在这一步
+    $('shootFallback').classList.remove('hidden');
+    toast('页面内相机打不开,请用下面那个按钮');
+    return;
+  }
+  $('scanHint').textContent = '按「拍这张」';
+  $('shotActs').classList.remove('hidden');
+}
+
+/** 取流 + 播放。**失败就抛** —— 扫码与拍照的提示文案不一样,由调用方各自措辞。 */
+async function startPreview(session){
+  const video = $('scanVideo');
+  const acquired = await navigator.mediaDevices.getUserMedia({
+    video: {facingMode: 'environment', width: {ideal: 1280}}
+  });
+  if(session != null && session !== scanSession){ acquired.getTracks().forEach(t => t.stop()); return; }
+  camStream = acquired;
+  video.setAttribute('playsinline', '');
+  video.srcObject = camStream;
+  await video.play();
+}
+
+/** 按快门:抓当前这一帧,关相机,挂到确认页的照片槽上。 */
+async function shootPackage(){
+  const blob = await grabFrame();           // 关摄像头之前抓,关了就没画面了
+  closeScanner();
+  if(!blob){ toast('没拍到,再试一次'); return; }
+  addConfirmPhoto(blob);
+}
+
+/** 回落:系统相机拍回来的 File,同样挂到照片槽 */
+function onFallbackShot(inp){
+  if(!inp.files || !inp.files[0]) return;
+  const f = inp.files[0];
+  inp.value = '';
+  addConfirmPhoto(f);
+}
+
+/* ---------- 确认页的选填照片(一张)----------
+   存进 `package_photo_url` —— 表上就这一个放包裹照的列(另一个是面单照),
+   不额外加列。所以这里**只留一张**,再拍是替换不是追加。
+
+   ⚠️ 上传是**后台跑**的,不 await:人接着填备注、选暂存位,提交时才在
+      `submitPackage` 里等 `cur.packageUpload`。跟面单照同一套路。 */
+function clearConfirmPhoto(){
+  const box = $('cPhotos');
+  if(!box) return;
+  box.querySelectorAll('.ph-wrap').forEach(w => w.remove());
+  $('cPhAdd').classList.remove('hidden');
+  $('shootFallback').classList.add('hidden');
+}
+
+function addConfirmPhoto(f){
+  if(!f) return;
+  if(!cur){ toast('请先拍面单或输入单号'); return; }
+
+  clearConfirmPhoto();                       // 再拍一张 = 换掉上一张
+
+  const wrap = document.createElement('div');
+  wrap.className = 'ph-wrap';
+  const img = document.createElement('img');
+  img.className = 'ph';
+  img.src = URL.createObjectURL(f);
+  img.style.cursor = 'zoom-in';
+  img.onclick = () => openViewer([img.src], 0);
+  wrap.appendChild(img);
+
+  const del = document.createElement('div');
+  del.className = 'ph-del';
+  del.textContent = '✕';
+  del.onclick = e => {
+    e.stopPropagation();
+    cur.packageUpload = null;                // 删了就别再提交这张
+    clearConfirmPhoto();
+  };
+  wrap.appendChild(del);
+
+  const spin = document.createElement('div');
+  spin.className = 'ph-spin';
+  wrap.appendChild(spin);
+
+  $('cPhotos').insertBefore(wrap, $('cPhAdd'));
+  $('cPhAdd').classList.add('hidden');       // 一张就够,拍完把 ＋ 收起来
+
+  // 上传失败不拦收货(uploadWithRetry 重试 3 次后返回 null),照片可事后补
+  cur.packageUpload = uploadWithRetry(f).then(url => {
+    spin.remove();
+    if(!url){ img.style.opacity = '.35'; toast('照片没传上去,可稍后补'); }
+    return url;
+  });
+}
+
+async function openScanner(purpose){
+  if(busy) return;
+  const session = ++scanSession;
+  scanPurpose = purpose === 'parent' ? 'parent' : 'package';
+  $('redo').classList.add('hidden');
+  $('dupBlock').classList.add('hidden');
+  scanHitNo = null;
+  scanCandidates = [];
+  $('scanHit').classList.add('hidden');
+  $('scanActs').classList.add('hidden');
+  $('shotActs').classList.add('hidden');
+  $('scanLaser').style.display = 'block';
+  $('scanHint').textContent = '正在启动摄像头…';
+  $('scanner').classList.remove('hidden');
+
+  if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)){
+    scanFail(window.isSecureContext
+      ? '这个浏览器打不开摄像头,请用下面的手动录入。'
+      : '当前是 HTTP 访问,浏览器禁用了摄像头。请用 HTTPS 地址,或用下面的手动录入。');
+    return;
+  }
+
+  const video = $('scanVideo');
+  try{
+    await startPreview(session);
+    if(session !== scanSession) return;
+  }catch(e){
+    scanFail('摄像头打开失败(' + ((e && e.name) || '') + '),请用下面的手动录入。');
+    return;
+  }
+
+  $('scanHint').textContent = '对准快递面单上的条码';
+  scanning = true;
+
+  // 必须 await:页面加载时那次 warmup 可能还没落地,不等就恒为「可用」,
+  // 引擎真挂了会变成「镜头亮着但永远没反应」,人只能干等。
+  await MWScan.warmup();
+  if(session !== scanSession) return;
+  if(MWScan.unavailable()){
+    scanFail('扫码库没加载,请用下面的手动录入。');
+    return;
+  }
+  scanLoop(video, session);
+}
+
+/* 两条解码路径共用这一个循环 —— 都是「拿当前帧问一次 MWScan」。
+   ⚠️ 不再像原来 ZXing 那样另开一条 getUserMedia:同一台机上开两条流,
+      iOS 上会互相抢摄像头。现在从头到尾只有 startPreview() 那一条。 */
+async function scanLoop(video, session){
+  if(!scanning || session !== scanSession) return;
+  const now = Date.now();
+  if(now - lastTick >= 180){
+    lastTick = now;
+    const codes = await MWScan.decodeCandidates(video);
+    if(!scanning || session !== scanSession) return;
+    if(codes.length){
+      try{
+        const selected = MWWaybill.choose(codes);
+        if(scanPurpose === 'parent' && selected.kind === 'child') throw new Error('这是本箱子单，请对准面单上的母单条码。');
+        scanCandidates = codes;
+        onScanned(selected.number); return;
+      }catch(e){ $('scanHint').textContent = e.message; }
+    }
+  }
+  requestAnimationFrame(() => scanLoop(video, session));
+}
+
+/* 识别到就**暂停**,把号显给人看 —— 不自动往下走。
+   现场要能核对「屏幕上这个号是不是面单上那个」,自动跳走就没机会核对了。 */
+function onScanned(no){
+  if(!scanning) return;
+  scanning = false;
+  beep(); navigator.vibrate && navigator.vibrate(60);
+  scanHitNo = no;
+  $('scanNo').textContent = no;
+  $('scanHit').classList.remove('hidden');
+  $('scanActs').classList.remove('hidden');
+  $('scanLaser').style.display = 'none';
+  $('scanHint').textContent = '核对单号,确认后保存这一帧';
+}
+
+function resumeScan(){
+  scanHitNo = null;
+  scanCandidates = [];
+  $('scanHit').classList.add('hidden');
+  $('scanActs').classList.add('hidden');
+  $('scanLaser').style.display = 'block';
+  $('scanHint').textContent = '对准快递面单上的条码';
+  scanning = true;
+  if(camStream) scanLoop($('scanVideo'), scanSession);
+}
+
+/** 把当前视频帧抓成 jpeg —— 这就是面单照,不再另拍一张 */
+function grabFrame(){
+  return new Promise(resolve => {
+    try{
+      const v = $('scanVideo');
+      const w = v.videoWidth, h = v.videoHeight;
+      if(!w || !h){ resolve(null); return; }
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(v, 0, 0, w, h);
+      cv.toBlob(b => resolve(b), 'image/jpeg', 0.85);
+    }catch(e){ resolve(null); }
+  });
+}
+
+function stopStream(){
+  if(camStream){ camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+}
+
+function closeScanner(){
+  ++scanSession;
+  scanning = false;
+  $('shotActs').classList.add('hidden');
+  $('scanLaser').style.display = 'block';   // 复位:下次扫码还要用它
+  stopStream();
+  const v = $('scanVideo');
+  if(v.srcObject) v.srcObject = null;
+  $('scanner').classList.add('hidden');
+}
+
+/** 保存这一帧 → 判重 → 进第二步 */
+async function keepFrame(){
+  if(!scanHitNo || busy) return;
+  const no = scanHitNo;
+  const purpose = scanPurpose;
+  const cands = scanCandidates.length ? scanCandidates : [{raw:no, area:0}];
+
+  busy = true;
+  $('scanHint').textContent = '判重中…';
+  const frame = await grabFrame();          // 关摄像头之前抓,关了就没画面了
+  closeScanner();
+  if(purpose === 'parent'){
+    $('parentNo').value = no; $('parentConfirmed').checked = false;
+    invalidateParentMatch();
+    if(frame && cur){
+      cur.labelUpload = uploadWithRetry(frame);
+      $('parentPhotoState').textContent = '面单照片已拍摄，提交时确认上传结果。';
+    }
+    busy = false; return;
+  }
+
+  $('labelWorking').textContent = '判重中…';
+  $('labelWorking').classList.remove('hidden');
+
+  let pre;
+  try{
+    pre = await callPrecheck({candidates: cands, manual_no: null});
+  }catch(e){
+    busy = false; $('labelWorking').classList.add('hidden');
+    toast((e && e.message) || '判重失败');
+    return;
+  }
+  busy = false; $('labelWorking').classList.add('hidden');
+
+  if(showIdentityBlock(pre)) return;
+  if(pre.duplicate){ showDuplicate(pre); return; }
+
+  cur = {
+    candidates: cands, manualNo: null,
+    labelUpload: frame ? uploadWithRetry(frame) : Promise.resolve(null),
+    packageUpload: null,
+    lookup: null, lookupErr: null
+  };
+  resetParentInputs();
+  cur.lookupParentSnapshot = parentSnapshot();
+  // 采购单匹配异步发起。⚠️ 原来「拍整体」那一屏正好盖掉这段延迟(设计 §4.1),
+  // 那屏 2026-08-21 砍了 —— 现在由 goConfirm() 显式等待并显示「匹配采购单…」
+  const current = cur;
+  current.lookup = callLookup({candidates: cands, manual_no: null})
+    .catch(e => { current.lookupErr = (e && e.message) || '查询失败'; return null; });
+
+  goConfirm();
+}
+
+/* 重复件:停在第一步,把上次收货的时间和落位显示出来 —— 现场据此判断是不是自己刚拍过 */
+function showDuplicate(d){
+  const i = d.duplicate_info || {};
+  $('dupNo').textContent = d.logistics_no;
+  $('dupWhen').textContent = '上次收货:'
+    + String(i.received_at || '').replace('T', ' ').slice(0, 16)
+    + ' · 放在 ' + (i.staging_location || '位置未知');
+  $('dupBlock').classList.remove('hidden');
+  $('redo').classList.add('hidden');
+  toast('该包裹已收过,不用再收');
+  navigator.vibrate && navigator.vibrate([60, 60, 60]);
+}
+
+function clearDup(){
+  $('dupBlock').classList.add('hidden');
+  $('manualNo').value = '';
+}
+
+/* 手输 / PO:点录入先判重(本地表,毫秒级),通过才进下一步。
+   PO 是唯一躲不掉源库的入口 —— 不查 caigoudan 就拿不到快递单号,
+   而且「这张 PO 对应几个快递单」这类错误必须当场报,不能让人先拍完照再说。 */
+async function onManualQuery(){
+  if(busy) return;
+  let v = $('manualNo').value.trim();
+  if(!v){toast('请输入快递单号或采购单号');return;}
+  const raw = v;
+  try{ v = MWWaybill.parse(v).number; }catch(e){ toast(e.message); return; }
+
+  busy = true;
+  $('labelWorking').textContent = '判重中…';
+  $('labelWorking').classList.remove('hidden');
+  $('redo').classList.add('hidden');
+  $('dupBlock').classList.add('hidden');
+  let pre;
+  try{
+    pre = await callPrecheck({candidates: [], manual_no: raw});
+  }catch(e){
+    toast((e && e.message) || '判重失败');
+    busy = false; $('labelWorking').classList.add('hidden');
+    return;
+  }
+  busy = false; $('labelWorking').classList.add('hidden');
+
+  if(showIdentityBlock(pre)) return;
+  if(pre.duplicate){ showDuplicate(pre); return; }
+
+  // PO 反查不出来只是提示,不拦路 —— 录入是登记,不是查询
+  if(pre.note) toast(pre.note);
+
+  cur = {
+    candidates: [], manualNo: raw,
+    labelUpload: Promise.resolve(null),   // 手输没有面单照
+    packageUpload: null,
+    lookup: null, lookupErr: null
+  };
+  resetParentInputs();
+  cur.lookupParentSnapshot = parentSnapshot();
+  // 采购单匹配同样异步发,由 goConfirm() 等它
+  const current = cur;
+  current.lookup = callLookup({candidates: [], manual_no: raw})
+    .catch(e => { current.lookupErr = (e && e.message) || '查询失败'; return null; });
+
+  goConfirm();
+}
+
+/**
+ * 面单这一步走完 → 直接进确认页。
+ *
+ * ⚠️ 砍掉的那屏「拍整体」原来顺带把 `lookup`(要跨库查 caigoudan,连不上时 5 秒超时)
+ *    的等待盖掉了 —— 人在拍照,查询在后台跑完。现在没有那一屏,**这里必须自己等**,
+ *    并且要把等待显示出来:否则点完「录入」好几秒没反应,现场会以为没点上而连点。
+ */
+async function goConfirm(){
+  if(!cur) return;
+  const current = cur;
+  const snapshot = current.lookupParentSnapshot || parentSnapshot();
+  const token = ++parentMatchToken;
+  busy = true;
+  $('labelWorking').textContent = '匹配采购单…';
+  $('labelWorking').classList.remove('hidden');
+
+  const d = await current.lookup;
+  if(cur !== current) return;
+
+  busy = false;
+  $('labelWorking').classList.add('hidden');
+  $('labelWorking').textContent = '查询中…';       // 还原,下一单第一步还要用
+  if(token !== parentMatchToken) return;
+  if(parentSnapshot() !== snapshot){ invalidateParentMatch(); return; }
+
+  if(!d){
+    toast(cur.lookupErr || '查询失败,请重来');
+    return;
+  }
+  if(showIdentityBlock(d)){ showStep(1); return; }
+  renderConfirm(d, snapshot);
+}
+
+function showIdentityBlock(d){
+  if(!MWWaybill.blocked(d)) return false;
+  $('identityBlock').innerHTML = '<strong>' + esc(d.identity_note || '这票已有收货记录，请核对本箱身份。') + '</strong>'
+    + (d.family_packages || []).map(p => '<p>' + esc(p.logistics_no) + ' · '
+      + esc(p.staging_location || '位置未标') + ' · ' + esc(p.status || '') + '</p>').join('')
+    + '<p>请扫描本箱子单；历史母单未对应具体箱时，请交主管核对，勿重复登记。</p>';
+  $('identityBlock').classList.remove('hidden');
+  return true;
+}
+function parentFields(){
+  const raw = $('parentNo').value.trim();
+  if(!raw) return {};
+  const parent = MWWaybill.parse(raw);
+  if(parent.kind === 'child') throw new Error('请填写母单号，不要填写另一箱的子单。');
+  if(!$('parentConfirmed').checked) throw new Error('请先核对本箱与母单的对应关系，再勾选确认。');
+  return {parent_logistics_no:parent.number, parent_confirmed:true};
+}
+function parentSnapshot(){
+  return JSON.stringify([$('parentNo').value.trim(), !!$('parentConfirmed').checked]);
+}
+function updateParentSubmit(){
+  $('cSubmit').disabled = !!(busy || !cur || !cur.result
+    || cur.verifiedParentSnapshot !== parentSnapshot() || MWWaybill.blocked(cur.result));
+}
+function invalidateParentMatch(){
+  ++parentMatchToken;
+  if(!cur) return;
+  cur.verifiedParentSnapshot = null;
+  cur.result = null;
+  $('cSubmit').disabled = true;
+  $('cMatchTitle').textContent = '母单信息待核对';
+  $('cMatchHint').textContent = '母单或确认状态已修改，请重新点击“核对采购关联”。';
+  $('cOrders').innerHTML = '';
+  $('cUrgency').textContent = '';
+}
+function resetParentInputs(){
+  ++parentMatchToken;
+  $('parentNo').value = ''; $('parentConfirmed').checked = false;
+  $('parentPhotoState').textContent = ''; $('parentDetails').open = false;
+  if(cur) cur.verifiedParentSnapshot = null;
+}
+$('parentNo').oninput = () => { $('parentConfirmed').checked = false; invalidateParentMatch(); };
+$('parentConfirmed').onchange = () => invalidateParentMatch();
+async function setParentLabel(input){
+  const file = input.files && input.files[0];
+  if(!file || !cur) return;
+  const current = cur;
+  current.labelUpload = uploadWithRetry(file);
+  const url = await current.labelUpload;
+  if(cur !== current) return;
+  $('parentPhotoState').textContent = url ? '面单照片已上传。' : '面单照片上传失败，请重拍后再关联母单。';
+  input.value = '';
+}
+async function refreshParentMatch(){
+  if(!cur || busy) return;
+  const current = cur;
+  let relation;
+  try{ relation = parentFields(); }catch(e){ invalidateParentMatch(); toast(e.message); return; }
+  const snapshot = parentSnapshot(), token = ++parentMatchToken;
+  busy = true;
+  $('cSubmit').disabled = true;
+  try{
+    const d = await callLookup(Object.assign({candidates:current.candidates, manual_no:current.manualNo}, relation));
+    if(cur !== current || token !== parentMatchToken) return;
+    if(parentSnapshot() !== snapshot){ invalidateParentMatch(); return; }
+    renderConfirm(d, snapshot);
+  }catch(e){
+    if(cur === current && token === parentMatchToken){ invalidateParentMatch(); toast(e.message); }
+  }
+  finally{ if(cur === current){ busy = false; updateParentSubmit(); } }
+}
+
+/* ---------- 屏 2:确认信息 ---------- */
+async function readPoUrgency(orders){
+  const sns = [...new Set(orders.map(o => o.order_sn).filter(Boolean))];
+  const result = {};
+  for(let i = 0; i < sns.length; i += 100){
+    const r = await fetch(API_BASE + '/urgency/status', {
+      method:'POST', credentials:'include', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({order_sns:sns.slice(i, i + 100)})
+    });
+    if(!r.ok) throw new Error('采购加急标记暂时读取失败，请刷新重试');
+    Object.assign(result, (await r.json()).orders);
+  }
+  return result;
+}
+function poUrgencyHtml(flags){
+  return (flags || []).map(f => '<span class="flag warn" title="' + esc(f.reason) + '">'
+    + esc(f.order_sn) + ' · ' + (f.whole_order ? '整单加急' : 'PO 含加急 SKU：' + esc(f.skus.join('、')))
+    + '</span>').join('');
+}
+function renderConfirm(d, verifiedSnapshot){
+  cur.result = d;
+  cur.verifiedParentSnapshot = verifiedSnapshot;
+  updateParentSubmit();
+  const identity = $('cDup');
+  if(MWWaybill.blocked(d)){
+    identity.textContent = d.identity_note || '已有同票收货记录，请交主管核对本箱，勿重复登记。';
+    identity.classList.remove('hidden');
+  }
+  if(d.needs_parent_number){
+    $('parentDetails').open = true;
+    $('parentHint').textContent = '已识别本箱子单。采购可能登记在母单下，请核对面单并补扫母单；无法确认时可先按未匹配登记。';
+  }
+  $('cNo').textContent = d.logistics_no;
+  $('cSrc').textContent = (SRC_TEXT[d.no_source] || d.no_source)
+    + (d.resolved_from_po ? ' · 来自 ' + d.resolved_from_po : '');
+
+  const dup = $('cDup');
+  if(d.duplicate){
+    const i = d.duplicate_info || {};
+    dup.textContent = '⚠️ 此单号已收过('
+      + (i.staging_location || '位置未知') + ' · '
+      + String(i.received_at || '').replace('T', ' ').slice(0, 16) + '),重复登记不会新建记录。';
+    dup.classList.remove('hidden');
+  }else if(!MWWaybill.blocked(d)){
+    dup.classList.add('hidden');
+  }
+
+  // 补发件:采购在异常台登过这个补发单号,系统认出来了。收货员无需记忆或查询。
+  const rs = $('cResup'), r = d.resupply;
+  if(d.is_resupply && r){
+    rs.innerHTML = '<div class="rt">⟳ 补发件 · 异常 #' + esc(String(r.exception_id)) + '</div>'
+      + '<div class="rs">' + esc(r.sku || '—')
+      + (r.product_name ? ' · ' + esc(r.product_name) : '')
+      + ' · 应补 ' + esc(String(r.quantity || 0)) + ' 件'
+      + (r.exception_type ? ' · ' + esc(r.exception_type) : '')
+      // 补发单号在 caigoudan 查不到,匹配结果必然是「未匹配」;PO 只能从原异常单带出来
+      + (r.order_sn ? '<br>原采购单 ' + esc(r.order_sn) : '') + '</div>';
+    rs.classList.remove('hidden');
+  }else{
+    rs.classList.add('hidden');
+  }
+
+  const box = $('cMatch'), title = $('cMatchTitle'), hint = $('cMatchHint');
+  box.className = 'mres ' + d.match_status;
+  const orders = d.matched_orders || [];
+  if(d.match_status === 'matched'){
+    title.textContent = '已匹配到 ' + orders.length + ' 张采购单';
+    hint.textContent = '';
+  }else if(d.match_status === 'unmatched'){
+    title.textContent = '未匹配到采购单';
+    hint.textContent = '暂未关联采购，请核对单号、母单或采购信息。不能仅据此判断是外部货。';
+  }else{
+    title.textContent = '采购源库暂时不可达';
+    hint.textContent = '先收下,系统稍后会自动重查并补上采购单信息。';
+  }
+
+  // from_resupply 的那条不是 caigoudan 匹配来的,是从原异常单反查出来的 ——
+  // 标明来源,免得有人以为采购源里真有这条记录(那里查不到补发单号)
+  $('cOrders').innerHTML = orders.map(o =>
+    '<div class="po"><b>' + esc(o.order_sn || '—') + '</b>'
+    + (o.from_resupply ? ' · 来自原异常单'
+                       : ' · ' + (o.sku_count || 0) + ' 个 SKU')
+    + '<div class="sup">' + esc(o.supplier_name || '') + '</div></div>').join('');
+  $('cUrgency').textContent = orders.length ? '正在读取采购加急标记…' : '';
+  readPoUrgency(orders).then(status => {
+    if(cur?.result === d) $('cUrgency').innerHTML = poUrgencyHtml(Object.values(status).flat());
+  }).catch(e => {
+    if(cur?.result === d) $('cUrgency').textContent = e.message;
+  });
+
+  // 归属公司一律显示,但匹配到的**不问、直接显示结果**:
+  // caigoudan 里只有迈为的采购单,匹配上就等于是迈为的货,让人再选一遍纯属多此一举、
+  // 还可能选错;查不到采购单的,系统无从判断,才由收货员当场指认(必选)。
+  const needCompany = d.match_status !== 'matched';
+  $('companyReq').classList.toggle('hidden', !needCompany);
+  $('segCompany').classList.toggle('hidden', !needCompany);
+  $('companyAuto').classList.toggle('hidden', needCompany);
+  if(!needCompany) $('companyAuto').textContent = SOURCE_COMPANY + ' · 由采购单确定';
+
+  showStep(2);
+}
+
+function bindSeg(id){
+  $(id).addEventListener('click', e => {
+    const c = e.target.closest('.c'); if(!c) return;
+    document.querySelectorAll('#' + id + ' .c').forEach(x => x.classList.remove('on'));
+    c.classList.add('on');
+  });
+}
+bindSeg('segArrival');
+bindSeg('segCompany');
+
+function arrivalStatus(){
+  const on = document.querySelector('#segArrival .c.on');
+  return on ? on.dataset.s : 'normal';
+}
+function selectedCompany(){
+  const on = document.querySelector('#segCompany .c.on');
+  return on ? on.dataset.s : null;
+}
+
+async function submitPackage(){
+  if(busy || !cur || !cur.result) return;
+  const current = cur, result = current.result, boxNumber = result.logistics_no;
+  const snapshot = parentSnapshot(), token = parentMatchToken;
+  if(current.verifiedParentSnapshot !== snapshot){ invalidateParentMatch(); toast('母单信息已修改，请重新核对采购关联'); return; }
+  if(MWWaybill.blocked(cur.result)){ toast(cur.result.identity_note || '请先核对本箱身份'); return; }
+  let relation;
+  try{ relation = parentFields(); }catch(e){ toast(e.message); return; }
+
+  // 没匹配到时公司必选(系统无从判断归属,只能靠人指认);匹配到的不问,归属看 PO。
+  // 只按前端看到的状态要求;服务端不强制(match_status 可能在提交前翻转)。
+  const companyRequired = !$('companyReq').classList.contains('hidden');
+  if(companyRequired && !selectedCompany()){
+    toast('请选择归属公司');
+    $('companyRow').scrollIntoView({block:'center', behavior:'smooth'});
+    return;
+  }
+
+  // 名录没拉到或后台没配时下拉是空值,提前说清楚,别让人点了半天不知道卡在哪
+  if(!$('cLocation').value){
+    toast(LOCATIONS.length ? '请选择暂存位' : '后台还没配暂存位,请先在「收货记录」页添加');
+    $('cLocation').scrollIntoView({block:'center', behavior:'smooth'});
+    return;
+  }
+
+  busy = true;
+  $('cSubmit').disabled = true;
+  $('cWorking').classList.remove('hidden');
+
+  // 照片在后台传了一路,这里才等 —— 用户填备注选暂存位的时间把上传盖掉了
+  try{
+    const labelUpload = current.labelUpload, packageUpload = current.packageUpload;
+    const [labelUrl, pkgUrl] = await Promise.all([labelUpload, packageUpload]);
+    if(cur !== current || current.result !== result || result.logistics_no !== boxNumber
+        || token !== parentMatchToken || snapshot !== parentSnapshot()
+        || current.verifiedParentSnapshot !== snapshot
+        || current.labelUpload !== labelUpload || current.packageUpload !== packageUpload){
+      if(cur === current) invalidateParentMatch();
+      toast('包裹、照片或母单信息已修改，请重新核对后提交'); return;
+    }
+    if(relation.parent_logistics_no && !labelUrl) throw new Error('关联母单需要清晰的面单照片，请补拍。');
+    const r = await fetch(RECV + '/packages', {method:'POST', credentials:'include',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        logistics_no: boxNumber,
+        no_source: result.no_source,
+        staging_location: $('cLocation').value,
+        arrival_status: arrivalStatus(),
+        company: selectedCompany(),
+        remark: $('cRemark').value.trim() || null,
+        label_photo_url: labelUrl,
+        package_photo_url: pkgUrl,
+        ...relation
+      })});
+    const d = await r.json();
+    if(!r.ok){ toast((d && d.detail) || '登记失败'); return; }
+    if(cur !== current){ toast('原包裹登记已处理，请到收货记录核对结果'); return; }
+    if(current.result !== result || token !== parentMatchToken || snapshot !== parentSnapshot()){
+      invalidateParentMatch(); toast('原包裹登记已处理，请到收货记录核对结果'); return;
+    }
+    toast(d.duplicate ? '该包裹之前已收过' : '✓ 已登记 · ' + d.staging_location);
+    resetFlow();
+    loadList(true);          // 回列表页顺带刷新,新登记的立刻在最上面
+  }catch(e){
+    toast(e.message || '登记失败,请重试');
+  }finally{
+    if(cur === current){ busy = false; updateParentSubmit(); $('cWorking').classList.add('hidden'); }
+  }
+}
+
+/* ---------- 已登记列表(服务端查,按时间范围筛,滚动加载) ---------- */
+const RANGE_TEXT = {today:'今日', yesterday:'昨日', last7:'近 7 天'};
+const listState = {range:'today', offset:0, hasMore:false, loading:false};
+
+function fmtTime(iso){
+  if(!iso) return '';
+  const s = String(iso).replace('T', ' ');
+  return listState.range === 'last7' ? s.slice(5, 16) : s.slice(11, 16);  // 跨天才显示日期
+}
+
+function pkgCardHtml(it){
+  const orders = it.matched_orders || [];
+  const meta = it.match_status === 'matched'
+    ? orders.map(o => (o.order_sn || '—') + ' · ' + (o.supplier_name || '')).join(' / ')
+    : (it.match_status === 'unmatched' ? '未匹配到采购单' : '源库不可达,稍后自动重试');
+
+  const flags = [];
+  // 补发件排最前:回看时要能一眼挑出来,它们后面还要去销异常的账
+  if(it.is_resupply)
+    flags.push('<span class="flag resup">⟳ 补发件'
+      + (it.resupply_exception_id ? ' #' + esc(String(it.resupply_exception_id)) : '') + '</span>');
+  if(it.staging_location) flags.push('<span class="flag">' + esc(it.staging_location) + '</span>');
+  if(it.company) flags.push('<span class="flag">' + esc(it.company) + '</span>');
+  if(it.arrival_status && it.arrival_status !== 'normal')
+    flags.push('<span class="flag warn">' + esc(ARRIVAL_TEXT[it.arrival_status] || it.arrival_status) + '</span>');
+  if(it.no_source === 'manual' || it.no_source === 'po')
+    flags.push('<span class="flag">' + esc(SRC_TEXT[it.no_source]) + '</span>');
+  // 包裹照 2026-08-21 起是**选填**,缺了是正常的,不再算「待补」;
+  // 面单照也只有扫码那条路才该有 —— 手输 / PO 反查本来就没拍过面单。
+  if(it.no_source === 'barcode_client' && !it.label_photo_url)
+    flags.push('<span class="flag warn">面单照待补</span>');
+
+  // 面单在前、包裹在后 —— 与拍摄顺序一致,点开后不用猜哪张是哪张
+  const photos = [it.label_photo_url, it.package_photo_url].filter(Boolean);
+  const thumbs = photos.length
+    ? '<div class="thumbs">' + photos.map((u, i) =>
+        '<img class="thumb" src="' + esc(localProductImage(u, true)) + '" referrerpolicy="no-referrer" alt=""'
+        + ' data-photos="' + esc(photos.join('|')) + '" data-idx="' + i + '">').join('') + '</div>'
+    : '';
+
+  return '<div class="pkg ' + esc(it.match_status) + '">'
+    + '<span class="time">' + esc(fmtTime(it.received_at)) + '</span>'
+    + '<div class="no">' + esc(it.logistics_no) + '</div>'
+    + '<div class="meta">' + esc(meta) + '</div>'
+    + (it.remark ? '<div class="meta">备注:' + esc(it.remark) + '</div>' : '')
+    + thumbs
+    + '<div class="flags">' + flags.join('') + poUrgencyHtml(it.po_urgency)
+    + (it.po_urgency_error ? '<span class="flag warn">采购加急标记读取失败，请刷新</span>' : '')
+    + '</div></div>';
+}
+
+/* ---------- 大图查看器 ---------- */
+const PHOTO_CAP = ['面单', '包裹整体'];
+let viewer = {urls: [], idx: 0};
+
+function openViewer(urls, idx){
+  if(!urls || !urls.length) return;
+  viewer = {urls: urls, idx: idx || 0};
+  renderViewer();
+  $('viewer').classList.remove('hidden');
+}
+function renderViewer(){
+  const n = viewer.urls.length;
+  $('vwImg').src = localProductImage(viewer.urls[viewer.idx]);
+  $('vwCap').textContent = (PHOTO_CAP[viewer.idx] || '照片')
+    + (n > 1 ? '  ' + (viewer.idx + 1) + '/' + n : '');
+  $('vwNav').classList.toggle('hidden', n < 2);   // 只有一张就别摆两个没用的按钮
+}
+function viewerNav(d){
+  const n = viewer.urls.length;
+  if(n < 2) return;
+  viewer.idx = (viewer.idx + d + n) % n;
+  renderViewer();
+}
+function closeViewer(){
+  $('viewer').classList.add('hidden');
+  $('vwImg').src = '';                            // 松开大图内存,列表里几十张就靠这个
+}
+
+// 卡片是 innerHTML 拼出来的,用事件委托而不是给每张图挂 onclick —— URL 里可能有引号
+$('doneList').addEventListener('click', e => {
+  const img = e.target.closest('.thumb');
+  if(!img) return;
+  openViewer((img.dataset.photos || '').split('|').filter(Boolean), +img.dataset.idx || 0);
+});
+
+// 点图片以外的地方关闭;左右滑动切换
+(function(){
+  const v = $('viewer');
+  let sx = null, sy = null;
+  v.addEventListener('click', e => { if(e.target === v) closeViewer(); });
+  v.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; },
+                     {passive: true});
+  v.addEventListener('touchend', e => {
+    if(sx == null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    sx = null;
+    // 横向位移够大才算翻页,否则竖着滑也会误触发
+    if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) viewerNav(dx < 0 ? 1 : -1);
+  });
+})();
+
+async function loadList(reset){
+  if(listState.loading) return;
+  if(!reset && !listState.hasMore) return;
+  if(reset){ listState.offset = 0; listState.hasMore = false; $('doneList').innerHTML = ''; }
+
+  listState.loading = true;
+  $('listFoot').textContent = '加载中…';
+  try{
+    const r = await fetch(RECV + '/packages?range=' + listState.range
+      + '&offset=' + listState.offset + '&limit=20', {credentials:'include'});
+    const d = await r.json();
+    if(!r.ok) throw new Error((d && d.detail) || '加载失败');
+
+    const items = d.items || [];
+    try{
+      const urgency = await readPoUrgency(items.flatMap(it => it.matched_orders || []));
+      items.forEach(it => { it.po_urgency = (it.matched_orders || []).flatMap(o => urgency[o.order_sn] || []); });
+    }catch{
+      items.forEach(it => { it.po_urgency_error = true; });
+    }
+    listState.hasMore = !!d.has_more;
+    listState.offset += items.length;
+    $('doneList').insertAdjacentHTML('beforeend', items.map(pkgCardHtml).join(''));
+    $('listCount').textContent = RANGE_TEXT[listState.range] + ' 共 ' + d.total + ' 个';
+
+    if(!listState.offset){
+      $('doneList').innerHTML = '<div class="listempty">' + RANGE_TEXT[listState.range] + '还没有收货记录</div>';
+      $('listFoot').textContent = '';
+    }else{
+      $('listFoot').textContent = listState.hasMore ? '上滑加载更多' : '没有更多了';
+    }
+  }catch(e){
+    $('listFoot').textContent = (e && e.message) || '加载失败';
+  }finally{
+    listState.loading = false;
+  }
+}
+
+bindSeg('segRange');          // 先切高亮 —— 漏了它就会「数据换了、选中还停在今日」
+$('segRange').addEventListener('click', e => {
+  const c = e.target.closest('.c'); if(!c) return;
+  if(listState.range === c.dataset.s) return;
+  listState.range = c.dataset.s;
+  loadList(true);
+});
+
+// 滚动到底自动续拉。屏 2/3 时本屏 display:none,观察器不会触发,不用手动开关。
+new IntersectionObserver(es => {
+  if(es[0].isIntersecting && listState.hasMore && !listState.loading) loadList(false);
+}, {rootMargin: '150px'}).observe($('listFoot'));
+
+/* 暂存位名录:后台「收货记录」页可增删改,这里进页面时拉一次。
+   拉不到或名录是空的都要说清楚 —— 确认页选不了暂存位就登记不了,
+   现场必须知道是"后台没配"还是"网络没通",而不是对着一个空下拉发呆。 */
+async function loadLocations(){
+  const sel = $('cLocation');
+  try{
+    const r = await fetch(RECV + '/staging-locations', {credentials:'include'});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    LOCATIONS = (await r.json()).map(x => x.name);
+  }catch(e){
+    LOCATIONS = [];
+    sel.innerHTML = '<option value="">暂存位加载失败,请刷新</option>';
+    return;
+  }
+  if(!LOCATIONS.length){
+    sel.innerHTML = '<option value="">后台还没配暂存位</option>';
+    return;
+  }
+  sel.innerHTML = LOCATIONS.map(l =>
+    '<option value="' + esc(l) + '">' + esc(l) + '</option>').join('');
+}
+
+$('segCompany').innerHTML = COMPANIES.map(c =>
+  '<span class="c" data-s="' + esc(c) + '">' + esc(c) + '</span>').join('');
+showStep(1);
+loadLocations();
+loadList(true);
+</script>
+</body>
+</html>

@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>物流渠道 BI 看板</title>
+<link rel="stylesheet" href="/product-lifecycle-app/style.css">
+<script src="/product-lifecycle-app/auth.js"></script>
+<script src="/product-lifecycle-app/ui.js" defer></script>
+</head>
+<body>
+<div class="aura"></div>
+<header>
+  <h1>物流渠道洞察</h1>
+  <nav>
+    <a href="/product-lifecycle-app/index.html" class="on">BI 看板</a>
+    <a href="/product-lifecycle-app/map.html">轨迹地图</a>
+    <a href="/product-lifecycle-app/quotes.html">报价对比</a>
+    <a href="/product-lifecycle-app/flow.html">发货流向</a>
+    <a href="/product-lifecycle-app/verify.html">数据校验</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="meta" id="meta">加载中…</div>
+  <button id="refreshButton" onclick="refresh()">刷新数据</button>
+</header>
+
+<div class="wrap">
+  <div class="err" id="pageError" role="alert" hidden></div>
+  <div class="cards" id="cards"></div>
+
+  <div class="note" id="gaps"></div>
+
+  <div class="panel">
+    <h2>渠道综合对比</h2>
+    <div class="sub">
+      得分 = 成本 / 时效 / 稳定性 三项归一化后按场景加权。点表头可排序。
+      <b>只有样本量达标的组合参与排名</b> —— 1 票的渠道拿第一是噪声不是结论。
+    </div>
+    <div class="controls">
+      <span class="meta">选型场景</span>
+      <span id="scenes"></span>
+      <span class="spacer"></span>
+      <span class="meta">视图</span>
+      <span id="views">
+        <button data-v="flat" class="on">总榜</button>
+        <button data-v="country">按国家</button>
+      </span>
+      <select id="fCarrier"><option value="">全部物流商</option></select>
+      <select id="fCountry"><option value="">全部目的国</option></select>
+    </div>
+    <div class="sub" id="viewNote" hidden>
+      按目的国分组,<b>组内重新归一化打分</b> —— 名次会和总榜不一样,这是有意的:
+      总榜答「全公司哪条渠道综合最好」,这里答「要发这个国家该选哪条」。
+      全库成本跨度 9~64 元/kg,同一个国家内部的几条渠道在全局尺度上被压得几乎没有差别,
+      而那点成本差正是选型时要看的东西。
+    </div>
+    <div class="scroll"><table id="tbl">
+      <thead><tr>
+        <th data-k="rank" class="n">#</th>
+        <th data-k="carrier">物流商</th>
+        <th data-k="channel">渠道</th>
+        <th data-k="mode_label">方式</th>
+        <th data-k="shipments" class="n">票数</th>
+        <th data-k="confidence">置信度</th>
+        <th data-k="days_mean" class="n" data-tip="平均时效|该渠道所有已签收票的签收天数**算术平均**。&#10;和「时效中位」一起看:两者差得远说明有少数极端慢件在拉高平均,&#10;这时候中位更能代表「通常多久」。">平均时效</th>
+        <th data-k="days_p50" class="n" data-tip="时效中位(P50)|把这个渠道的签收天数从小到大排,**正中间**那一票的天数。&#10;一半的货比它快、一半比它慢 —— 代表「通常多久」,不受极端慢件影响。">时效中位</th>
+        <th data-k="days_p90" class="n" data-tip="P90(第 90 百分位时效)|把这个渠道的签收天数从小到大排,**第 90% 位置**那一票的天数。&#10;意思是「10 票里有 9 票在这个天数内到」,剩下 1 票更慢。&#10;&#10;为什么要看它:平均和中位说的是「顺利的时候多久」,&#10;P90 说的是「不顺的时候能拖到多久」—— 备货和给客户承诺日期要按 P90 留余量,&#10;按平均排会有一成的货翻车。&#10;&#10;P90 比中位高很多 = 这个渠道尾部长、偶尔会很慢。">P90</th>
+        <th data-k="days_max" class="n" data-tip="最长|这个渠道**最慢的那一票**用了多少天。单票极值,看最坏情况用,&#10;样本少的时候一票意外就能把它拉得很高,别单看它下结论。">最长</th>
+        <th data-k="days_sd" class="n" data-tip="波动σ(标准差)|签收天数的离散程度。σ 越小越稳 —— 同样是 10 天到,&#10;σ=1 表示基本都在 9~11 天,σ=5 表示这次 5 天下次 15 天。&#10;稳定性得分算的就是它。">波动σ</th>
+        <th data-k="on_time_rate" class="n" data-tip="准时率*|**目前不是真口径**:货代没给承诺时效,现在用「该渠道自己的时效中位数 +3 天」&#10;当代理线,算有多少票在这条线内到。&#10;所以它衡量的是「这个渠道对自己稳不稳」,不是「有没有做到承诺」。&#10;拿到货代承诺时效后会换成真口径。">准时率*</th>
+        <th data-k="cost_per_kg" class="n">元/kg</th>
+        <th data-k="sign_coverage" class="n">签收登记率</th>
+        <th data-k="score" class="n">综合分</th>
+        <th>成本 / 时效 / 稳定</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div id="bycountry" hidden></div>
+  </div>
+
+  <div class="panel">
+    <h2>月度趋势 —— 看旺季有没有延误</h2>
+    <div class="sub">每条折线是一家物流商的当月平均时效(天);柱高是当月票数。</div>
+    <div id="trend"></div>
+  </div>
+</div>
+
+<script>
+const $ = (s,r)=> (r||document).querySelector(s);
+let STATE = {scene:"balanced", sortKey:"score", sortDir:-1, channels:[], scenes:[],
+             view:"flat", countries:[], countrySortKey:"country_score", countrySortDir:-1,
+             channelStatus:"loading", shipmentLeaders:new Map()};
+let channelRequest = 0, filterRequest = null;
+
+async function api(p,options){ const r = await fetch(p,options); if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }
+const fmt = (v,d=1)=> (v===null||v===undefined||v==="") ? "—" : (typeof v==="number"? v.toFixed(d).replace(/\.0$/,"") : v);
+// data-tip 是拼进 HTML 属性的,引号/尖括号必须转义;换行留成 \n,由 ui.js 拆行。
+const esc = s => String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")
+  .replace(/</g,"&lt;").replace(/>/g,"&gt;");
+// 卡片是异步写进去的,写完要让 ui.js 给新元素补上 tabindex(否则键盘看不到解释)。
+const markTipsNow = () => { try { window.UITips && window.UITips.mark(); } catch(e){} };
+
+const shipmentGroup = (p,country=p.country) => country && (p.mode||p.mode_label)
+  ? JSON.stringify([country,p.mode||p.mode_label]) : null;
+function shipmentLeader(p,country=p.country){
+  const leader = STATE.shipmentLeaders.get(shipmentGroup(p,country));
+  return leader && Number(p.shipments)===leader.shipments ? leader : null;
+}
+function shipmentCount(p,leader,country=p.country){
+  if(!leader) return fmt(p.shipments,0);
+  const tip = `同国同方式票数最多|${country} · ${p.mode_label||p.mode}:今年至今 ${p.shipments} 票。\n按全部物流商的实际票数比较,不是评分第一或自动推荐。`;
+  return `${fmt(p.shipments,0)}<span class="shipment-label" data-tip="${esc(tip)}">${leader.ties>1?"并列最多":"票数最多"}</span>`;
+}
+
+function barCell(p){
+  const seg = (v,c)=> `<span class="bar" title="${v==null?"无数据":v}"><i style="width:${v==null?0:v}%;background:${c}"></i></span>`;
+  return `<div style="display:flex;gap:4px">${seg(p.score_cost,"var(--ok)")}${seg(p.score_speed,"var(--acc)")}${seg(p.score_stability,"var(--acc2)")}</div>`;
+}
+function confTag(p){
+  const m={"高":"g","中":"y","低":"r","无":"d"}[p.confidence]||"d";
+  return `<span class="tag ${m}" title="${p.confidence_note||""}">${p.confidence}</span>`;
+}
+// ── 证据标签(2026-09-03)────────────────────────────────────────
+// 判据在后端 logistics_evidence,和推荐接口共用同一份 —— 前端只负责显示,
+// **不在这里重抄一遍判据**,否则看板和接口迟早说两套话。
+function evTags(p){
+  const fl = p.evidence_flags || [];
+  if(!fl.length) return "";
+  return `<div class="evrow">` + fl.map(f=>
+    `<span class="ev" title="${esc(f.detail||"")}">${esc(f.label)}</span>`
+  ).join("") + `</div>`;
+}
+
+// σ 那一格为什么标黄 —— 把成因直接写进 tooltip,别让人去猜
+function sigmaTip(p){
+  if(!p.sigma_shaky) return "";
+  const f = (p.evidence_flags||[]).find(x=>x.code==="sigma_zero"||x.code==="sigma_thin");
+  return f ? f.detail : "";
+}
+
+function sdTag(sd,p50){
+  if(sd==null||p50==null) return '<span class="tag d">—</span>';
+  const cv = sd/p50;
+  const cls = cv<0.22?"g":cv<0.35?"y":"r";
+  return `<span class="tag ${cls}">${fmt(sd)}</span>`;
+}
+
+function sortedChannels(channels,k,dir){
+  return channels.slice().sort((a,b)=>{
+    let x=a[k], y=b[k];
+    if(x==null && y==null) return 0;
+    if(x==null) return 1;              // 无数据永远排最后,不管升降序
+    if(y==null) return -1;
+    if(typeof x==="string") return dir*x.localeCompare(y,"zh");
+    return dir*(x-y);
+  });
+}
+
+function bindSortHeaders(byCountry=false){
+  const key = byCountry ? "countrySortKey" : "sortKey";
+  const dir = byCountry ? "countrySortDir" : "sortDir";
+  const selector = (byCountry ? "#bycountry" : "#tbl")+" th[data-k]";
+  document.querySelectorAll(selector).forEach((th,index)=>{
+    const k = th.dataset.k;
+    th.setAttribute("aria-sort", STATE[key]===k ? (STATE[dir]===1?"ascending":"descending") : "none");
+    th.setAttribute("tabindex","0");
+    th.onclick = ()=>{
+      STATE[dir] = STATE[key]===k ? -STATE[dir]
+        : (["carrier","channel","mode_label","rank","country_rank"].includes(k)?1:-1);
+      STATE[key] = k;
+      if(STATE.channelStatus==="ready") byCountry ? renderByCountry() : render();
+      else bindSortHeaders(byCountry);
+    };
+    th.onkeydown = e=>{
+      if(e.key==="Enter" || e.key===" "){
+        e.preventDefault(); th.onclick();
+        document.querySelectorAll(selector)[index].focus();
+      }
+    };
+  });
+}
+
+function render(){
+  const tb = $("#tbl tbody");
+  const rows = sortedChannels(STATE.channels,STATE.sortKey,STATE.sortDir);
+  tb.innerHTML = rows.map(p=>{
+    const leader = shipmentLeader(p);
+    const rk = p.rank ? `<span class="rank ${p.rank<=3?"t"+p.rank:""}">${p.rank}</span>` : '<span class="rank" title="'+(p.rank_reason||"")+'">·</span>';
+    return `<tr class="${leader?"shipment-leader":""}" title="${p.rankable?"":p.rank_reason}">
+      <td class="n">${rk}</td>
+      <td>${p.carrier}</td>
+      <td>${p.channel}</td>
+      <td><span class="tag b">${p.mode_label||"—"}</span></td>
+      <td class="n${leader?" shipment-count":""}">${shipmentCount(p,leader)}</td>
+      <td>${confTag(p)}</td>
+      <td class="n">${fmt(p.days_mean,1)}</td>
+      <td class="n">${fmt(p.days_p50,0)}</td>
+      <td class="n">${fmt(p.days_p90,0)}</td>
+      <td class="n">${fmt(p.days_max,0)}</td>
+      <td class="n">${sdTag(p.days_sd,p.days_p50)}</td>
+      <td class="n">${p.on_time_rate==null?"—":p.on_time_rate+"%"}</td>
+      <td class="n">${fmt(p.cost_per_kg,2)}</td>
+      <td class="n">${fmt(p.sign_coverage,0)}%</td>
+      <td class="n"><b>${fmt(p.score)}</b></td>
+      <td>${barCell(p)}</td>
+    </tr>`;
+  }).join("") || '<tr><td colspan="16" class="empty channel-state" role="status">没有符合条件的渠道</td></tr>';
+  bindSortHeaders();
+  markTipsNow();
+}
+
+// ── 按国家分组 ────────────────────────────────────────────────
+// ★ 这里多了一列「时效样本」,总榜上没有。原因:总榜的「票数」在给时效数字背书
+//   它撑不起的证据量 —— 坤元/德国卡航表上 138 票,时效其实只有 26 票算出来的,
+//   而它是德国第一名。分组视图是用来做选型决策的,这一列必须摆出来。
+function renderByCountry(){
+  const box = $("#bycountry");
+  if(!STATE.countries.length){ box.innerHTML = '<div class="empty channel-state" role="status">没有可分组的渠道</div>'; return; }
+  box.innerHTML = STATE.countries.map(g=>{
+    const alone = g.alone
+      ? `<span class="alone" title="这个国家只有一条渠道的样本量够排名,没有可比对象 —— 「第 1 名」在这里只表示「唯一能排的那条」">只有 1 条能排名 · 没有可比对象</span>`
+      : "";
+    const rows = sortedChannels(g.channels,STATE.countrySortKey,STATE.countrySortDir).map(p=>{
+      const leader = shipmentLeader(p,g.country);
+      const cr = p.country_rank
+        ? `<span class="crank ${p.country_rank<=3?"t"+p.country_rank:""}">${p.country_rank}</span>`
+        : `<span class="crank" title="${esc(p.rank_reason||"样本不足,只展示不排名")}">·</span>`;
+      // 时效样本 < 票数一半 = 证据薄,标出来
+      const ds = p.days_samples, thin = (ds!=null && p.shipments && ds < p.shipments*0.5);
+      const dsTip = thin
+        ? `这条渠道共 ${p.shipments} 票,但只有 ${ds} 票算得出天数 —— 右边的时效数字是这 ${ds} 票的结果,不是 ${p.shipments} 票的`
+        : "";
+      return `<tr class="${leader?"shipment-leader":""}">
+        <td class="n">${cr}</td>
+        <td>${p.carrier}</td>
+        <td>${p.channel}${evTags(p)}</td>
+        <td><span class="tag b">${p.mode_label||"—"}</span></td>
+        <td class="n${leader?" shipment-count":""}">${shipmentCount(p,leader,g.country)}</td>
+        <td class="n${thin?" thin":""}" title="${esc(dsTip)}">${ds==null?"—":ds}</td>
+        <td class="n">${fmt(p.days_p50,0)}</td>
+        <td class="n">${fmt(p.days_p90,0)}</td>
+        <td class="n${p.sigma_shaky?" thin":""}" title="${esc(sigmaTip(p))}">${sdTag(p.days_sd,p.days_p50)}</td>
+        <td class="n">${fmt(p.cost_per_kg,2)}</td>
+        <td class="n">${fmt(p.sign_coverage,0)}%</td>
+        <td class="n"><b>${fmt(p.country_score)}</b></td>
+        <td class="n" style="color:var(--ink-3)">${fmt(p.score)}</td>
+      </tr>`;
+    }).join("");
+    return `<div class="cgroup">
+      <div class="hd">
+        <span class="nm">${g.country}</span>
+        <span class="st">${g.shipments} 票 · ${g.channel_count} 个渠道,其中够样本量的 ${g.rankable_count} 个</span>
+        ${alone}
+      </div>
+      <div class="scroll"><table>
+        <thead><tr>
+          <th data-k="country_rank" class="n">#</th><th data-k="carrier">物流商</th><th data-k="channel">渠道</th><th data-k="mode_label">方式</th>
+          <th data-k="shipments" class="n">票数</th>
+          <th data-k="days_samples" class="n" data-tip="时效样本|这条渠道**算得出签收天数**的票数。&#10;它才是右边时效数字的真实证据量 —— 「票数」里包含没登记签收日期的票,&#10;那些票进不了时效计算。&#10;&#10;两者差得远(底色标黄)= 时效数字撑不起旁边那个票数。">时效样本</th>
+          <th data-k="days_p50" class="n">时效中位</th><th data-k="days_p90" class="n">P90</th><th data-k="days_sd" class="n">波动σ</th>
+          <th data-k="cost_per_kg" class="n">元/kg</th><th data-k="sign_coverage" class="n">签收登记率</th>
+          <th data-k="country_score" class="n" data-tip="组内分|**只在这个国家内部**重新归一化后,按当前选型场景加权算的分。&#10;和总榜的「综合分」不是一回事,名次也可能不同:&#10;总榜比较全公司渠道,这里比较同一目的国的渠道。&#10;&#10;发货审批默认按历史发货票数推荐,不是按本表组内分排名。">组内分</th>
+          <th data-k="score" class="n" data-tip="全局分|总榜上那个综合分(全库归一化)。放在这里是为了让两个口径能对照,&#10;不能把它当作组内重新归一化的分数。">全局分</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>`;
+  }).join("");
+  bindSortHeaders(true);
+  markTipsNow();
+}
+
+function renderTrend(t){
+  const byC = {};
+  t.forEach(r=>{ (byC[r.carrier] = byC[r.carrier]||[]).push(r); });
+  const months = [...new Set(t.map(r=>r.month))].sort();
+  const top = Object.entries(byC).sort((a,b)=>
+    b[1].reduce((s,x)=>s+x.shipments,0)-a[1].reduce((s,x)=>s+x.shipments,0)).slice(0,6);
+  const W=980,H=280,PL=44,PB=26,PT=14,PR=12;
+  const xs = m=> PL + (months.indexOf(m)+0.5)*((W-PL-PR)/months.length);
+  const all = t.map(r=>r.days_mean).filter(v=>v!=null);
+  const ymax = Math.max(60, Math.ceil(Math.max(...all,0)/10)*10);
+  const ys = v=> PT + (1-v/ymax)*(H-PT-PB);
+  const colors=["#4493f8","#3fb950","#d29922","#a371f7","#f85149","#39c5cf"];
+  let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">`;
+  for(let g=0; g<=ymax; g+=10)
+    svg += `<line x1="${PL}" y1="${ys(g)}" x2="${W-PR}" y2="${ys(g)}" stroke="rgba(0,0,0,.07)" stroke-width="1"/>
+            <text x="${PL-7}" y="${ys(g)+4}" fill="#86868b" font-size="10" text-anchor="end">${g}</text>`;
+  months.forEach(m=> svg += `<text x="${xs(m)}" y="${H-8}" fill="#86868b" font-size="10" text-anchor="middle">${m.slice(5)}月</text>`);
+  top.forEach(([c,rs],i)=>{
+    const pts = months.map(m=>{ const r=rs.find(x=>x.month===m); return r&&r.days_mean!=null?[xs(m),ys(r.days_mean)]:null; }).filter(Boolean);
+    if(pts.length>1) svg += `<polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="${colors[i]}" stroke-width="2"/>`;
+    pts.forEach(p=> svg += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${colors[i]}"/>`);
+  });
+  svg += `</svg>`;
+  const legend = top.map(([c],i)=>`<span><i class="swatch" style="background:${colors[i]}"></i>${c}</span>`).join("");
+  $("#trend").innerHTML = svg + `<div class="legend">${legend}<span style="color:var(--tx3)">纵轴 = 当月平均签收天数</span></div>`;
+}
+
+async function load(){
+  const ov = await api("/api/product-lifecycle/overview");
+  const o = ov.overview;
+  $("#meta").textContent = `${o.date_from} ~ ${o.date_to} · ${o.shipments} 票 · ${o.carriers} 家 · ${o.channels} 个渠道`;
+  // 第 4 个元素是这张卡的名词解释(挂在标题上悬停可见);没有就不挂。
+  const TIP_MEAN = "平均签收天数|全部已签收票的签收天数算术平均。\n" +
+    "★ 它只算**已经签收**的票 —— 还在路上的慢件不在分母里,所以真实平均只会比它更慢。\n" +
+    "旁边的 P90 才是给承诺日期留余量用的。";
+  const TIP_P90 = "P90(第 90 百分位时效)|把所有票的签收天数从小到大排,**第 90% 位置**那一票的天数。\n" +
+    "「10 票里 9 票在这个天数内到」,剩下 1 票更慢。\n\n" +
+    "平均说的是「顺利时多久」,P90 说的是「不顺时能拖到多久」——\n" +
+    "备货和给客户承诺日期按 P90 留余量,按平均排会有一成的货翻车。";
+  const TIP_COV = "签收登记率|有签收日期的票 ÷ 总票数。\n" +
+    "★ 缺的那部分**分不清是「还没签收」还是「签了没人登记」** ——\n" +
+    "所以时效类指标的样本其实只有这个比例这么多,登记率越低越要谨慎看排名。";
+  $("#cards").innerHTML = [
+    ["总发货票数", o.shipments, "今年至今", ""],
+    ["物流商", o.carriers, `${o.channels} 个渠道组合`, ""],
+    ["平均签收天数", fmt(o.days_mean), `P90 ${fmt(o.days_p90,0)} 天`, TIP_MEAN, TIP_P90],
+    ["签收登记率", fmt(o.sign_coverage,0)+"%", "缺失=未签收或未登记,分不开", TIP_COV],
+    ["实际物流费合计", (o.freight_total||0).toLocaleString("zh-CN",{maximumFractionDigits:0}), "元", ""],
+  ].map(([k,v,s,tip,tipSub])=>
+    `<div class="card">`
+    + `<div class="k"${tip?` data-tip="${esc(tip)}"`:""}>${k}</div>`
+    + `<div class="v">${v}</div>`
+    + `<div class="s"${tipSub?` data-tip="${esc(tipSub)}"`:""}>${s}</div></div>`).join("");
+  markTipsNow();
+
+  $("#gaps").innerHTML = `<b>这几项库里没有数据,看板不编</b> —— 需要向货代索取后才能进评分:` +
+    `<ul>${o.missing_dimensions.map(d=>`<li><b>${d.name}</b>:${d.reason} → 需要 ${d.need}</li>`).join("")}</ul>` +
+    `<div style="margin-top:6px">*「准时率」目前是用<b>该渠道自己的时效中位数 +3 天</b>做代理线算的,` +
+    `不是货代的承诺时效。拿到承诺时效后会换成真口径。</div>`;
+
+  STATE.scenes = ov.scenes;
+  $("#scenes").innerHTML = ov.scenes.map(s=>
+    `<button data-s="${s.key}" class="${s.key===STATE.scene?"on":""}">${s.label}</button>`).join("");
+  $("#scenes").onclick = e=>{
+    const b = e.target.closest("button"); if(!b) return;
+    STATE.scene = b.dataset.s; loadChannels();
+  };
+  const channelsLoaded = await loadChannels();
+  try{
+    const d = await api("/api/product-lifecycle/trend");
+    renderTrend(d.trend);
+  }catch(e){
+    $("#trend").innerHTML = `<div class="err" role="alert">趋势加载失败:${esc(e.message)}。请刷新重试。</div>`;
+    return false;
+  }
+  return channelsLoaded;
+}
+
+function loadChannelFilters(){
+  if(!filterRequest){
+    // 筛选选项始终取全量数据,不随当前视图或查询结果缩减。
+    const request = api("/api/product-lifecycle/channels?scene=balanced").then(d=>{
+      if(filterRequest!==request) return;
+      // 以全量目录计算,筛选一家物流商不能让它自动变成票数最多。
+      const leaders = new Map();
+      d.channels.forEach(p=>{
+        const key = shipmentGroup(p), n = Number(p.shipments);
+        if(!key || !Number.isFinite(n) || n<=0) return;
+        const leader = leaders.get(key);
+        if(!leader || n>leader.shipments) leaders.set(key,{shipments:n,ties:1});
+        else if(n===leader.shipments) leader.ties++;
+      });
+      STATE.shipmentLeaders = leaders;
+      const fill = (selector,label,values)=>{
+        const select = $(selector), selected = select.value;
+        const all = [...new Set([...values,selected].filter(Boolean))].sort();
+        select.innerHTML = `<option value="">${label}</option>`
+          + all.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join("");
+        select.value = selected;
+      };
+      fill("#fCarrier","全部物流商",d.channels.map(x=>x.carrier));
+      fill("#fCountry","全部目的国",d.channels.map(x=>x.country));
+    }).catch(e=>{
+      if(filterRequest===request) filterRequest=null;
+      throw e;
+    });
+    filterRequest = request;
+  }
+  return filterRequest;
+}
+
+function channelStatus(status,message){
+  STATE.channelStatus = status;
+  $("#tbl").setAttribute("aria-busy",String(status==="loading"));
+  $("#bycountry").setAttribute("aria-busy",String(status==="loading"));
+  if(status==="ready") return;
+  STATE.channels = []; STATE.countries = [];
+  const content = `<div class="${status==="error"?"err":"empty"} channel-state" role="${status==="error"?"alert":"status"}">${esc(message)}`
+    + (status==="error" ? ' <button onclick="loadChannels()">重试</button>' : "") + "</div>";
+  $("#tbl tbody").innerHTML = `<tr><td colspan="16">${content}</td></tr>`;
+  $("#bycountry").innerHTML = content;
+}
+
+async function loadChannels(){
+  const request = ++channelRequest;
+  document.querySelectorAll("#scenes button").forEach(b=>
+    b.classList.toggle("on", b.dataset.s===STATE.scene));
+  document.querySelectorAll("#views button").forEach(b=>
+    b.classList.toggle("on", b.dataset.v===STATE.view));
+  const byCountry = STATE.view === "country";
+  $("#viewNote").hidden = !byCountry;
+  $("#tbl").parentElement.hidden = byCountry;
+  $("#bycountry").hidden = !byCountry;
+  channelStatus("loading","渠道加载中…");
+  bindSortHeaders();
+
+  const q = new URLSearchParams({scene:STATE.scene});
+  const c = $("#fCarrier").value, co = $("#fCountry").value;
+  if(c) q.set("carrier",c);
+  if(co) q.set("country",co);
+  try{
+    const [d] = await Promise.all([
+      api("/api/product-lifecycle/channels" + (byCountry ? "/by-country?" : "?") + q),
+      loadChannelFilters()
+    ]);
+    if(request!==channelRequest) return null;
+    channelStatus("ready");
+    if(byCountry){
+      STATE.countries = d.countries;
+      renderByCountry();
+    }else{
+      STATE.channels = d.channels;
+      render();
+    }
+    return true;
+  }catch(e){
+    if(request!==channelRequest) return null;
+    channelStatus("error",`渠道加载失败:${e.message}。请重试。`);
+    return false;
+  }
+}
+
+$("#views").onclick = e=>{
+  const b = e.target.closest("button"); if(!b) return;
+  STATE.view = b.dataset.v; loadChannels();
+};
+
+bindSortHeaders();
+$("#fCarrier").onchange = loadChannels;
+$("#fCountry").onchange = loadChannels;
+function pageError(message){
+  $("#pageError").textContent = message;
+  $("#pageError").hidden = !message;
+}
+async function refresh(){
+  const button = $("#refreshButton");
+  if(button.disabled) return;
+  button.disabled = true;
+  button.setAttribute("aria-busy","true");
+  pageError("");
+  try{
+    const d = await api("/api/product-lifecycle/refresh",{method:"POST"});
+    if(!d.ok) throw new Error("数据刷新未完成");
+    filterRequest = null;
+    if(await load()===false) throw new Error("部分看板数据未能重新加载");
+  }catch(e){
+    pageError(`刷新失败:${e.message}。请重试。`);
+  }finally{
+    button.disabled = false;
+    button.setAttribute("aria-busy","false");
+  }
+}
+
+load().catch(e=> pageError(`加载失败:${e.message}。请刷新重试。`));
+</script>
+</body>
+</html>

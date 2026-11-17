@@ -1,0 +1,3590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>亚马逊铺货店铺总览</title>
+    <!-- 引入图表库 -->
+    <script src="/listing-app/local-image.js?v=20261102"></script>
+    <script src="/js/auth-helper.js?v=20260622-portal-auth"></script>
+    <script src="/js/echarts.min.js"></script>
+    <script src="/js/bi-theme.js?v=20261019-fr-scorecard-data"></script>
+    <!-- 寮曞叆鏍峰紡琛?-->
+    <link rel="stylesheet" href="/css/style.css?v=20261019-fr-scorecard-data">
+    <style>
+        .inventory-section {
+            margin-top: 24px;
+            margin-bottom: 30px;
+        }
+        .inventory-bi-hidden {
+            display: none !important;
+        }
+        .company-risk-overview {
+            margin: 0 0 16px;
+            padding: 14px 16px 16px;
+            border-top: 3px solid var(--brand-600, #2563eb);
+        }
+        .company-risk-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 10px;
+        }
+        .company-risk-head h2 {
+            margin: 0;
+            color: var(--bi-ink);
+            font-size: 18px;
+            line-height: 1.3;
+        }
+        .company-risk-head p {
+            margin: 3px 0 0;
+            color: var(--bi-ink-3);
+            font-size: 14px;
+            line-height: 1.45;
+        }
+        .company-risk-as-of {
+            color: var(--bi-ink-3);
+            font-size: 13.5px;
+            white-space: nowrap;
+        }
+        .company-risk-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1px; background: var(--bi-line); border: 1px solid var(--bi-line);
+            border-radius: var(--bi-radius); overflow: hidden;
+        }
+        .company-risk-cell {
+            min-width: 0;
+            padding: 12px 14px;
+            background: var(--bi-panel);
+            font-variant-numeric: tabular-nums;
+        }
+        .company-risk-cell span,
+        .company-risk-cell small {
+            display: block;
+            color: var(--bi-ink-3);
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .company-risk-cell strong {
+            display: block;
+            margin: 4px 0;
+            color: var(--bi-ink);
+            font-weight: 700;
+            font-size: 28px;
+            line-height: 1.15;
+        }
+        .company-risk-cell.is-unavailable strong {
+            color: var(--bi-ink-4);
+        }
+        @media (max-width: 760px) {
+            .company-risk-head {
+                display: block;
+            }
+            .company-risk-as-of {
+                display: block;
+                margin-top: 6px;
+            }
+            .company-risk-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 15px;
+        }
+        .data-table th, .data-table td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid var(--bi-line);
+        }
+        .data-table th {
+            background-color: var(--bi-sunken);
+            font-size: 14.5px;
+            font-weight: 600;
+            color: var(--bi-ink-3);
+        }
+        .data-table td {
+            font-variant-numeric: tabular-nums;
+        }
+        .data-table tbody tr:hover {
+            background-color: var(--bi-hover);
+        }
+        .product-img {
+            width: 70px;
+            height: 70px;
+            object-fit: cover;
+            border-radius: 4px;
+        }
+        /* 状态徽章：JS 仍输出 status-badge / status-* 类名，这里映射成共享 .bi-status 的外观 */
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 2px 10px 2px 9px;
+            border-radius: 999px;
+            font-size: 13.5px;
+            font-weight: 600;
+            line-height: 1.4;
+            white-space: nowrap;
+            color: var(--bi-ink-2);
+            background: var(--bi-sunken);
+        }
+        .status-badge::before,
+        .breakeven-stage::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+        /* 利润平衡表的团队列：中性文字 + 团队色方块（团队色只做身份标记，不染文字） */
+        .breakeven-team {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 600;
+            color: var(--bi-ink-2);
+            white-space: nowrap;
+        }
+        .breakeven-team i {
+            width: 8px;
+            height: 8px;
+            border-radius: 2px;
+            flex: none;
+        }
+        .status-working { color: var(--bi-info-ink); background: color-mix(in srgb, var(--bi-info) 11%, transparent); }
+        .status-shipped { color: var(--bi-warn-ink); background: color-mix(in srgb, var(--bi-warn) 14%, transparent); }
+        .status-receiving { color: var(--bi-good-ink); background: color-mix(in srgb, var(--bi-good) 12%, transparent); }
+        .breakeven-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+        .breakeven-stage {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 2px 10px 2px 9px;
+            border-radius: 999px;
+            background: var(--bi-sunken);
+            color: var(--bi-ink-2);
+            font-size: 13.5px;
+            font-weight: 600; line-height: 1.4; white-space: nowrap;
+        }
+        
+        .leadtime-status-card {
+            text-align: left;
+        }
+        .leadtime-status-list {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            margin-top: 8px;
+        }
+        .leadtime-status-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            color: var(--bi-ink-2);
+            font-size: 13.5px;
+        }
+        .leadtime-status-row span {
+            min-width: 0;
+            flex: 1;
+        }
+        /* 与下方进度条同色的图例方块：链接上架 = 信息蓝，未上架/未发货 = 中性灰（两者是构成，不是告警） */
+        .leadtime-status-row.is-primary span::before,
+        .leadtime-status-row.is-warning span::before {
+            content: "";
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            margin-right: 7px;
+            border-radius: 2px;
+            vertical-align: 1px;
+        }
+        .leadtime-status-row.is-primary span::before { background: var(--bi-info); }
+        .leadtime-status-row.is-warning span::before { background: var(--bi-line-strong); }
+        .leadtime-status-row strong {
+            color: var(--bi-ink);
+            font-size: 20px;
+            font-weight: 700;
+            line-height: 1;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+        .leadtime-status-row em {
+            flex: 0 0 auto;
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--bi-info) 11%, transparent);
+            color: var(--bi-info-ink);
+            font-size: 13px;
+            font-style: normal;
+            font-weight: 600;
+            line-height: 1;
+            padding: 3px 7px;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+        .leadtime-status-row.is-primary strong {
+            font-size: 28px;
+        }
+        .leadtime-status-row.is-total strong {
+            font-size: 24px;
+        }
+        .leadtime-kpi-grid {
+            display: grid;
+            grid-template-columns: minmax(280px, 1.2fr) repeat(4, minmax(170px, 1fr));
+            gap: 14px;
+            margin-bottom: 12px;
+            align-items: stretch;
+        }
+        .leadtime-kpi-card {
+            min-height: 168px;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            text-align: left !important;
+        }
+        .leadtime-kpi-card.is-center {
+            align-items: center;
+            text-align: center !important;
+        }
+        .leadtime-kpi-card .card-title {
+            margin-bottom: 8px;
+        }
+        .leadtime-kpi-main {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            min-width: 0;
+        }
+        .leadtime-kpi-card.is-center .leadtime-kpi-main {
+            align-items: center;
+        }
+        .leadtime-kpi-value {
+            color: var(--bi-ink);
+            font-size: 30px;
+            font-weight: 700;
+            line-height: 1.05;
+            letter-spacing: 0;
+            font-variant-numeric: tabular-nums;
+        }
+        .leadtime-kpi-sub {
+            color: var(--bi-ink-3);
+            font-size: 13.5px;
+            line-height: 1.45;
+        }
+        .leadtime-formula {
+            display: inline-flex;
+            align-items: center;
+            min-height: 22px;
+            max-width: 100%;
+            padding: 0 8px;
+            border: 1px solid var(--bi-line);
+            border-radius: 999px;
+            background: var(--bi-sunken);
+            color: var(--bi-ink-2);
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .leadtime-status-progress {
+            display: flex;
+            height: 9px;
+            margin-top: 10px;
+            overflow: hidden;
+            border-radius: 999px;
+            background: var(--bi-sunken);
+        }
+        .leadtime-status-progress span {
+            display: block;
+            height: 100%;
+            min-width: 0;
+            transition: width .2s ease;
+        }
+        .leadtime-progress-listed {
+            background: var(--bi-info);
+        }
+        .leadtime-progress-unlisted {
+            background: var(--bi-line-strong);
+        }
+        .leadtime-status-foot {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .leadtime-mini-stat {
+            min-width: 0;
+            padding: 7px 8px;
+            border: 1px solid var(--bi-line);
+            border-radius: var(--bi-radius);
+            background: var(--bi-sunken);
+        }
+        .leadtime-mini-stat span {
+            display: block;
+            color: var(--bi-ink-3);
+            font-size: 13px;
+            line-height: 1.2;
+        }
+        .leadtime-mini-stat b {
+            display: block;
+            margin-top: 4px;
+            color: var(--bi-ink);
+            font-size: 18px;
+            font-weight: 700;
+            line-height: 1.1;
+            font-variant-numeric: tabular-nums;
+        }
+        .leadtime-pressure-note {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 0 0 16px;
+            padding: 10px 14px;
+            border: 1px solid var(--bi-line);
+            border-radius: var(--bi-radius);
+            background: var(--bi-sunken);
+            color: var(--bi-ink-2);
+            font-size: 13.5px;
+            line-height: 1.5;
+            flex-wrap: wrap;
+        }
+        .leadtime-pressure-note b {
+            color: var(--bi-ink);
+            font-variant-numeric: tabular-nums;
+        }
+        .leadtime-pressure-note .leadtime-note-warn {
+            color: var(--bi-bad-ink);
+        }
+        @media (max-width: 1400px) {
+            .leadtime-kpi-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+            .leadtime-status-card {
+                grid-column: span 2;
+            }
+        }
+        @media (max-width: 900px) {
+            .leadtime-kpi-grid {
+                grid-template-columns: 1fr;
+            }
+            .leadtime-status-card {
+                grid-column: auto;
+            }
+        }
+        .diagnosis-hero {
+            display: grid;
+            grid-template-columns: minmax(320px, 0.95fr) minmax(640px, 1.75fr);
+            grid-template-areas:
+                "summary chart"
+                "actions chart";
+            gap: 14px;
+            align-items: stretch;
+        }
+        .diagnosis-hero.diagnosis-without-status {
+            grid-template-columns: minmax(320px, 1fr);
+            grid-template-areas:
+                "summary"
+                "actions";
+        }
+        .diagnosis-left-stack {
+            display: contents;
+        }
+        .diagnosis-summary-card {
+            grid-area: summary;
+            padding: 18px 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            border-left: 3px solid var(--bi-line-strong);
+        }
+        .diagnosis-kicker {
+            font-size: 13px;
+            color: var(--bi-ink-3);
+            font-weight: 600;
+            letter-spacing: .04em;
+        }
+        .diagnosis-status-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .diagnosis-status {
+            font-size: 34px;
+            line-height: 1.05;
+            font-weight: 700;
+            color: var(--bi-ink);
+        }
+        .diagnosis-pill {
+            display: inline-flex;
+            align-items: center;
+            height: 30px;
+            padding: 0 10px;
+            border-radius: 999px;
+            font-size: 13.5px;
+            font-weight: 600;
+            background: var(--bi-info-soft);
+            color: var(--bi-info-ink);
+            border: 1px solid color-mix(in srgb, var(--bi-info) 28%, transparent);
+            white-space: nowrap;
+        }
+        .diagnosis-pill.ok { background:var(--bi-good-soft); color:var(--bi-good-ink); border-color:color-mix(in srgb, var(--bi-good) 28%, transparent); }
+        .diagnosis-pill.warn { background:var(--bi-warn-soft); color:var(--bi-warn-ink); border-color:color-mix(in srgb, var(--bi-warn) 28%, transparent); }
+        .diagnosis-pill.bad { background:var(--bi-bad-soft); color:var(--bi-bad-ink); border-color:color-mix(in srgb, var(--bi-bad) 28%, transparent); }
+        .diagnosis-text {
+            color: var(--bi-ink-2);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .diagnosis-metrics {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+        .diagnosis-mini {
+            border: 1px solid var(--bi-line);
+            background: var(--bi-sunken);
+            border-radius: var(--bi-radius);
+            padding: 10px 12px;
+        }
+        .diagnosis-mini span {
+            display: block;
+            color: var(--bi-ink-3);
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .diagnosis-mini b {
+            display: block;
+            margin-top: 4px;
+            color: var(--bi-ink);
+            font-size: 22px;
+            line-height: 1.1;
+            font-variant-numeric: tabular-nums;
+        }
+        .diagnosis-board {
+            grid-area: chart;
+            display: flex;
+            min-width: 0;
+            height: 100%;
+        }
+        .diagnosis-chart-card,
+        .diagnosis-action-card {
+            height: 100% !important;
+        }
+        .diagnosis-action-card {
+            grid-area: actions;
+            align-self: stretch;
+            min-height: 0;
+        }
+        .diagnosis-chart-card {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .inventory-diagnosis-chart {
+            height: 360px !important;
+            min-height: 320px;
+        }
+        .diagnosis-card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 0 2px 10px;
+            border-bottom: 1px solid var(--bi-line);
+        }
+        .diagnosis-subtle {
+            color: var(--bi-ink-3);
+            font-size: 13.5px;
+        }
+        .diagnosis-label-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .diagnosis-label {
+            border: 1px solid var(--bi-line);
+            border-radius: var(--bi-radius);
+            padding: 8px 10px;
+            background: var(--bi-panel);
+            min-width: 0;
+        }
+        .diagnosis-label strong {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--bi-ink);
+            font-size: 13.5px;
+            line-height: 1.2;
+        }
+        .diagnosis-label strong::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            background: var(--bi-ink-3);
+            flex: 0 0 auto;
+        }
+        .diagnosis-label.risk strong::before { background:var(--bi-bad); }
+        .diagnosis-label.warn strong::before { background:var(--bi-warn); }
+        .diagnosis-label.good strong::before { background:var(--bi-good); }
+        .diagnosis-label span {
+            display: block;
+            margin-top: 5px;
+            color: var(--bi-ink-3);
+            font-size: 13px;
+            line-height: 1.35;
+            white-space: normal;
+        }
+        .diagnosis-label .diagnosis-meaning {
+            color: var(--bi-ink-2);
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .action-list {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 6px;
+            max-height: 378px;
+            overflow: auto;
+            padding-top: 8px;
+        }
+        .action-item {
+            display: grid;
+            grid-template-columns: 78px 1fr;
+            gap: 10px;
+            padding: 8px 10px;
+            border: 1px solid var(--bi-line);
+            border-radius: var(--bi-radius);
+            background: var(--bi-panel);
+        }
+        .action-type {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 26px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            background: var(--bi-info-soft);
+            color: var(--bi-info-ink);
+            border: 1px solid color-mix(in srgb, var(--bi-info) 28%, transparent);
+        }
+        .action-type.risk { background:var(--bi-bad-soft);color:var(--bi-bad-ink);border-color:color-mix(in srgb, var(--bi-bad) 28%, transparent); }
+        .action-type.warn { background:var(--bi-warn-soft);color:var(--bi-warn-ink);border-color:color-mix(in srgb, var(--bi-warn) 28%, transparent); }
+        .action-type.good { background:var(--bi-good-soft);color:var(--bi-good-ink);border-color:color-mix(in srgb, var(--bi-good) 28%, transparent); }
+        .action-main {
+            min-width: 0;
+        }
+        .action-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--bi-ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .action-meta {
+            margin-top: 3px;
+            color: var(--bi-ink-3);
+            font-size: 13px;
+            line-height: 1.45;
+        }
+        @media (max-width: 1280px) {
+            .diagnosis-hero {
+                grid-template-columns: 1fr;
+                grid-template-areas:
+                    "summary"
+                    "chart"
+                    "actions";
+                align-items: stretch;
+            }
+            .diagnosis-board {
+                height: auto;
+            }
+            .diagnosis-chart-card,
+            .diagnosis-action-card {
+                height: auto !important;
+            }
+            .diagnosis-label-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        .table-scroll-wrapper {
+            height: 400px;
+            overflow: auto; /* Allow manual scroll */
+            position: relative;
+        }
+        /* 整页吃满宽度:解掉三层居中宽度限制(.container 1536 / .dashboard-layout 1920 /
+           .main-content 1400)。只在本页覆盖 —— css/style.css 是所有 mwkj2 页面共用的,不能动。
+           .dashboard-layout.container 用双类提高优先级,盖住 style.css 里的单类规则。 */
+        .dashboard-layout.container {
+            max-width: none;
+        }
+        .main-content {
+            max-width: none;
+        }
+        #operator-scorecard-section .table-scroll-wrapper {
+            overflow-x: auto !important;
+        }
+        #operator-scorecard-section .data-table {
+            width: 100%;
+            table-layout: fixed !important;
+            margin-top: 0;
+        }
+        #operator-scorecard-section .data-table th,
+        #operator-scorecard-section .data-table td {
+            padding: 7px 8px;
+            font-size: 15px;
+            line-height: 1.35;
+            white-space: normal;
+            word-break: break-word;
+        }
+        #operator-scorecard-section .operator-name-cell,
+        #operator-scorecard-section .operator-date-cell {
+            white-space: nowrap;
+        }
+        #operator-scorecard-section .operator-name-cell {
+            border-left: 6px solid var(--operator-team-color);
+            background: color-mix(in srgb, var(--operator-team-color) 8%, transparent);
+        }
+        #operator-scorecard-section .operator-action-cell {
+            overflow: visible;
+            text-overflow: clip;
+            white-space: normal;
+            word-break: normal;
+            line-height: 1.45;
+        }
+        #operator-scorecard-section .score-subline { margin-top: 2px; font-size: 13.5px; font-weight: 400; color: var(--bi-ink-3); line-height: 1.3; }
+        #operator-scorecard-section .score-person-label { margin-top: 3px; line-height: 1.3; }
+        #operator-scorecard-section .score-site-row + .score-site-row { border-top: 1px solid var(--bi-line); margin-top: 7px; padding-top: 7px; }
+        #operator-scorecard-section .score-site-row { font-size: 13.5px; line-height: 1.4; }
+        #operator-scorecard-section .data-table th { font-size: 14.5px; }
+        /* 考核状态列只有 90px：徽章允许换行、去掉圆点，四字状态才能一行放下 */
+        #operator-scorecard-section td .bi-status { white-space: normal; border-radius: 6px; padding: 2px 8px; }
+        #operator-scorecard-section td .bi-status::before { display: none; }
+        #operator-scorecard-section .score-help { cursor: help; text-decoration: underline dotted; text-underline-offset: 4px; }
+        #operator-scorecard-section .score-subline.is-met { color: var(--bi-good-ink); font-weight: 600; }
+        #operator-scorecard-legend { display:flex; flex-wrap:wrap; gap:8px 16px; padding:0 12px 12px; font-size:14px; }
+        #operator-scorecard-legend i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; }
+        .operator-score-total {
+            position: relative;
+            overflow: visible;
+            text-align: right;
+        }
+        .score-total-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 4px;
+        }
+        .score-total-trigger {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            cursor: help;
+        }
+        .score-tip-dot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px;
+            height: 16px;
+            border-radius: 999px;
+            border: 1px solid #cbd5e1;
+            background: #fff;
+            color: #64748b;
+            font-size: 11px;
+            font-weight: 800;
+            line-height: 1;
+        }
+        .score-total-popover {
+            position: absolute;
+            right: 0;
+            top: calc(100% + 8px);
+            width: 238px;
+            padding: 10px 12px;
+            border: 1px solid #dbe3ef;
+            border-radius: 8px;
+            background: #fff;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+            color: #0f172a;
+            text-align: left;
+            z-index: 30;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-4px);
+            pointer-events: none;
+            transition: opacity .12s ease, transform .12s ease, visibility .12s ease;
+        }
+        .score-total-wrap:hover .score-total-popover,
+        .score-total-wrap:focus-within .score-total-popover {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+        .score-popover-title {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 800;
+        }
+        .score-popover-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 3px 0;
+            font-size: 13px;
+        }
+        .score-popover-note {
+            display: block;
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px dashed #dbe3ef;
+            color: #64748b;
+            font-size: 12px;
+            line-height: 1.45;
+        }
+        .profit30-table-wrapper thead th {
+            position: sticky;
+            top: 0;
+            z-index: 3;
+            background: var(--bi-sunken);
+            box-shadow: 0 1px 0 var(--bi-line);
+        }
+        .profit30-table-wrapper {
+            scrollbar-gutter: stable;
+        }
+        /* 整页已改为吃满宽度,这里不再单独限宽居中(原 max-width:1400px + auto 会留出两侧空白)。 */
+        .profit-standard-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .profit-standard-title {
+            margin-bottom: 4px;
+            letter-spacing: 0;
+        }
+        .profit-standard-subtitle {
+            color: var(--bi-ink-3);
+            font-size: 13.5px;
+            line-height: 1.45;
+        }
+        /* 阶段切换：统一分段控件（浅灰轨道 + 白色选中块），不再用蓝字 */
+        .profit-phase-tabs {
+            display: flex;
+            gap: 2px;
+            align-items: center;
+            padding: 3px;
+            background: var(--bi-sunken);
+            border: 1px solid var(--bi-line);
+            border-radius: 8px;
+        }
+        .profit-phase-tabs .btn-switch {
+            min-width: 74px;
+            padding: 6px 16px;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--bi-ink-3);
+            font-size: 15px;
+            font-weight: 600;
+        }
+        .profit-phase-tabs .btn-switch:hover:not(.active) {
+            background: transparent;
+            color: var(--bi-ink);
+        }
+        .profit-phase-tabs .btn-switch.active {
+            background: var(--bi-panel);
+            color: var(--bi-ink);
+            box-shadow: 0 0 0 1px var(--bi-line), 0 1px 2px rgba(0,0,0,.06);
+        }
+        .profit-standard-grid {
+            display: grid;
+            grid-template-columns: 265px 265px minmax(420px, 1fr);
+            gap: 12px;
+            margin-bottom: 12px;
+            align-items: stretch;
+        }
+        .profit-phase-card {
+            appearance: none;
+            background: var(--bi-panel);
+            font: inherit;
+            color: inherit;
+            min-height: 132px;
+            padding: 16px 18px;
+            text-align: left;
+            border: 1px solid var(--bi-line);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: border-color .18s ease, background-color .18s ease;
+        }
+        .profit-phase-card:hover {
+            background: var(--bi-hover);
+        }
+        /* 选中阶段：中性下沉底 + 3px 墨色竖条（不再用蓝色） */
+        .profit-phase-card.active {
+            background: var(--bi-sunken);
+        }
+        .profit-phase-card.active::before {
+            content: "";
+            position: absolute;
+            inset: 0 auto 0 0;
+            width: 3px;
+            background: var(--bi-ink-3);
+        }
+        .profit-stage-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .profit-stage-chip {
+            display: inline-flex;
+            align-items: center;
+            height: 24px;
+            padding: 0 9px;
+            border: 1px solid var(--bi-line);
+            border-radius: 999px;
+            background: var(--bi-panel);
+            color: var(--bi-ink-2);
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .profit-stage-main {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .profit-stage-meta {
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 2px 8px;
+            font-size: 13.5px;
+            color: var(--bi-ink-3);
+            font-variant-numeric: tabular-nums;
+        }
+        .profit-stage-meta > span {
+            white-space: nowrap;
+        }
+        .profit-rule-card {
+            min-height: 132px;
+            padding: 16px 18px;
+            display: grid;
+            grid-template-columns: 160px 1fr 170px;
+            gap: 18px;
+            align-items: start;
+        }
+        .profit-rule-label {
+            font-size: 13px;
+            color: var(--bi-ink-3);
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+        .profit-rule-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--bi-ink);
+            line-height: 1.2;
+        }
+        .profit-rule-text {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--bi-ink-2);
+            line-height: 1.55;
+        }
+        .profit-rule-summary {
+            font-size: 13.5px;
+            color: var(--bi-ink-3);
+            line-height: 1.55;
+        }
+        .profit-rule-quick {
+            display: grid;
+            gap: 8px;
+        }
+        .profit-rule-pill {
+            border: 1px solid var(--bi-line);
+            border-radius: var(--bi-radius);
+            padding: 8px 10px;
+            background: var(--bi-sunken);
+        }
+        .profit-rule-pill b {
+            display: block;
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--bi-ink);
+            line-height: 1.1;
+        }
+        .profit-rule-pill span {
+            display: block;
+            margin-top: 3px;
+            font-size: 13px;
+            color: var(--bi-ink-3);
+        }
+        @media (max-width: 1180px) {
+            .profit-standard-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            .profit-rule-card {
+                grid-column: span 2;
+                grid-template-columns: 150px 1fr 160px;
+            }
+        }
+        @media (max-width: 760px) {
+            .profit-standard-grid,
+            .profit-rule-card {
+                grid-template-columns: 1fr;
+            }
+            .profit-rule-card {
+                grid-column: auto;
+            }
+        }
+        /* 琛ㄥご鍜屽唴瀹瑰垪瀹藉榻?*/
+        .data-table {
+            table-layout: fixed;
+            width: 100%;
+        }
+        .data-table th, .data-table td {
+            box-sizing: border-box;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        /* Column Widths */
+        .col-img { width: 80px; }
+        .col-sku { width: 20%; }
+        .col-name { width: 18%; }
+        .col-time { width: 16%; }
+        .col-inv { width: 8%; }
+        .col-inbound { width: 8%; }
+        .col-sales { width: 14%; }
+        .col-person { width: 10%; }
+        .col-group { width: 8%; }
+
+        /* Allow the time column to show multiple lines */
+        th.col-time, td.col-time {
+            white-space: normal;
+        }
+        .leadtime-table th, .leadtime-table td {
+            padding: 10px 12px;
+        }
+        .leadtime-table .leadtime-sku {
+            white-space: normal;
+            overflow: visible;
+            text-overflow: clip;
+            word-break: break-all;
+            line-height: 1.3;
+        }
+        .leadtime-table .leadtime-name {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 180px;
+        }
+
+        /* Compact risk / launch summary: local to these two sections. */
+        .company-risk-overview { padding: 8px 12px 10px; margin-bottom: 10px; border-top: 0; }
+        .company-risk-head { margin-bottom: 6px; }
+        .company-risk-head h2 { font-size: 20px; }
+        .company-risk-as-of { font-size: 14.5px; }
+        .risk-scope-note, .leadtime-pressure-note details { font-size: 15px; color: var(--bi-ink-3); line-height: 1.35; }
+        .risk-scope-note summary, .leadtime-pressure-note summary { cursor: pointer; }
+        .company-risk-cell { padding: 7px 12px; }
+        .company-risk-cell span { font-size: 15px; }
+        .company-risk-cell small { font-size: 14.5px; line-height: 1.3; }
+        .company-risk-cell strong { font-size: 28px; margin: 2px 0; }
+        #leadtime-section { margin: 10px 0 12px; }
+        .leadtime-section-head { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:4px 14px; margin-bottom:6px; }
+        .leadtime-section-head h2 { margin:0; font-size:20px; color:var(--bi-ink); }
+        .leadtime-section-head > span { font-size:15px; color:var(--bi-ink-3); }
+        #leadtime-section .leadtime-kpi-grid { grid-template-columns:minmax(360px, 1.1fr) repeat(2, minmax(0, 1fr)); gap:6px 8px; margin-bottom:6px; }
+        #leadtime-section .leadtime-status-card { grid-row:span 2; grid-column:auto; }
+        #leadtime-section .leadtime-kpi-card { min-height:0; height:auto !important; padding:8px 12px; justify-content:flex-start; gap:2px; align-items:stretch; text-align:left !important; }
+        #leadtime-section .leadtime-kpi-card .card-title { margin:0; font-size:16px; text-align:left; }
+        #leadtime-section .leadtime-kpi-main { align-items:flex-start; gap:1px; }
+        #leadtime-section .leadtime-kpi-value { font-size:30px; }
+        #leadtime-section .leadtime-formula { display:none; }
+        #leadtime-section .leadtime-kpi-sub,
+        #leadtime-section .leadtime-status-row,
+        #leadtime-section .leadtime-mini-stat span { font-size:15px; line-height:1.2; }
+        #leadtime-section .leadtime-status-list { gap:2px; margin-top:2px; }
+        #leadtime-section .leadtime-status-row { line-height:1.15; }
+        #leadtime-section .leadtime-status-row strong { font-size:20px; }
+        #leadtime-section .leadtime-status-row.is-primary strong { font-size:26px; }
+        #leadtime-section .leadtime-status-row.is-total strong { font-size:22px; }
+        #leadtime-section .leadtime-status-progress { height:7px; margin-top:4px; }
+        #leadtime-section .leadtime-status-foot { gap:4px; margin-top:4px; }
+        #leadtime-section .leadtime-mini-stat { padding:4px 8px; }
+        #leadtime-section .leadtime-mini-stat b { margin-top:1px; font-size:18px; }
+        #leadtime-section .leadtime-pressure-note { padding:6px 10px; margin-bottom:6px; font-size:15px; gap:4px 14px; }
+        @media (max-width:1400px) {
+            #leadtime-section .leadtime-kpi-grid { grid-template-columns:minmax(300px, 1.1fr) repeat(2, minmax(0, 1fr)); }
+            #leadtime-section .leadtime-status-card { grid-row:span 2; }
+        }
+        @media (max-width:900px) {
+            #leadtime-section .leadtime-kpi-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+            #leadtime-section .leadtime-status-card { grid-column:1 / -1; grid-row:auto; }
+        }
+        @media (max-width:560px) {
+            #leadtime-section .leadtime-kpi-grid { grid-template-columns:1fr; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 顶部导航 -->
+    <header class="dashboard-header">
+        <div class="container header-inner">
+            <h1 class="header-title">亚马逊铺货店铺总览</h1>
+            <div class="header-controls">
+                <span id="current-date" class="current-date"></span>
+                <select id="shop-select" class="select-control" onchange="switchShop(this.value)">
+                    <option value="">全部站点</option>
+                </select>
+                
+                <button onclick="refreshFreshData()" class="btn-refresh">刷新数据</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主体 -->
+    <div class="dashboard-layout container">
+        
+        <!-- 主要内容 -->
+        <main class="main-content" style="width: 100%;">
+
+            <section class="dashboard-card company-risk-overview" aria-labelledby="company-risk-title">
+                <div class="company-risk-head">
+                    <div>
+                        <h2 id="company-risk-title">库存风险 · 清仓与高库龄</h2>
+                        <details class="risk-scope-note"><summary>统计口径</summary>大数字为我的负责范围；公司整体按铺货全公司数量加权，公司人员中位数按每位运营占比排序计算。公司基准仅返回匿名汇总，不展示其他运营明细。</details>
+                    </div>
+                    <span class="company-risk-as-of" id="company-risk-as-of">正在加载等级快照…</span>
+                </div>
+                <div class="company-risk-grid">
+                    <article class="company-risk-cell" id="company-risk-clearance-links-card">
+                        <span>我的止损清仓链接占比</span>
+                        <strong id="company-risk-clearance-links-rate">…</strong>
+                        <small id="company-risk-clearance-links-detail">正在读取个人与公司数据</small>
+                    </article>
+                    <article class="company-risk-cell" id="company-risk-clearance-stock-card">
+                        <span>我的止损清仓库存占比</span>
+                        <strong id="company-risk-clearance-stock-rate">…</strong>
+                        <small id="company-risk-clearance-stock-detail">正在读取个人与公司数据</small>
+                    </article>
+                    <article class="company-risk-cell" id="company-risk-aged-stock-card">
+                        <span>我的 90 天以上库存占比</span>
+                        <strong id="company-risk-aged-stock-rate">…</strong>
+                        <small id="company-risk-aged-stock-detail">正在读取个人与公司数据</small>
+                    </article>
+                </div>
+            </section>
+
+            <!-- 0. 公司库存经营诊断 -->
+            <div class="inventory-section inventory-bi-hidden" id="inventory-diagnosis-section">
+                <div class="diagnosis-hero diagnosis-without-status">
+                    <div class="diagnosis-left-stack">
+                        <div class="dashboard-card diagnosis-summary-card">
+                            <div>
+                                <div class="diagnosis-kicker">库存经营诊断</div>
+                                <div class="diagnosis-status-row">
+                                    <div class="diagnosis-status" id="diagnosis-status">加载中</div>
+                                    <span class="diagnosis-pill" id="diagnosis-pill">库存体检</span>
+                                </div>
+                            </div>
+                            <div class="diagnosis-text" id="diagnosis-text">正在读取库存、销量与趋势数据...</div>
+                            <div class="diagnosis-metrics">
+                                <div class="diagnosis-mini">
+                                    <span>库存覆盖</span>
+                                    <b id="diagnosis-cover-days">-</b>
+                                </div>
+                                <div class="diagnosis-mini">
+                                    <span>风险 SKU</span>
+                                    <b id="diagnosis-risk-sku">-</b>
+                                </div>
+                                <div class="diagnosis-mini">
+                                    <span>近7天销量</span>
+                                    <b id="diagnosis-sales-7d">-</b>
+                                </div>
+                                <div class="diagnosis-mini">
+                                    <span>滞销库存占比</span>
+                                    <b id="diagnosis-stagnant-rate">-</b>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="dashboard-card diagnosis-action-card">
+                            <div class="diagnosis-card-head">
+                                <div class="card-title">今日优先处理</div>
+                                <span class="diagnosis-subtle" id="diagnosis-action-count">-</span>
+                            </div>
+                            <div class="action-list" id="diagnosis-action-list">
+                                <div style="color:#9ca3af;padding:18px;text-align:center;">加载中...</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="diagnosis-board inventory-bi-hidden">
+                        <div class="dashboard-card diagnosis-chart-card">
+                            <div class="diagnosis-card-head">
+                                <div class="card-title">库存状态分布</div>
+                                <span class="diagnosis-subtle">按 SKU 状态归类</span>
+                            </div>
+                            <div id="inventoryDiagnosisChart" class="chart-container inventory-diagnosis-chart"></div>
+                            <div class="diagnosis-label-grid" id="inventoryDiagnosisLabels">
+                                <div style="color:#9ca3af;padding:10px;">加载中...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1.2 PH产品开发录入到亚马上架耗时 -->
+            <div class="inventory-section" id="leadtime-section">
+                <div class="leadtime-section-head"><h2>PH产品开发录入 → 亚马上架耗时(含未发货产品)</h2><span>数据源：近90天开发SKU（剔除近7天新品）</span></div>
+                <div class="leadtime-kpi-grid">
+                    <div class="dashboard-card leadtime-status-card leadtime-kpi-card">
+                        <h3 class="card-title">新品进度</h3>
+                        <div>
+                            <div class="leadtime-status-list">
+                                <div class="leadtime-status-row is-total">
+                                    <span>近90天 PH 开品（剔除近7天）</span>
+                                    <strong id="leadtime-opening-count">-</strong>
+                                </div>
+                                <div class="leadtime-status-row is-primary">
+                                    <span>链接上架(发货)</span>
+                                    <strong id="leadtime-count">-</strong>
+                                    <em id="leadtime-rate">-</em>
+                                </div>
+                                <div class="leadtime-status-row is-warning">
+                                    <span>链接未上架/未发货</span>
+                                    <strong id="leadtime-unlisted-count">-</strong>
+                                </div>
+                                <div class="leadtime-status-row is-success">
+                                    <span>已售卖上架</span>
+                                    <strong id="leadtime-sale-listed-count">-</strong>
+                                </div>
+                            </div>
+                            <div class="leadtime-status-progress" aria-label="链接上架与未发货占比">
+                                <span class="leadtime-progress-listed" id="leadtime-progress-listed" style="width:0%;"></span>
+                                <span class="leadtime-progress-unlisted" id="leadtime-progress-unlisted" style="width:100%;"></span>
+                            </div>
+                            <div class="leadtime-status-foot">
+                                <div class="leadtime-mini-stat">
+                                    <span>未发货占比</span>
+                                    <b id="leadtime-unlisted-rate">-</b>
+                                </div>
+                                <div class="leadtime-mini-stat">
+                                    <span>售卖上架率</span>
+                                    <b id="leadtime-sale-rate">-</b>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="dashboard-card leadtime-kpi-card is-center">
+                        <h3 class="card-title">总耗时/等待(天)</h3>
+                        <div class="leadtime-kpi-main">
+                            <div class="leadtime-kpi-value text-orange" id="leadtime-total-days">-</div>
+                            <div class="leadtime-kpi-sub">全部开品等待/建链时长合计</div>
+                        </div>
+                        <span class="leadtime-formula">分子含未发货等待</span>
+                    </div>
+                    <div class="dashboard-card leadtime-kpi-card is-center">
+                        <h3 class="card-title">已售卖平均耗时(天)</h3>
+                        <div class="leadtime-kpi-main">
+                            <div class="leadtime-kpi-value text-green" id="leadtime-avg-days">-</div>
+                            <div class="leadtime-kpi-sub">总耗时 ÷ 已售卖 <b id="leadtime-sale-denominator">-</b></div>
+                        </div>
+                        <span class="leadtime-formula">含积压均值</span>
+                    </div>
+                    <div class="dashboard-card leadtime-kpi-card is-center">
+                        <h3 class="card-title">已建链接发货平均耗时(天)</h3>
+                        <div class="leadtime-kpi-main">
+                            <div class="leadtime-kpi-value text-green" id="leadtime-ship-pressure-avg-days">-</div>
+                            <div class="leadtime-kpi-sub">总耗时 ÷ 已发货 <b id="leadtime-ship-denominator">-</b></div>
+                        </div>
+                        <span class="leadtime-formula">含积压均值</span>
+                    </div>
+                    <div class="dashboard-card leadtime-kpi-card is-center">
+                        <h3 class="card-title">最长等待/耗时(天)</h3>
+                        <div class="leadtime-kpi-main">
+                            <div class="leadtime-kpi-value text-red" id="leadtime-max-days">-</div>
+                            <div class="leadtime-kpi-sub">按全部开品等待/耗时倒序</div>
+                        </div>
+                        <span class="leadtime-formula">优先追最长等待</span>
+                    </div>
+                </div>
+                <div class="leadtime-pressure-note">
+                    <details><summary>时长口径说明</summary>累计时长包含未发货、未售卖SKU的等待时间。分摊时长 = 累计时长 ÷ 已售卖或已发货SKU数，非已完成商品自身的平均上架耗时；有效店铺=正常店铺+发货计划。</details>
+                    <span>已发货未售卖 <b id="leadtime-shipped-unsold-count">-</b> · 售卖但缺发货记录 <b class="leadtime-note-warn" id="leadtime-sale-without-ship-count">-</b></span>
+                </div>
+                <div class="dashboard-card" style="display:none; margin-top: 12px; height: auto !important;">
+                    <div id="leadtimeTopChart" class="chart-container" style="height: 360px !important;"></div>
+                </div>
+                <div class="dashboard-card inventory-bi-hidden" style="margin-top: 12px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border-bottom:1px solid #e5e7eb;">
+                        <div class="card-title">耗时/等待明细（按耗时倒序，最多500条）</div>
+                        <span id="leadtime-summary" style="font-size:13px; color:#6b7280;">加载中...</span>
+                    </div>
+                    <div class="table-scroll-wrapper" style="max-height: 420px;">
+                        <table class="data-table leadtime-table" style="margin-top:0;">
+                            <thead>
+                                <tr>
+                                    <th style="width: 190px;">开发SKU</th>
+                                    <th style="width: 190px;">产品</th>
+                                    <th style="width: 90px;">开发人</th>
+                                    <th style="width: 90px;">小组</th>
+                                    <th style="width: 90px;">链接状态</th>
+                                    <th style="width: 120px;">店铺</th>
+                                    <th style="width: 130px;">ASIN</th>
+                                    <th style="width: 150px;">录入时间</th>
+                                    <th style="width: 150px;">链接上架(发货)</th>
+                                    <th style="width: 150px;">售卖上架</th>
+                                    <th style="width: 110px; text-align:right;">耗时/等待(天)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="leadtime-detail-body">
+                                <tr><td colspan="11" style="text-align:center; color:#9ca3af; padding:24px;">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 1.5 铺货盈亏标准看板 -->
+            <div class="inventory-section" id="newArrivalProfitStandardSection" style="margin-top: 40px;">
+                <div class="profit-standard-header">
+                    <div>
+                        <h2 class="card-title-lg profit-standard-title">铺货盈亏标准看板</h2>
+                        <div class="profit-standard-subtitle">
+                            前30天按销量段总亏损；30天后按首单满30天后累计，每单亏损&lt;3元、且总亏损≤累计销售额5%。利润均取 margin 并折人民币。
+                        </div>
+                    </div>
+                    <div class="profit-phase-tabs">
+                        <button class="btn-switch" id="profit-phase-first30" onclick="switchProfitPhase('first30')">前30天</button>
+                        <button class="btn-switch active" id="profit-phase-after30" onclick="switchProfitPhase('after30')">30天后</button>
+                    </div>
+                </div>
+                <div class="profit-standard-grid">
+                    <button type="button" class="dashboard-card profit-phase-card" id="profit-first30-card" onclick="switchProfitPhase('first30')">
+                        <div class="profit-stage-top">
+                            <h3 class="card-title" style="margin:0;">前30天新店</h3>
+                            <span class="profit-stage-chip">销量段</span>
+                        </div>
+                        <div class="profit-stage-main">
+                            <div>
+                                <div class="metric-value" id="profit30-profit" style="color:var(--bi-profit-ink);">-</div>
+                                <div style="font-size:13.5px;color:var(--bi-ink-3);margin-top:4px;"><i class="bi-dot is-profit" style="margin-right:5px;"></i>利润 / <span id="profit30-product-count">-</span> 家店铺</div>
+                            </div>
+                            <div style="text-align:right;">
+                                <div style="font-size:22px;font-weight:700;color:var(--bi-units-ink);font-variant-numeric:tabular-nums;" id="profit30-sales">-</div>
+                                <div style="font-size:13px;color:var(--bi-ink-3);"><i class="bi-dot is-units" style="margin-right:5px;"></i>总单量</div>
+                            </div>
+                        </div>
+                        <div class="profit-stage-meta">
+                            <span>达成/超标店铺：<b id="profit30-balance">-</b></span>
+                            <span id="profit30-range">-</span>
+                        </div>
+                    </button>
+                    <button type="button" class="dashboard-card profit-phase-card active" id="profit-after30-card" onclick="switchProfitPhase('after30')">
+                        <div class="profit-stage-top">
+                            <h3 class="card-title" style="margin:0;">30天后累计</h3>
+                            <span class="profit-stage-chip">绩效</span>
+                        </div>
+                        <div class="profit-stage-main">
+                            <div>
+                                <div class="metric-value" id="profit-after30-profit" style="color:var(--bi-profit-ink);">-</div>
+                                <div style="font-size:13.5px;color:var(--bi-ink-3);margin-top:4px;"><span id="profit-after30-shop-count">-</span> 家店铺</div>
+                            </div>
+                            <div style="text-align:right;">
+                                <div style="font-size:22px;font-weight:700;color:var(--bi-units-ink);font-variant-numeric:tabular-nums;" id="profit-after30-sales">-</div>
+                                <div style="font-size:13px;color:var(--bi-ink-3);"><i class="bi-dot is-units" style="margin-right:5px;"></i>总单量</div>
+                            </div>
+                        </div>
+                        <div class="profit-stage-meta">
+                            <span>达成/超标店铺：<b id="profit-after30-status">-</b></span>
+                            <span id="profit-after30-range">-</span>
+                        </div>
+                    </button>
+                    <div class="dashboard-card profit-rule-card">
+                        <div>
+                            <div class="profit-rule-label">当前阶段</div>
+                            <div class="profit-rule-title" id="profit-active-title">30天后累计</div>
+                        </div>
+                        <div>
+                            <div class="profit-rule-label">判断标准</div>
+                            <div class="profit-rule-text" id="profit-active-rule">每单亏损&lt;3元，且总亏损≤累计销售额5%</div>
+                            <div class="profit-rule-summary" id="profit-active-summary" style="margin-top:8px;">加载中...</div>
+                        </div>
+                        <div class="profit-rule-quick">
+                            <div class="profit-rule-pill">
+                                <b id="profit-rule-main">均单亏损 &lt; ¥3</b>
+                                <span id="profit-rule-sub">且总亏损≤累计销售额 5%</span>
+                            </div>
+                            <div class="profit-rule-pill">
+                                <b id="profit-rule-extra">累计</b>
+                                <span>按首单满30天后统计</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <details id="profit-ranking-details" class="dashboard-card" style="height:auto !important;" ontoggle="if (this.open) renderProfitStandardDashboard()">
+                    <summary style="cursor:pointer;font-size:15px;">
+                        <span class="card-title" id="profit-main-chart-title">运营30天后累计利润排名</span> · 点击展开/收起
+                    </summary>
+                    <div id="profit-main-summary" class="score-subline">加载中...</div>
+                    <div id="newArrivalProfitStandardChart" class="chart-container" style="height:520px !important;"></div>
+                </details>
+                <div class="dashboard-card inventory-bi-hidden" style="margin-top:12px;height:auto !important;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid #e5e7eb;">
+                        <div class="card-title" id="profit-main-table-title">30天后运营简表</div>
+                        <span style="font-size:13px;color:#6b7280;" id="profit-main-table-note">累计标准</span>
+                    </div>
+                    <div class="table-scroll-wrapper profit30-table-wrapper" style="height:auto;max-height:360px;">
+                        <table class="data-table" style="table-layout:auto;margin-top:0;">
+                            <thead id="profit-main-thead"></thead>
+                            <tbody id="profit-main-body">
+                                <tr><td colspan="7" style="text-align:center;color:var(--bi-ink-4);padding:24px;">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. 铺货人员考核（按运营）— 逻辑见《铺货运营淘汰标准-模型总览》 -->
+            <div class="inventory-section" id="operator-scorecard-section" style="margin-top: 48px;">
+                <h2 class="card-title-lg mb-4">铺货人员考核</h2>
+                <div class="dashboard-card">
+                    <div style="display:flex; align-items:center; gap:10px; padding: 0 12px 10px;">
+                        <span id="operator-scorecard-summary" style="font-size:13.5px; color:var(--bi-ink-3);"></span>
+                    </div>
+                    <div id="operator-scorecard-legend" aria-label="团队颜色说明"></div>
+                    <details style="margin:0 12px 12px;font-size:14px;color:var(--bi-ink-3);"><summary>首月基准线与排名口径</summary>首个完整自然月日均20单：月初1日开售计当月，其余计次月；销量除以已覆盖日历天数，无订单日也计入。月中只显示进度，月结后判定。首月排名比较当前权限范围内所有已完成首个完整自然月且有有效数据的铺货运营，按各自首月日均单量排名，不区分开售月份；并列数值同名次，未满月不参与排名；不触发淘汰。按当前负责店铺统计，历史归属变更需核实。数据覆盖沿用最新经营数据日，未提供逐日同步完整性审计；历史无有效数据时待核实，不判未达标。</details>
+                    <div style="margin:0 12px 12px;font-size:14px;color:var(--bi-ink-3);">各月按新版目标；上月结算，本月、下月预测。UK/AU/DE/FR 分站核算（DE/FR试运行）；同站点多店目标只算一次。</div>
+                    <div class="table-scroll-wrapper" style="height: auto; max-height: none;">
+                        <table class="data-table" style="min-width:1560px;table-layout:fixed;">
+                            <colgroup>
+                                <col style="width:95px;">
+                                <col style="width:105px;">
+                                <col style="width:70px;">
+                                <col style="width:85px;">
+                                <col style="width:175px;">
+                                <col style="width:100px;">
+                                <col style="width:180px;">
+                                <col style="width:180px;">
+                                <col style="width:180px;">
+                                <col style="width:125px;">
+                                <col style="width:90px;">
+                                <col style="width:175px;">
+                            </colgroup>
+                            <thead style="position: sticky; top: 0; background: var(--bi-sunken); z-index: 2;">
+                                <tr>
+                                    <th>运营</th>
+                                    <th>首次可售</th>
+                                    <th style="text-align:right;" title="截至今日的实时月龄，不是考核月龄；右侧「上月利润/利润目标/达成率」是上月完整月口径">铺货月龄<div class="score-subline">截至今日</div></th>
+                                    <th style="text-align:right;" title="截至最新经营数据日，近30天销量 ÷ 30"><i class="bi-dot is-units" style="margin-right:5px;"></i>近30天日均单量</th>
+                                    <th style="text-align:right;"><i class="bi-dot is-units" style="margin-right:5px;"></i><span class="score-help" tabindex="0" title="首月基准线：开售后的首个完整自然月，日均20单。1日开售计当月，其他日期开售计次月；不是开售后滚动30天。">首月基准线 ⓘ</span><div class="score-subline">20 单/天 · 首月排名</div></th>
+                                    <th style="text-align:center;" title="开售满14天且可售链接：近7天日均销量 / 成熟在售链接数">14天+销售密度</th>
+                                    <th style="text-align:right;"><i class="bi-dot is-profit" style="margin-right:5px;"></i>上月<div class="score-subline">实际利润 / 目标</div></th>
+                                    <th style="text-align:right;" title="当月至今利润；预测按本月日均增长10%计算剩余天数"><i class="bi-dot is-profit" style="margin-right:5px;"></i>本月<div class="score-subline">累计利润 / 目标</div></th>
+                                    <th style="text-align:right;" title="预测值，不是下月已实现利润；保留原预测算法"><i class="bi-dot is-profit" style="margin-right:5px;"></i>下月<div class="score-subline">预测利润 / 目标</div></th>
+                                    <th style="text-align:right;">净占用 / 额度</th>
+                                    <th>考核状态</th>
+                                    <th>建议动作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="operator-scorecard-body">
+                                <tr><td colspan="12" style="text-align:center; color:var(--bi-ink-4); padding:24px;">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="inventory-section inventory-bi-hidden" style="margin-top: 48px;">
+                <div class="dashboard-card" style="height: auto !important; min-height: unset !important;">
+                    <div id="healthChart" class="chart-container" style="height: 480px !important;"></div>
+                </div>
+                <div class="dashboard-card" id="healthDetailCard" style="display:none; margin-top: 12px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border-bottom:1px solid #e5e7eb;">
+                        <div class="card-title" id="healthDetailTitle">明细</div>
+                        <button class="btn-refresh" style="padding:6px 10px;" onclick="hideHealthDetail()">关闭</button>
+                    </div>
+                    <div class="table-scroll-wrapper" style="max-height: 360px;">
+                        <table class="data-table" style="margin-top:0;">
+                            <thead>
+                                <tr>
+                                    <th style="width: 140px;">店铺</th>
+                                    <th style="width: 180px;">SKU</th>
+                                    <th style="width: 140px;">ASIN</th>
+                                    <th>产品</th>
+                                    <th style="width: 90px;">库存</th>
+                                    <th style="width: 90px;">7天销量</th>
+                                    <th style="width: 90px;">可售天数</th>
+                                </tr>
+                            </thead>
+                            <tbody id="healthDetailBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="inventory-section" style="display: none;">
+                <div class="dashboard-card" style="height: auto !important; min-height: unset !important;">
+                    <div id="allHealthChart" class="chart-container" style="height: 480px !important;"></div>
+                </div>
+                <div class="dashboard-card" id="allHealthDetailCard" style="display:none; margin-top: 12px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 12px; border-bottom:1px solid #e5e7eb;">
+                        <div class="card-title" id="allHealthDetailTitle">明细</div>
+                        <button class="btn-refresh" style="padding:6px 10px;" onclick="hideAllHealthDetail()">关闭</button>
+                    </div>
+                    <div class="table-scroll-wrapper" style="max-height: 360px;">
+                        <table class="data-table" style="margin-top:0;">
+                            <thead>
+                                <tr>
+                                    <th style="width: 140px;">店铺</th>
+                                    <th style="width: 180px;">SKU</th>
+                                    <th style="width: 140px;">ASIN</th>
+                                    <th>产品</th>
+                                    <th style="width: 90px;">库存</th>
+                                    <th style="width: 90px;">7天销量</th>
+                                    <th style="width: 90px;">可售天数</th>
+                                </tr>
+                            </thead>
+                            <tbody id="allHealthDetailBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 新品到货上架监控（已隐藏） -->
+            <div class="inventory-section" style="display: none;">
+                <h2 class="card-title-lg mb-4">新品到货上架监控（近90天新品）</h2>
+                <div class="dashboard-card" style="flex: 1; display: flex; flex-direction: column;">
+                    <table class="data-table" style="margin-bottom: 0;">
+                        <thead>
+                            <tr>
+                                <th class="col-img">图片</th>
+                                <th class="col-sku">SKU/ASIN</th>
+                                <th class="col-name">商品名称</th>
+                                <th class="col-time">上架/到货</th>
+                                <th class="col-inv">可售</th>
+                                <th class="col-inbound">在途</th>
+                                <th class="col-sales">上架后销售</th>
+                                <th class="col-person">负责人</th>
+                                <th class="col-group">小组</th>
+                            </tr>
+                        </thead>
+                    </table>
+                    <div class="table-scroll-wrapper" id="new-products-scroll" style="flex: 1; height: auto;">
+                        <table class="data-table" style="margin-top: 0;">
+                            <tbody id="new-products-body">
+                                <!-- 鍔ㄦ€佹彃鍏?-->
+                            </tbody>
+                        </table>
+                    </div>
+            <div style="display:flex; align-items:center; justify-content:flex-end; gap:10px; padding:10px 12px; border-top:1px solid #e5e7eb;">
+                <select id="new-products-pagesize" class="select-control" style="height: 32px; padding: 4px 8px;" onchange="setNewProductsPageSize(this.value)">
+                    <option value="10" selected>10条/页</option>
+                    <option value="20">20条/页</option>
+                    <option value="50">50条/页</option>
+                    <option value="100">100条/页</option>
+                </select>
+                <button id="new-products-prev" class="btn-refresh" style="padding:6px 10px;" onclick="changeNewProductsPage(-1)">上一页</button>
+                <span id="new-products-pageinfo" class="text-xs text-gray-500"></span>
+                <button id="new-products-next" class="btn-refresh" style="padding:6px 10px;" onclick="changeNewProductsPage(1)">下一页</button>
+            </div>
+                </div>
+            </div>
+
+            <!-- 3. 铺货店铺利润平衡 -->
+            <div class="inventory-section" style="margin-top: 48px;">
+                <h2 class="card-title-lg mb-4">铺货店铺利润平衡</h2>
+                <div class="dashboard-card">
+                    <div style="display:flex; align-items:center; gap:10px; padding: 0 12px 10px;">
+                        <span id="breakeven-summary" style="margin-left:auto; font-size:13.5px; color:var(--bi-ink-3);"></span>
+                    </div>
+                    <div class="table-scroll-wrapper" style="height: auto; max-height: none; overflow: visible;">
+                        <table class="data-table" style="table-layout: auto;">
+                            <thead style="position: sticky; top: 0; background: var(--bi-sunken); z-index: 2;">
+                                <tr>
+                                    <th>店铺</th>
+                                    <th>团队</th>
+                                    <th>运营</th>
+                                    <th>币种</th>
+                                    <th style="text-align:right;">首次可售</th>
+                                    <th style="text-align:right;">在售天数</th>
+                                    <th style="text-align:right;"><i class="bi-dot is-sales" style="margin-right:5px;"></i>累计销售</th>
+                                    <th style="text-align:right;"><i class="bi-dot is-profit" style="margin-right:5px;"></i>累计利润</th>
+                                    <th style="text-align:right;">当前应得奖励</th>
+                                    <th style="text-align:right;">已返</th>
+                                    <th style="text-align:right;">待返</th>
+                                    <th style="text-align:right;"><i class="bi-dot is-profit" style="margin-right:5px;"></i>预计净利润</th>
+                                    <th>状态</th>
+                                </tr>
+                            </thead>
+                            <tbody id="breakeven-body">
+                                <tr><td colspan="13" style="text-align:center; color:var(--bi-ink-4); padding:24px;">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+    
+    <script>
+        // 1. 鏄剧ず褰撳墠鏃ユ湡
+        const dateElement = document.getElementById('current-date');
+        const today = new Date();
+        dateElement.textContent = today.toLocaleDateString('zh-CN', { 
+            year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' 
+        });
+
+        // 鍏ㄥ眬鐘舵€?
+        const currentGroupType = 'ph';
+        let currentShop = '';
+        let fbaChart = null;
+        let inventoryDiagnosisChart = null;
+        let healthChart = null;
+        let allHealthChart = null;
+        let leadtimeChart = null;
+        let newArrivalProfitStandardChart = null;
+        let operatorScorecardData = { operators: [], fundByName: {} };
+        let profitPhase = 'after30';
+        const profitStandardData = {
+            first30: null,
+            after30: null,
+        };
+        let newArrival30dPerOrderChart = null;
+        let newProductsPage = 1;
+        let newProductsPageSize = 10;
+        const INACTIVE_OPERATORS = new Set(['演示人员030', '演示人员011', '演示人员048', '演示人员014']);
+        const isActiveOperatorName = (value) => !INACTIVE_OPERATORS.has(String(value || '').trim());
+        const INVENTORY_TEAM_COLORS = {
+            '演示业务组01': '#3b82f6', '演示业务组02': '#10b981', '演示业务组03': '#8b5cf6',
+            '演示业务组04': '#f59e0b', '演示业务组05': '#ec4899', 'PH': '#06b6d4'
+        };
+        const INVENTORY_TEAM_ORDER = ['演示业务组01', '演示业务组02', '演示业务组03', '演示业务组04', '演示业务组05', 'PH'];
+        // 鑾峰彇鏌ヨ鍙傛暟
+        function getQueryParams() {
+            const params = new URLSearchParams();
+            if (currentGroupType !== 'all') params.append('group_type', currentGroupType);
+            if (currentShop) params.append('shop', currentShop);
+            return '?' + params.toString();
+        }
+
+        function invEsc(v) {
+            return String(v == null ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function formatCompanyRiskRate(value) {
+            const number = Number(value);
+            return value == null || !Number.isFinite(number) ? '—' : `${(number * 100).toFixed(1)}%`;
+        }
+
+        function formatCompanyRiskNumber(value) {
+            const number = Number(value);
+            return Number.isFinite(number) ? Math.round(number).toLocaleString() : '—';
+        }
+
+        function renderCompanyRiskMetric(key, personalBenchmark, companyBenchmark, unit) {
+            const rate = document.getElementById(`company-risk-${key}-rate`);
+            const detail = document.getElementById(`company-risk-${key}-detail`);
+            const card = document.getElementById(`company-risk-${key}-card`);
+            if (!rate || !detail || !card) return;
+            const personalAvailable = personalBenchmark && personalBenchmark.overallRate != null;
+            const companyAvailable = companyBenchmark && companyBenchmark.overallRate != null;
+            card.classList.toggle('is-unavailable', !personalAvailable);
+            rate.textContent = personalAvailable ? formatCompanyRiskRate(personalBenchmark.overallRate) : '暂不可用';
+            const personalText = personalAvailable
+                ? `我的 ${formatCompanyRiskNumber(personalBenchmark.numerator)} / ${formatCompanyRiskNumber(personalBenchmark.denominator)} ${unit}`
+                : '我的范围暂无可计算数据';
+            if (!companyAvailable) {
+                detail.textContent = `${personalText} ｜ 公司基准暂不可用`;
+                return;
+            }
+            const companyText = `公司整体 ${formatCompanyRiskRate(companyBenchmark.overallRate)} ｜ 公司人员中位数 ${formatCompanyRiskRate(companyBenchmark.operatorMedianRate)}`;
+            detail.textContent = key === 'aged-stock'
+                ? `${personalText} ｜ ${companyText} ｜ 公司非零人员中位数 ${formatCompanyRiskRate(companyBenchmark.nonZeroOperatorMedianRate)} ｜ 公司有超龄库存 ${formatCompanyRiskNumber(companyBenchmark.positiveOperatorCount)}/${formatCompanyRiskNumber(companyBenchmark.validOperatorCount)} 人`
+                : `${personalText} ｜ ${companyText}`;
+        }
+
+        async function updateCompanyRiskBenchmarks() {
+            const asOf = document.getElementById('company-risk-as-of');
+            let personalData = null;
+            let companyData = null;
+            try {
+                const res = await fetch('/api/product-ops-bi/overview', {
+                    headers: { 'Authorization': 'Bearer ' + AUTH.getToken() }
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                personalData = await res.json();
+            } catch (error) {
+                console.error('个人库存风险加载失败:', error);
+            }
+            try {
+                const res = await fetch('/api/product-ops-bi/company-benchmarks', {
+                    headers: { 'Authorization': 'Bearer ' + AUTH.getToken() }
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                companyData = await res.json();
+            } catch (error) {
+                console.error('公司库存风险基准加载失败:', error);
+            }
+            const personal = personalData && personalData.benchmarks ? personalData.benchmarks : {};
+            const company = companyData && companyData.benchmarks ? companyData.benchmarks : {};
+            renderCompanyRiskMetric('clearance-links', personal.clearanceSku, company.clearanceSku, '个在售链接');
+            renderCompanyRiskMetric('clearance-stock', personal.clearanceInventory, company.clearanceInventory, '件');
+            renderCompanyRiskMetric('aged-stock', personal.agedOver90, company.agedOver90, '件');
+            if (asOf) {
+                const personalAsOf = personalData && personalData.asOf;
+                const companyAsOf = companyData && companyData.asOf;
+                asOf.textContent = personalAsOf || companyAsOf
+                    ? `个人快照 ${personalAsOf || '—'} · 公司快照 ${companyAsOf || '—'}`
+                    : '库存风险数据暂不可用';
+            }
+        }
+
+        // 鍒囨崲搴楅摵
+        function switchShop(shop) {
+            currentShop = shop;
+            newProductsPage = 1;
+            refreshAll();
+        }
+
+        // 鍒囨崲灏忕粍绫诲瀷
+        async function clearBackendDataCache() {
+            try {
+                await fetch('/api/mwkj2-cache/clear', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + AUTH.getToken() }
+                });
+            } catch (err) {
+                console.warn('清理后端缓存失败，继续刷新库存页数据', err);
+            }
+        }
+
+        async function refreshFreshData() {
+            await clearBackendDataCache();
+            await loadShops();
+            await refreshAll();
+        }
+
+        let refreshAllInFlight = null;
+        let phLeadtimeInFlight = null;
+        let phLeadtimeAbortController = null;
+        let operatorScorecardLoaded = false;
+        let operatorScorecardInFlight = null;
+        let operatorScorecardObserver = null;
+
+        function loadOperatorScorecardOnce(force = false) {
+            if (currentGroupType === 'jp') return Promise.resolve();
+            if (operatorScorecardInFlight) return operatorScorecardInFlight;
+            if (operatorScorecardLoaded && !force) return Promise.resolve();
+            operatorScorecardInFlight = updateOperatorScorecard()
+                .then(() => { operatorScorecardLoaded = true; })
+                .finally(() => { operatorScorecardInFlight = null; });
+            return operatorScorecardInFlight;
+        }
+
+        function initOperatorScorecardLazyLoad() {
+            const section = document.getElementById('operator-scorecard-section');
+            if (!section) return;
+            if (!('IntersectionObserver' in window)) {
+                setTimeout(() => loadOperatorScorecardOnce(), 1500);
+                return;
+            }
+            operatorScorecardObserver = new IntersectionObserver(entries => {
+                if (!entries.some(entry => entry.isIntersecting)) return;
+                operatorScorecardObserver.disconnect();
+                operatorScorecardObserver = null;
+                loadOperatorScorecardOnce();
+            }, { rootMargin: '900px 0px' });
+            operatorScorecardObserver.observe(section);
+        }
+
+        // 首屏分阶段加载，避免多个重查询同时争抢数据库连接。
+        function refreshAll() {
+            if (refreshAllInFlight) return refreshAllInFlight;
+            refreshAllInFlight = (async () => {
+                try {
+                const companyRiskPromise = updateCompanyRiskBenchmarks()
+                    .catch(e => console.error('company risk benchmark load failed:', e));
+                // 已隐藏的库存诊断不再请求，直接加载首个可见板块。
+                await updatePhLeadtime().catch(e => console.error('PH leadtime load failed:', e));
+                await Promise.allSettled([
+                    companyRiskPromise,
+                    updateNewArrival30dProfit(),
+                    updateNewArrivalAfter30Profit(),
+                ]);
+                updateNewProductsList().catch(e => console.error('new products list load failed:', e));
+                if (operatorScorecardLoaded) {
+                    loadOperatorScorecardOnce(true).catch(e => console.error('operator scorecard refresh failed:', e));
+                }
+                } catch (e) {
+                    console.error('refreshAll 鍑洪敊:', e);
+                }
+            })().finally(() => {
+                refreshAllInFlight = null;
+            });
+            return refreshAllInFlight;
+        }
+
+        // 鍔犺浇搴楅摵鍒楄〃
+        async function loadShops() {
+            try {
+                const res = await fetch('/api/filter-options?group_type=ph');
+                const data = await res.json();
+                
+                const select = document.getElementById('shop-select');
+                select.innerHTML = '<option value="">全部站点</option>';
+                if (data.shops) {
+                    data.shops.forEach(shop => {
+                        const option = document.createElement('option');
+                        option.value = shop;
+                        option.textContent = shop;
+                        select.appendChild(option);
+                    });
+                }
+                if (currentShop && Array.from(select.options).some(option => option.value === currentShop)) {
+                    select.value = currentShop;
+                } else {
+                    currentShop = '';
+                    select.value = '';
+                }
+            } catch (err) {
+                console.error('鍔犺浇搴楅摵鍒楄〃澶辫触:', err);
+            }
+        }
+
+        function diagnosisTypeClass(type) {
+            if (type === '断货风险' || type === '滞销') return 'risk';
+            if (type === '入库缓冲' || type === '库存积压' || type === '下降中') return 'warn';
+            if (type === '增长中') return 'good';
+            return '';
+        }
+
+        function diagnosisActionTypeLabel(type) {
+            if (type === '入库缓冲') return '入库跟进';
+            return type === '断货风险' ? '可售紧张' : type;
+        }
+
+        function diagnosisStatusMeaning(name) {
+            const meanings = {
+                '断货风险': '近7天仍在出单，可售库存覆盖≤14天',
+                '入库缓冲': '可售覆盖≤14天，但含入库/在途可覆盖更久',
+                '增长中': '近7天销量较前7天增长≥30%',
+                '持续销售': '近7天持续有销量，趋势未明显恶化',
+                '下降中': '前7天有销量，近7天环比下降≥30%',
+                '滞销': '近30天无销量，但仍有库存',
+                '库存积压': '近30天有销量，但库存覆盖≥120天',
+                '观察': '销量暂缓或样本不足，先持续观察'
+            };
+            return meanings[name] || '按库存、销量与趋势综合归类';
+        }
+
+        async function updateInventoryDiagnosis() {
+            try {
+                const res = await fetch('/api/inventory-diagnosis' + getQueryParams(), {
+                    headers: { 'Authorization': 'Bearer ' + AUTH.getToken() }
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const summary = data.summary || {};
+                const buckets = data.buckets || [];
+                const actions = data.actions || [];
+                const operators = data.operators || [];
+
+                const statusEl = document.getElementById('diagnosis-status');
+                const pillEl = document.getElementById('diagnosis-pill');
+                if (statusEl) statusEl.textContent = summary.status || '暂无数据';
+                if (pillEl) {
+                    pillEl.textContent = summary.status_tone === 'bad' ? '高优先级处理' : (summary.status_tone === 'warn' ? '需要关注' : '库存体检');
+                    pillEl.className = `diagnosis-pill ${summary.status_tone || ''}`;
+                }
+                const textEl = document.getElementById('diagnosis-text');
+                if (textEl) textEl.textContent = summary.diagnosis || '当前筛选范围暂无库存诊断数据。';
+                const set = (id, text) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = text;
+                };
+                set('diagnosis-cover-days', `${Number(summary.cover_days || 0).toLocaleString()} 天`);
+                set('diagnosis-risk-sku', Number(summary.risk_sku_count || 0).toLocaleString());
+                set('diagnosis-sales-7d', Number(summary.sales_7d || 0).toLocaleString());
+                set('diagnosis-stagnant-rate', `${Number(summary.stagnant_inventory_rate || 0).toLocaleString()}%`);
+
+                const chartDom = document.getElementById('inventoryDiagnosisChart');
+                if (chartDom) {
+                    if (!inventoryDiagnosisChart) {
+                        inventoryDiagnosisChart = echarts.init(chartDom);
+                        window.addEventListener('resize', () => inventoryDiagnosisChart && inventoryDiagnosisChart.resize());
+                    }
+                    const visibleBuckets = buckets.filter(b => Number(b.sku_count || 0) > 0 || Number(b.inventory || 0) > 0);
+                    const labelClass = name => {
+                        if (name === '断货风险' || name === '滞销') return 'risk';
+                        if (name === '入库缓冲' || name === '库存积压' || name === '下降中') return 'warn';
+                        if (name === '增长中' || name === '持续销售') return 'good';
+                        return '';
+                    };
+                    inventoryDiagnosisChart.setOption({
+                        tooltip: {
+                            trigger: 'axis',
+                            axisPointer: { type: 'shadow' },
+                            formatter: params => {
+                                const idx = params[0]?.dataIndex || 0;
+                                const b = visibleBuckets[idx] || {};
+                                return `<b>${invEsc(b.name || '-')}</b><br/>SKU: <b>${Number(b.sku_count || 0).toLocaleString()}</b><br/>库存: <b>${Number(b.inventory || 0).toLocaleString()}</b><br/>近7天销量: <b>${Number(b.sales_7d || 0).toLocaleString()}</b>`;
+                            }
+                        },
+                        grid: { left: 58, right: 22, top: 30, bottom: 54 },
+                        xAxis: {
+                            type: 'category',
+                            data: visibleBuckets.map(b => b.name),
+                            axisLabel: { interval: 0, fontSize: 12, fontWeight: 700, color: BI.color('ink-3') },
+                            axisTick: { alignWithLabel: true }
+                        },
+                        yAxis: {
+                            type: 'value',
+                            name: 'SKU',
+                            splitLine: { lineStyle: { color: BI.color('line') } }
+                        },
+                        series: [{
+                            name: 'SKU数量',
+                            type: 'bar',
+                            barMaxWidth: 34,
+                            data: visibleBuckets.map(b => Number(b.sku_count || 0)),
+                            itemStyle: {
+                                borderRadius: [6, 6, 0, 0],
+                                color: params => {
+                                    const name = visibleBuckets[params.dataIndex]?.name;
+                                    if (name === '断货风险' || name === '滞销') return BI.color('bad');
+                                    if (name === '库存积压' || name === '下降中') return BI.color('warn');
+                                    if (name === '增长中' || name === '持续销售') return BI.color('good');
+                                    return BI.color('ink-3');
+                                }
+                            },
+                            label: {
+                                show: true,
+                                position: 'top',
+                                fontWeight: 800,
+                                color: BI.color('ink-2'),
+                                formatter: p => `${Number(p.value || 0).toLocaleString()} 个`
+                            }
+                        }]
+                    }, true);
+                    inventoryDiagnosisChart.resize();
+                    const labelsEl = document.getElementById('inventoryDiagnosisLabels');
+                    if (labelsEl) {
+                        labelsEl.innerHTML = visibleBuckets.map(b => `
+                            <div class="diagnosis-label ${labelClass(b.name)}">
+                                <strong>${invEsc(b.name || '-')} · ${Number(b.sku_count || 0).toLocaleString()} 个</strong>
+                                <span class="diagnosis-meaning">${invEsc(diagnosisStatusMeaning(b.name))}</span>
+                                <span>库存 ${Number(b.inventory || 0).toLocaleString()} · 7天销量 ${Number(b.sales_7d || 0).toLocaleString()}</span>
+                            </div>
+                        `).join('');
+                    }
+                }
+
+                const actionCount = document.getElementById('diagnosis-action-count');
+                if (actionCount) actionCount.textContent = actions.length ? `${actions.length} 项` : '暂无';
+                const actionList = document.getElementById('diagnosis-action-list');
+                if (actionList) {
+                    if (!actions.length) {
+                        actionList.innerHTML = '<div style="color:#9ca3af;padding:18px;text-align:center;">暂无优先处理项</div>';
+                    } else {
+                        actionList.innerHTML = actions.map(item => `
+                            <div class="action-item">
+                                <span class="action-type ${diagnosisTypeClass(item.type)}">${invEsc(diagnosisActionTypeLabel(item.type))}</span>
+                                <div class="action-main">
+                                    <div class="action-title" title="${invEsc(item.product_name || '')}">${invEsc(item.sku || item.asin || '-')} · ${invEsc(item.shop_name || '-')}</div>
+                                    <div class="action-meta">${invEsc(item.operator_name || '-')} · 总库存 ${Number(item.inventory || 0).toLocaleString()} · 可售 ${Number(item.available_inventory || 0).toLocaleString()} · 入库/在途 ${Number(item.inbound_inventory || 0).toLocaleString()} · 7天销量 ${Number(item.sales_7d || 0).toLocaleString()}</div>
+                                    <div class="action-meta">可售覆盖 ${item.cover_days === 999 ? '∞' : Number(item.cover_days || 0).toLocaleString()} 天 · 含入库覆盖 ${item.total_cover_days === 999 ? '∞' : Number(item.total_cover_days || 0).toLocaleString()} 天</div>
+                                    <div class="action-meta">${invEsc(item.reason || '')}；${invEsc(item.suggestion || '')}</div>
+                                </div>
+                            </div>
+                        `).join('');
+                    }
+                }
+
+            } catch (err) {
+                console.error('库存经营诊断加载失败:', err);
+                const textEl = document.getElementById('diagnosis-text');
+                if (textEl) textEl.textContent = `库存经营诊断加载失败: ${err.message}`;
+            }
+        }
+
+        // 1. 鑾峰彇搴撳瓨姒傝
+        // 1.2 PH浜у搧寮€鍙戝綍鍏ュ埌浜氶┈閫婁笂鏋惰€楁椂
+        async function updatePhLeadtime() {
+            const section = document.getElementById('leadtime-section');
+            if (currentGroupType === 'jp') {
+                if (section) section.style.display = 'none';
+                return;
+            }
+            if (phLeadtimeInFlight) return phLeadtimeInFlight;
+            const controller = new AbortController();
+            phLeadtimeAbortController = controller;
+            const request = (async () => {
+            if (section) section.style.display = '';
+            const body = document.getElementById('leadtime-detail-body');
+            const summaryEl = document.getElementById('leadtime-summary');
+            if (body) body.innerHTML = '<tr><td colspan="11" style="text-align:center; color:#9ca3af; padding:24px;">加载中...</td></tr>';
+            if (summaryEl) summaryEl.textContent = '加载中...';
+            try {
+                const res = await fetch('/api/ph-listing-leadtime' + getQueryParams(), {
+                    signal: controller.signal
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                const summary = data.summary || {};
+                const top10 = data.top10 || [];
+                const details = data.details || [];
+
+                const set = (id, value) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = value;
+                };
+                const openingCount = Number(summary.opening_count || 0);
+                const listedCount = Number(summary.listed_count || 0);
+                const unlistedCount = Number(summary.unlisted_count ?? Math.max(openingCount - listedCount, 0));
+                const saleListedCount = Number(summary.sale_listed_count || 0);
+                const shippedUnsoldCount = Number(summary.shipped_unsold_count ?? Math.max(listedCount - saleListedCount, 0));
+                const saleWithoutShipCount = Number(summary.sale_without_ship_count || 0);
+                const listedRate = Number(summary.listed_rate ?? (openingCount ? listedCount / openingCount : 0));
+                const unlistedRate = Number(summary.unlisted_rate ?? (openingCount ? unlistedCount / openingCount : 0));
+                const saleRate = Number(summary.sale_rate ?? (openingCount ? saleListedCount / openingCount : 0));
+                const fmtRate = value => `${(Number(value || 0) * 100).toFixed(1)}%`;
+                const setWidth = (id, rate) => {
+                    const el = document.getElementById(id);
+                    if (el) el.style.width = `${Math.max(0, Math.min(100, Number(rate || 0) * 100)).toFixed(1)}%`;
+                };
+                set('leadtime-opening-count', openingCount.toLocaleString());
+                set('leadtime-count', listedCount.toLocaleString());
+                set('leadtime-rate', fmtRate(listedRate));
+                set('leadtime-unlisted-count', unlistedCount.toLocaleString());
+                set('leadtime-sale-listed-count', saleListedCount.toLocaleString());
+                set('leadtime-total-days', Number(summary.total_days || 0).toLocaleString());
+                set('leadtime-unlisted-rate', fmtRate(unlistedRate));
+                set('leadtime-sale-rate', fmtRate(saleRate));
+                set('leadtime-sale-denominator', saleListedCount.toLocaleString());
+                set('leadtime-ship-denominator', listedCount.toLocaleString());
+                set('leadtime-shipped-unsold-count', shippedUnsoldCount.toLocaleString());
+                set('leadtime-sale-without-ship-count', saleWithoutShipCount.toLocaleString());
+                setWidth('leadtime-progress-listed', listedRate);
+                setWidth('leadtime-progress-unlisted', unlistedRate);
+                const saleAvgDays = summary.sale_pressure_avg_days;
+                const shipAvgDays = summary.ship_pressure_avg_days;
+                const maxDays = summary.max_days;
+                set('leadtime-avg-days', saleAvgDays == null || !Number.isFinite(Number(saleAvgDays)) ? '-' : Number(saleAvgDays).toLocaleString());
+                set('leadtime-ship-pressure-avg-days', shipAvgDays == null || !Number.isFinite(Number(shipAvgDays)) ? '-' : Number(shipAvgDays).toLocaleString());
+                set('leadtime-max-days', maxDays == null || !Number.isFinite(Number(maxDays)) ? '-' : Number(maxDays).toLocaleString());
+                if (summaryEl) {
+                    summaryEl.textContent = `近90天有效开发SKU（剔除近7天） ${openingCount.toLocaleString()} 个 · 链接上架 ${listedCount.toLocaleString()} 个 · 未发货占比 ${fmtRate(unlistedRate)} · 已售卖含积压均值 ${summary.sale_pressure_avg_days || 0} 天`;
+                }
+
+                const chartDom = document.getElementById('leadtimeTopChart');
+                if (chartDom && chartDom.offsetParent !== null) {
+                    if (!leadtimeChart) {
+                        leadtimeChart = echarts.init(chartDom);
+                        window.addEventListener('resize', () => leadtimeChart && leadtimeChart.resize());
+                    }
+                    const chartRows = [...top10].reverse();
+                    leadtimeChart.setOption({
+                        title: { text: 'TOP10最长等待/耗时产品', left: 12, top: 8, textStyle: { fontSize: 16, fontWeight: 700, color: '#1f2937' } },
+                        tooltip: {
+                            trigger: 'axis',
+                            axisPointer: { type: 'shadow' },
+                            formatter: params => {
+                                const p = params[0];
+                                const item = chartRows[p.dataIndex] || {};
+                                const status = item.link_status === 'linked' ? '链接已上架/已发货' : '链接未上架/等待中';
+                                return `<b>${item.sku || '-'}</b><br/>${item.product_name || ''}<br/>状态: ${status}<br/>耗时/等待: <b>${item.duration_days || 0}</b> 天<br/>${item.dev_time || '-'} -> ${item.listing_ship_time || item.shelf_time || '未上架'}<br/>售卖上架: ${item.sale_shelf_time || '-'}`;
+                            }
+                        },
+                        grid: { left: 120, right: 28, top: 56, bottom: 26 },
+                        xAxis: { type: 'value', name: '天', splitLine: { lineStyle: { color: BI.color('line') } } },
+                        yAxis: {
+                            type: 'category',
+                            data: chartRows.map(i => i.sku || '-'),
+                            axisLabel: { color: '#374151', fontSize: 12 }
+                        },
+                        series: [{
+                            name: '耗时/等待',
+                            type: 'bar',
+                            data: chartRows.map(i => i.duration_days || 0),
+                            itemStyle: { color: '#f97316', borderRadius: [0, 5, 5, 0] },
+                            label: { show: true, position: 'right', formatter: '{c}天', color: '#374151', fontWeight: 700 }
+                        }]
+                    }, true);
+                    leadtimeChart.resize();
+                }
+
+                const esc = (v) => String(v == null ? '' : v)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                if (!body) return;
+                if (!details.length) {
+                    body.innerHTML = '<tr><td colspan="11" style="text-align:center; color:#9ca3af; padding:24px;">暂无开品耗时/等待数据</td></tr>';
+                    return;
+                }
+                body.innerHTML = details.map(r => `
+                    <tr>
+                        <td class="leadtime-sku"><b>${esc(r.sku)}</b><div style="font-size:11px;color:#9ca3af;">${esc(r.msk || '')}</div></td>
+                        <td><div class="leadtime-name" title="${esc(r.product_name || '')}">${esc(r.product_name || '')}</div></td>
+                        <td>${esc(r.product_developer || '-')}</td>
+                        <td>${esc(r.group_name || '-')}</td>
+                        <td>${r.link_status === 'linked' ? '<span class="status-badge status-receiving">已上架</span>' : '<span class="status-badge status-shipped">未上架</span>'}</td>
+                        <td>${esc(r.shop_name || '-')}</td>
+                        <td>${esc(r.asin || '-')}</td>
+                        <td>${esc(r.dev_time || '-')}</td>
+                        <td>${esc(r.listing_ship_time || r.shelf_time || '-')}</td>
+                        <td>${esc(r.sale_shelf_time || '-')}</td>
+                        <td style="text-align:right;font-weight:800;color:#ea580c;">${Number(r.duration_days || 0).toLocaleString()}</td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+                console.error('PH浜у搧涓婃灦鑰楁椂鍔犺浇澶辫触:', err);
+                if (summaryEl) summaryEl.textContent = '加载失败';
+                if (body) body.innerHTML = `<tr><td colspan="11" style="text-align:center; color:#dc2626; padding:24px;">加载失败: ${err.message}</td></tr>`;
+            }
+            })();
+            phLeadtimeInFlight = request;
+            try {
+                return await request;
+            } finally {
+                if (phLeadtimeInFlight === request) phLeadtimeInFlight = null;
+                if (phLeadtimeAbortController === controller) phLeadtimeAbortController = null;
+            }
+        }
+
+        const profitFmt = {
+            int: n => Number(n || 0).toLocaleString(),
+            money: n => {
+                const v = Number(n || 0);
+                return (v < 0 ? '-' : '') + '¥' + Math.abs(Math.round(v)).toLocaleString();
+            },
+            money2: n => {
+                const v = Number(n || 0);
+                return (v < 0 ? '-' : '') + '¥' + Math.abs(v).toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+            },
+            esc: v => String(v == null ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+        };
+
+        function setProfitText(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = value;
+        }
+
+        function profitPerOrder(row) {
+            const sales = Number(row.total_sales || 0);
+            if (!sales) return null;
+            return Number(row.total_profit_cny || 0) / sales;
+        }
+
+        function first30LossLimit(sales) {
+            const n = Number(sales || 0);
+            if (n <= 200) return 1200;
+            if (n <= 500) return 1800;
+            return 2000;
+        }
+
+        function first30Status(row) {
+            const profit = Number(row.total_profit_cny || 0);
+            const loss = Math.max(0, -profit);
+            const limit = first30LossLimit(Number(row.total_sales || 0));
+            const exceeded = loss > limit;
+            return {
+                text: exceeded ? '超标' : '达成',
+                tone: exceeded ? 'bad' : 'ok',
+                reason: exceeded
+                    ? `总亏损${profitFmt.money(loss)} > 销量段上限${profitFmt.money(limit)}`
+                    : `总亏损${profitFmt.money(loss)}，未超过销量段上限${profitFmt.money(limit)}`
+            };
+        }
+
+        function after30LossExceeded(row) {
+            const loss = Number(row.loss_cny || 0);
+            const lossPerOrder = Number(row.loss_per_order || 0);
+            const limitLoss = Number(row.limit_loss_rate_cny || 0);
+            return lossPerOrder >= 3 || loss > limitLoss;
+        }
+
+        function after30Status(row) {
+            const lossExceeded = after30LossExceeded(row);
+            if (lossExceeded) {
+                return {
+                    text: '亏损超标',
+                    tone: 'bad',
+                    reason: row.reason || '超过30天后累计亏损标准'
+                };
+            }
+            return {
+                text: '达成',
+                tone: 'ok',
+                reason: row.reason || '30天后亏损在标准内'
+            };
+        }
+
+        function profitStatusBadge(status) {
+            const toneClass = {
+                ok: 'is-good',
+                warn: 'is-warn',
+                bad: 'is-bad'
+            };
+            return `<span title="${profitFmt.esc(status.reason)}" class="bi-status ${toneClass[status.tone] || toneClass.ok}">${status.text}</span>`;
+        }
+
+        function switchProfitPhase(phase) {
+            profitPhase = phase === 'after30' ? 'after30' : 'first30';
+            renderProfitStandardDashboard();
+        }
+
+        function renderProfitSummaryCards() {
+            const first = profitStandardData.first30 || {};
+            const firstSummary = first.display_summary || first.summary || {};
+            setProfitText('profit30-product-count', profitFmt.int(firstSummary.shop_count));
+            setProfitText('profit30-sales', profitFmt.int(firstSummary.total_sales));
+            setProfitText('profit30-balance', `${profitFmt.int(firstSummary.achieved_shop_count)} / ${profitFmt.int(firstSummary.exceeded_shop_count)}`);
+            setProfitText('profit30-range', `${firstSummary.min_window_start || firstSummary.min_shelf_date || '-'} ~ ${firstSummary.max_window_end || firstSummary.max_shelf_date || '-'}`);
+            const firstProfitEl = document.getElementById('profit30-profit');
+            if (firstProfitEl) {
+                firstProfitEl.textContent = profitFmt.money(firstSummary.total_profit_cny);
+                firstProfitEl.style.color = 'var(--bi-profit-ink)';
+            }
+
+            const after = profitStandardData.after30 || {};
+            const afterSummary = after.display_summary || after.summary || {};
+            setProfitText('profit-after30-shop-count', profitFmt.int(afterSummary.shop_count));
+            setProfitText('profit-after30-sales', profitFmt.int(afterSummary.total_sales));
+            setProfitText('profit-after30-status', `${profitFmt.int(afterSummary.achieved_shop_count)} / ${profitFmt.int(afterSummary.exceeded_shop_count)}`);
+            setProfitText('profit-after30-range', afterSummary.max_calc_end ? `满30天后累计至 ${afterSummary.max_calc_end}` : '-');
+            const afterProfitEl = document.getElementById('profit-after30-profit');
+            if (afterProfitEl) {
+                afterProfitEl.textContent = profitFmt.money(afterSummary.total_profit_cny);
+                afterProfitEl.style.color = 'var(--bi-profit-ink)';
+            }
+        }
+
+        function renderProfitStandardDashboard() {
+            const section = document.getElementById('newArrivalProfitStandardSection');
+            const scoreSection = document.getElementById('operator-scorecard-section');
+            if (currentGroupType === 'jp') {
+                if (section) section.style.display = 'none';
+                if (scoreSection) scoreSection.style.display = 'none';
+                return;
+            }
+            if (section) section.style.display = '';
+            if (scoreSection) scoreSection.style.display = '';
+
+            renderProfitSummaryCards();
+            const phase = profitPhase === 'after30' ? 'after30' : 'first30';
+            const data = profitStandardData[phase] || {};
+            const operators = data.by_operator || [];
+            const shopNamesByOperator = new Map();
+            (data.by_shop || []).forEach(row => {
+                const operator = row.operator_name || '-';
+                if (!shopNamesByOperator.has(operator)) shopNamesByOperator.set(operator, []);
+                const shopName = row.shop || row.shop_name || '';
+                if (shopName && !shopNamesByOperator.get(operator).includes(shopName)) {
+                    shopNamesByOperator.get(operator).push(shopName);
+                }
+            });
+            const siteLabelByOperator = new Map();
+            shopNamesByOperator.forEach((shops, operator) => {
+                const sites = [...new Set(shops.map(name => {
+                    const m = String(name || '').match(/-([A-Z]{2})$/);
+                    return m ? m[1] : '';
+                }).filter(Boolean))];
+                siteLabelByOperator.set(operator, sites.slice(0, 3).join('/') + (sites.length > 3 ? '+' : ''));
+            });
+            const axisName = row => {
+                const name = row.operator_name || '-';
+                const site = siteLabelByOperator.get(name);
+                return site ? `${name} ${site}` : name;
+            };
+            const isAfter = phase === 'after30';
+            const statusOf = isAfter ? after30Status : first30Status;
+            const title = isAfter ? '30天后累计' : '前30天';
+            const ruleText = isAfter ? '每单亏损<3元，且总亏损≤累计销售额5%' : '按店铺销量段限制总亏损：≤200单 ¥1,200；≤500单 ¥1,800；>500单 ¥2,000';
+            const ruleMain = isAfter ? '均单亏损 < ¥3' : '≤200 单';
+            const ruleSub = isAfter ? '且总亏损≤累计销售额 5%' : '总亏损不超 ¥1,200';
+            const ruleExtra = isAfter ? '累计' : '>500 单';
+            const ruleExtraSub = isAfter ? '按首单满30天后统计' : '最高总亏损 ¥2,000';
+            const generated = data.generated_at ? String(data.generated_at).slice(0, 19).replace('T', ' ') : '';
+
+            ['profit-phase-first30', 'profit-phase-after30'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.remove('active');
+            });
+            const activeBtn = document.getElementById(isAfter ? 'profit-phase-after30' : 'profit-phase-first30');
+            if (activeBtn) activeBtn.classList.add('active');
+            const firstCard = document.getElementById('profit-first30-card');
+            const afterCard = document.getElementById('profit-after30-card');
+            if (firstCard) {
+                firstCard.classList.toggle('active', !isAfter);
+                firstCard.style.borderColor = !isAfter ? 'var(--bi-line-strong)' : '';
+                firstCard.style.boxShadow = '';
+            }
+            if (afterCard) {
+                afterCard.classList.toggle('active', isAfter);
+                afterCard.style.borderColor = isAfter ? 'var(--bi-line-strong)' : '';
+                afterCard.style.boxShadow = '';
+            }
+
+            setProfitText('profit-active-title', title);
+            setProfitText('profit-active-rule', ruleText);
+            setProfitText('profit-active-summary', `${generated || '加载中'} · ${operators.length} 个运营 · 已排除演示人员017/演示人员036`);
+            setProfitText('profit-rule-main', ruleMain);
+            setProfitText('profit-rule-sub', ruleSub);
+            setProfitText('profit-rule-extra', ruleExtra);
+            const ruleExtraEl = document.getElementById('profit-rule-extra');
+            if (ruleExtraEl && ruleExtraEl.nextElementSibling) ruleExtraEl.nextElementSibling.textContent = ruleExtraSub;
+            setProfitText('profit-main-chart-title', isAfter ? '运营30天后累计利润排名' : '运营前30天利润排名');
+            setProfitText('profit-main-summary', operators.length ? (isAfter ? '柱=总利润（红亏损超标/绿达成）｜点=均单盈亏' : '柱=总利润（红超标/绿达成）｜点=均单盈亏') : '加载中...');
+            setProfitText('profit-main-table-title', isAfter ? '30天后运营简表' : '前30天运营简表');
+            setProfitText('profit-main-table-note', isAfter ? '累计标准' : '首30天销量段标准');
+
+            const chartDom = document.getElementById('newArrivalProfitStandardChart');
+            if (chartDom && document.getElementById('profit-ranking-details').open) {
+                if (!newArrivalProfitStandardChart) {
+                    newArrivalProfitStandardChart = echarts.init(chartDom);
+                    window.addEventListener('resize', () => newArrivalProfitStandardChart && newArrivalProfitStandardChart.resize());
+                }
+                if (!operators.length) {
+                    newArrivalProfitStandardChart.clear();
+                } else {
+                    const rows = [...operators].sort((a, b) => Number(a.total_profit_cny || 0) - Number(b.total_profit_cny || 0));
+                    const perOrderRows = rows.map(r => {
+                        const v = profitPerOrder(r);
+                        return v == null ? null : Number(v.toFixed(2));
+                    });
+                    chartDom.style.height = '520px';
+                    newArrivalProfitStandardChart.resize();
+                    const scatterSeries = {
+                        name: '点：均单盈亏',
+                        type: 'scatter',
+                        yAxisIndex: 1,
+                        data: perOrderRows,
+                        symbol: 'diamond',
+                        symbolSize: 14,
+                        itemStyle: {
+                            color: params => {
+                                const tone = statusOf(rows[params.dataIndex] || {}).tone;
+                                if (tone === 'bad') return BI.color('bad');
+                                if (tone === 'warn') return BI.color('warn');
+                                return BI.color('ink-3');
+                            },
+                            borderColor: BI.color('panel'),
+                            borderWidth: 2,
+                            shadowBlur: 5,
+                            shadowColor: BI.color('ink', 0.2)
+                        },
+                        label: {
+                            show: false
+                        }
+                    };
+                    newArrivalProfitStandardChart.setOption({
+                        color: [BI.color('ink-4'), BI.color('ink-3')],
+                        tooltip: {
+                            trigger: 'axis',
+                            axisPointer: { type: 'shadow' },
+                            formatter: params => {
+                                const p = params[0];
+                                const item = rows[p.dataIndex] || {};
+                                const status = statusOf(item);
+                                const shopNames = (shopNamesByOperator.get(item.operator_name || '-') || []).join('、');
+                                const unit = `店铺数: <b>${profitFmt.int(item.shop_count || (shopNames ? shopNames.split('、').length : 0))}</b> · 新品数: <b>${profitFmt.int(item.product_count)}</b>`;
+                                const standard = isAfter
+                                    ? `对应标准: 均单亏损 < ¥3，总亏损≤累计销售额5%`
+                                    : `对应标准: 店铺销量段总亏损上限 ${profitFmt.money(item.limit_loss_cny || first30LossLimit(item.total_sales))}`;
+                                const range = isAfter
+                                    ? `${profitFmt.esc(item.min_calc_start || '-')} ~ ${profitFmt.esc(item.max_calc_end || '-')}`
+                                    : `${profitFmt.esc(item.min_window_start || '-')} ~ ${profitFmt.esc(item.max_window_end || '-')}`;
+                                return `<b>${profitFmt.esc(item.operator_name || '-')}</b> · ${profitStatusBadge(status)}<br/>${unit}<br/>单量: <b class="bi-val-units">${profitFmt.int(item.total_sales)}</b><br/>利润: <b class="bi-val-profit">${profitFmt.money(item.total_profit_cny)}</b><br/>均单盈亏: <b>${profitPerOrder(item) == null ? '-' : profitFmt.money2(profitPerOrder(item))}</b><br/>${standard}<br/>范围: ${range}<br/>原因: ${profitFmt.esc(status.reason)}`;
+                            }
+                        },
+                        legend: {
+                            top: 0,
+                            right: 24,
+                            data: [isAfter ? '柱：累计总利润' : '柱：前30天总利润', '点：均单盈亏'],
+                            textStyle: { fontSize: 13, fontWeight: 700, color: BI.color('ink-2') },
+                            itemGap: 18
+                        },
+                        grid: { left: 82, right: 96, top: 64, bottom: 74 },
+                        xAxis: {
+                            type: 'category',
+                            data: rows.map(axisName),
+                            axisLabel: {
+                                color: BI.color('ink-3'),
+                                fontSize: 12,
+                                fontWeight: 700,
+                                interval: 0,
+                                rotate: rows.length > 8 ? 36 : 0,
+                                margin: 14
+                            },
+                            axisLine: { lineStyle: { color: BI.color('line-strong') } },
+                            axisTick: { alignWithLabel: true, lineStyle: { color: BI.color('line-strong') } }
+                        },
+                        yAxis: [
+                            {
+                                type: 'value',
+                                name: '总利润(RMB)',
+                                nameTextStyle: { color: BI.color('ink-3') },
+                                axisLabel: { formatter: value => `${Math.round(value / 1000)}k`, color: BI.color('ink-3') },
+                                splitLine: { lineStyle: { color: BI.color('line') } },
+                                axisLine: { lineStyle: { color: BI.color('line-strong') } },
+                                axisTick: { lineStyle: { color: BI.color('line-strong') } }
+                            },
+                            {
+                                type: 'value',
+                                name: '均单盈亏(RMB)',
+                                position: 'right',
+                                nameTextStyle: { fontSize: 13, fontWeight: 600, color: BI.color('ink-3') },
+                                axisLabel: { formatter: value => profitFmt.money2(value), fontSize: 12, fontWeight: 600, color: BI.color('ink-3') },
+                                axisLine: { lineStyle: { color: BI.color('line-strong') } },
+                                axisTick: { lineStyle: { color: BI.color('line-strong') } },
+                                splitLine: { show: false }
+                            }
+                        ],
+                        series: [{
+                            name: isAfter ? '柱：累计总利润' : '柱：前30天总利润',
+                            type: 'bar',
+                            yAxisIndex: 0,
+                            data: rows.map((i, idx) => ({
+                                value: Number(i.total_profit_cny || 0),
+                                label: { position: Number(i.total_profit_cny || 0) < 0 ? 'bottom' : 'top' }
+                            })),
+                            barMaxWidth: 34,
+                            itemStyle: {
+                                borderRadius: [5, 5, 0, 0],
+                                color: params => {
+                                    const tone = statusOf(rows[params.dataIndex] || {}).tone;
+                                    if (tone === 'bad') return BI.color('bad');
+                                    if (tone === 'warn') return BI.color('warn');
+                                    return BI.color('good');
+                                }
+                            },
+                            label: {
+                                show: true,
+                                formatter: p => {
+                                    const status = statusOf(rows[p.dataIndex] || {});
+                                    return `${status.text} ${profitFmt.money(p.value)}`;
+                                },
+                                color: BI.color('ink-2'),
+                                fontWeight: 800,
+                                backgroundColor: BI.color('panel'),
+                                borderColor: p => {
+                                    const tone = statusOf(rows[p.dataIndex] || {}).tone;
+                                    if (tone === 'bad') return BI.color('bad', 0.35);
+                                    if (tone === 'warn') return BI.color('warn', 0.4);
+                                    return BI.color('good', 0.35);
+                                },
+                                borderWidth: 1,
+                                borderRadius: 4,
+                                padding: [2, 5]
+                            },
+                            markLine: {
+                                symbol: 'none',
+                                silent: true,
+                                lineStyle: { color: BI.color('ink-4'), type: 'solid', width: 1 },
+                                label: { formatter: '0', color: BI.color('ink-3') },
+                                data: [{ yAxis: 0 }]
+                            }
+                        }, scatterSeries]
+                    }, true);
+                }
+            }
+
+            const head = document.getElementById('profit-main-thead');
+            if (head) {
+                head.innerHTML = isAfter ? `
+                    <tr>
+                        <th>运营</th>
+                        <th>店铺名称</th>
+                        <th style="text-align:right;">单量</th>
+                        <th style="text-align:right;">利润(RMB)</th>
+                        <th style="text-align:right;">均单盈亏</th>
+                        <th>状态</th>
+                        <th>累计计算范围</th>
+                    </tr>
+                ` : `
+                    <tr>
+                        <th>运营</th>
+                        <th style="text-align:right;">店铺数</th>
+                        <th style="text-align:right;">单量</th>
+                        <th style="text-align:right;">利润(RMB)</th>
+                        <th style="text-align:right;">均单盈亏</th>
+                        <th>状态</th>
+                        <th>店铺窗口覆盖范围</th>
+                    </tr>
+                `;
+            }
+
+            const body = document.getElementById('profit-main-body');
+            if (body) {
+                if (!operators.length) {
+                    body.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--bi-ink-4);padding:24px;">暂无数据</td></tr>';
+                } else {
+                    body.innerHTML = operators.map(r => {
+                        const profit = Number(r.total_profit_cny || 0);
+                        const status = statusOf(r);
+                        const shopNames = (shopNamesByOperator.get(r.operator_name || '-') || []).join('、');
+                        const count = isAfter ? shopNames : r.shop_count;
+                        const range = isAfter
+                            ? `${profitFmt.esc(r.min_calc_start || '-')} ~ ${profitFmt.esc(r.max_calc_end || '-')}`
+                            : `${profitFmt.esc(r.min_window_start || r.min_shelf_date || '-')} ~ ${profitFmt.esc(r.max_window_end || r.max_shelf_date || '-')}`;
+                        return `<tr>
+                            <td><b>${profitFmt.esc(r.operator_name || '-')}</b></td>
+                            <td ${isAfter ? `title="${profitFmt.esc(shopNames || '-')}"` : 'style="text-align:right;"'}>${isAfter ? profitFmt.esc(count || '-') : profitFmt.int(count)}</td>
+                            <td style="text-align:right;color:var(--bi-units-ink);">${profitFmt.int(r.total_sales)}</td>
+                            <td style="text-align:right;color:var(--bi-profit-ink);"><b>${profitFmt.money(profit)}</b></td>
+                            <td style="text-align:right;color:var(--bi-profit-ink);">${profitPerOrder(r) == null ? '-' : profitFmt.money2(profitPerOrder(r))}</td>
+                            <td>${profitStatusBadge(status)}</td>
+                            <td>${range}</td>
+                        </tr>`;
+                    }).join('');
+                }
+            }
+        }
+
+        function renderOperatorScorecard() {
+            const body = document.getElementById('operator-scorecard-body');
+            if (!body) return;
+            const operators = operatorScorecardData.operators || [];
+            const teamOrder = new Map(INVENTORY_TEAM_ORDER.map((name, idx) => [name, idx]));
+            const sortedOperators = [...operators].sort((a, b) => {
+                const ai = teamOrder.has(a.team_name) ? teamOrder.get(a.team_name) : 999;
+                const bi = teamOrder.has(b.team_name) ? teamOrder.get(b.team_name) : 999;
+                if (ai !== bi) return ai - bi;
+                if (Boolean(a.sold) !== Boolean(b.sold)) return Boolean(b.sold) - Boolean(a.sold);
+                return Number(b.profit_cny || 0) - Number(a.profit_cny || 0);
+            });
+            const fundByName = operatorScorecardData.fundByName || {};
+            const summaryEl = document.getElementById('operator-scorecard-summary');
+            if (summaryEl) {
+                const soldN = operators.filter(o => o.assessment_configured === false
+                    ? o.first_available && o.first_available <= (operatorScorecardData.as_of || '')
+                    : o.sold).length;
+                const sample = operators[0] || {};
+                const period = sample.assessment_start && sample.assessment_end
+                    ? ` · 考核口径：${sample.assessment_basis || ''}（${sample.assessment_start} 至 ${sample.assessment_end}）`
+                    : '';
+                summaryEl.textContent = operators.length ? `共 ${operators.length} 名运营 · 已开卖 ${soldN}${period}` : '';
+            }
+            const PH = '<span style="color:var(--bi-ink-4);">—</span>';
+            const dash = v => (v == null || v === '') ? PH : profitFmt.esc(v);
+            const moneyOrDash = v => v == null ? '—' : profitFmt.money(Number(v));
+            const personLabel = value => ({ '低于目标': '不达标', '达标': '达标', '可培养': '可培养', '头部': '头部' })[value] || value;
+            const personTier = value => ({ '低于目标': 'below', '达标': 'pass', '可培养': 'cultivate', '头部': 'head' })[value] || 'observe';
+            const tierTarget = (value, minimum, cultivate, head) => value === '头部' ? head : value === '可培养' ? cultivate : minimum;
+            const personTag = (prefix, value, target) => value
+                ? `<div class="score-person-label bi-personnel-tier" data-tier="${personTier(value)}" title="${profitFmt.esc(prefix)}${target == null ? '' : ` · 档位线 ${moneyOrDash(target)}`}">${profitFmt.esc(personLabel(value))}</div>`
+                : '';
+            const siteMonthRows = (r, phase) => (r.site_assessments || []).map(s => {
+                const d = s[phase] || {};
+                const value = phase === 'current' ? d.actual : d.profit;
+                const detail = phase === 'current' ? `预测 ${moneyOrDash(d.profit)}`
+                    : phase === 'next' && d.at_risk ? '需提速' : '';
+                const tag = d.status === 'ready'
+                    ? personTag(`${s.site} M${d.month || '-'}${phase === 'settled' ? '结算' : '预测'}`, d.label,
+                        tierTarget(d.label, d.minimum, d.cultivate, d.head))
+                    : `<div class="score-person-label bi-personnel-tier" data-tier="observe">${profitFmt.esc(d.reason === '尚未进入 M1' ? '考核前观察期' : d.reason || '目标待核')}</div>`;
+                return `<div class="score-site-row"><b>${profitFmt.esc(s.site)} M${d.month || '-'}</b> <span class="bi-val-profit">${moneyOrDash(value)}</span> / ${moneyOrDash(d.minimum)}${detail ? `<div class="score-subline">${detail}</div>` : ''}${tag}</div>`;
+            }).join('');
+            const legend = document.getElementById('operator-scorecard-legend');
+            if (legend) legend.innerHTML = [...new Set(sortedOperators.map(r => r.team_name || '未分组'))].map(team =>
+                `<span><i style="background:${INVENTORY_TEAM_COLORS[team] || '#6b7280'};"></i>${profitFmt.esc(team)}</span>`
+            ).join('');
+            const startupCell = r => {
+                const b = r.startup_baseline || {};
+                const rolling = b.opening_30_days || {};
+                const rollingTitle = profitFmt.esc(`开售日起第1～30天（含开售当天），与完整自然月独立统计，不改变首月排名。${rolling.start || ''} 至 ${rolling.end || ''}；数据截至 ${rolling.covered_end || '待更新'}。`);
+                const rollingText = rolling.daily_sales == null ? (rolling.status === 'not_started' ? '未开售' : '数据待核实') : `${Number(rolling.daily_sales).toFixed(1)} 单/天${rolling.status === 'in_progress' ? `（已过${rolling.days}/30天）` : ''}`;
+                const comparison = `<div class="score-subline" title="${rollingTitle}">开售1～30天：${rollingText}</div>`;
+                const labels = {not_started:'未开售', observing:'起步观察中', unavailable:'数据待核实', met:'首月达标', below:'首月未达标', on_track:'当前达线', in_progress:'暂未达线'};
+                const period = b.start ? `考核月份：${b.start.slice(0, 7)}；` : '';
+                const explanation = profitFmt.esc(`${period}开售后的首个完整自然月，日均20单。1日开售计当月，其余计次月；月中仅显示进度，月结后判定。`);
+                if (b.daily_sales == null) return `<span title="${explanation}">${labels[b.status] || '数据待更新'}</span>${comparison}`;
+                const peers = b.rank != null ? `首月排名 ${b.rank}/${b.peers} · 中位 ${Number(b.median).toFixed(1)}` : '首月未结束，暂不排名';
+                return `<div title="${explanation}"><b><span class="bi-val-units">${Number(b.daily_sales).toFixed(1)}</span> / 20 单</b><div class="score-subline${b.status === 'met' ? ' is-met' : ''}">${labels[b.status]} · ${(Number(b.attainment) * 100).toFixed(0)}%</div><div class="score-subline">${peers}</div></div>${comparison}`;
+            };
+            const hiddenFirstSaleOperators = new Set(['演示人员017', '演示人员036']);
+            const toneStyle = {
+                ok:    'is-good',
+                warn:  'is-warn',
+                bad:   'is-bad',
+                muted: ''
+            };
+            const badge = (label, tone) => label
+                ? `<span class="bi-status ${toneStyle[tone] || toneStyle.muted}">${profitFmt.esc(label)}</span>`
+                : PH;
+            if (!operators.length) {
+                body.innerHTML = '<tr><td colspan="12" style="text-align:center;color:var(--bi-ink-4);padding:24px;">暂无数据</td></tr>';
+                return;
+            }
+            body.innerHTML = sortedOperators.map(r => {
+                const profit = Number(r.profit_cny || 0);
+                const teamName = String(r.team_name || '').trim();
+                const teamColor = INVENTORY_TEAM_COLORS[teamName] || '#6b7280';
+                const fund = fundByName[r.operator_name] || null;
+                const occVal = fund ? Number(fund.adjusted_net_amount ?? fund.net_amount ?? 0) : null;
+                if (r.assessment_configured === false) {
+                    const dailySales = (r.startup_baseline || {}).daily_sales;
+                    const matureLinks = Number(r.mature_active_listing_count || 0);
+                    const forecastTitle = r.forecast_expected == null ? ''
+                        : `本月预测 ${moneyOrDash(r.forecast_expected)}；仅展示，不设考核标准`;
+                    return `<tr style="--operator-team-color:${teamColor};">
+                        <td class="operator-name-cell" title="团队：${profitFmt.esc(teamName || '未分组')}"><b>${profitFmt.esc(r.operator_name || '-')}</b>${r.sites?.length ? `<div class="score-subline">${r.sites.map(s => profitFmt.esc(s)).join(' · ')}</div>` : ''}</td>
+                        <td class="operator-date-cell">${dash(r.first_available)}</td>
+                        <td style="text-align:right;">${r.month_age == null ? PH : Number(r.month_age).toFixed(1)}</td>
+                        <td style="text-align:right;"><b class="bi-val-units">${r.sales_30d_daily == null ? '—' : Number(r.sales_30d_daily).toFixed(1)}</b></td>
+                        <td style="text-align:right;">${dailySales == null ? PH : `${Number(dailySales).toFixed(1)} 单/天`}</td>
+                        <td style="text-align:center;">${matureLinks && r.mature_sales_density != null ? `${Number(r.mature_sales_density).toFixed(1)}%` : PH}</td>
+                        <td style="text-align:right;"><b class="bi-val-profit">${moneyOrDash(r.profit_cny)}</b></td>
+                        <td style="text-align:right;" title="${profitFmt.esc(forecastTitle)}"><b class="bi-val-profit">${moneyOrDash(r.mtd_profit_cny)}</b></td>
+                        <td style="text-align:right;"><b class="bi-val-profit">${moneyOrDash(r.next_projected_profit)}</b></td>
+                        <td style="text-align:right;">${occVal == null ? PH : `<b>${profitFmt.money(occVal)}</b>`}</td>
+                        <td>${badge('仅展示', 'muted')}</td>
+                        <td class="operator-action-cell">不设考核标准</td>
+                    </tr>`;
+                }
+                const fundLimit = fund ? Number(fund.recommended_limit ?? 180000) : null;
+                const fundRate = occVal == null ? null : (fundLimit > 0 ? occVal / fundLimit : (occVal > 0 ? Infinity : 0));
+                const fundRateLabel = fundRate == null ? '-' : (Number.isFinite(fundRate) ? `${(fundRate * 100).toFixed(1)}%` : '∞');
+                const completion = r.profit_completion_rate == null ? null : Number(r.profit_completion_rate);
+                let policyStatus = r.policy_status || r.tier || '—';
+                let policyTone = r.policy_tone || r.tier_tone || 'muted';
+                let policyAction = r.policy_action || '观察';
+                if (fundRate != null && fundRate >= 1 && policyStatus !== '淘汰') {
+                    const started = r.fund_over_limit_since || null;
+                    if (completion != null && completion >= 1.5) {
+                        const elapsed = started ? Math.max(1, Number(r.fund_over_limit_days || 1)) : null;
+                        const remaining = elapsed == null ? null : Math.max(15 - elapsed + 1, 0);
+                        if (remaining > 0) {
+                            policyStatus = '资金宽限';
+                            policyTone = 'warn';
+                            policyAction = `利润达成≥150%；本轮自${started}起，剩${remaining}天释放至95%以下`;
+                        } else if (remaining === 0) {
+                            policyStatus = '宽限到期';
+                            policyTone = 'bad';
+                            policyAction = `15天宽限已到期（始于${started}）；停止采购并立即释放至95%以下`;
+                        } else {
+                            policyStatus = '资金宽限·待起算';
+                            policyTone = 'warn';
+                            policyAction = '尚无资金日快照；从首个有效快照日起计15天，不追溯伪造日期';
+                        }
+                    } else {
+                        policyStatus = '资金超额';
+                        policyTone = 'bad';
+                        const elapsed = started ? Math.max(1, Number(r.fund_over_limit_days || 1)) : null;
+                        const remaining = elapsed == null ? null : Math.max(30 - elapsed + 1, 0);
+                        policyAction = remaining == null
+                            ? '停止采购；尚无资金日快照，从首个有效快照日起计30天'
+                            : remaining > 0
+                                ? `停止采购；本轮自${started}起，剩${remaining}天释放至95%以下`
+                                : `30天释放期已到期（始于${started}）；立即处理`;
+                    }
+                }
+                if (r.density_exemption) policyAction += `；${profitFmt.esc(r.density_exemption)}`;
+                if (r.density_warning) policyAction += `；${profitFmt.esc(r.density_warning)}`;
+                if (r.exam_exemption) policyAction += `；${r.exam_exemption}`;
+                const firstAvailable = hiddenFirstSaleOperators.has(String(r.operator_name || '').trim())
+                    ? PH
+                    : dash(r.first_available);
+                const matureLinks = Number(r.mature_active_listing_count || 0);
+                const matureSales7d = Number(r.mature_sales_7d || 0);
+                const matureDensity = Number(r.mature_sales_density || 0);
+                const densityColor = !matureLinks ? 'var(--bi-ink-4)'
+                    : matureDensity >= 40 ? 'var(--bi-good-ink)'
+                    : matureDensity >= 25 ? 'var(--bi-info-ink)'
+                    : matureDensity >= 10 ? 'var(--bi-warn-ink)'
+                    : 'var(--bi-bad-ink)';
+                const lwd = r.last_week_density;
+                const lwStr = (lwd && Object.keys(lwd).length)
+                    ? `\n上周(${r.last_week_end || ''})分站密度：` + Object.keys(lwd).map(s => `${s} ${Number(lwd[s]).toFixed(1)}%`).join(' · ')
+                    : '';
+                const densityTitle = (matureLinks
+                    ? `开售满14天在售链接 ${profitFmt.int(matureLinks)}；近7天销量 ${profitFmt.int(matureSales7d)}；密度=(近7天销量/7)/成熟链接数`
+                    : '暂无开售满14天且可售的链接') + lwStr;
+                // 当月预测 / 下月预警：与左侧「上月」列是不同时间基准，颜色按可达性分档。
+                const verdictColor = {
+                    '已达标': 'var(--bi-good-ink)', '冲刺可达': 'var(--bi-info-ink)', '需大幅提速': 'var(--bi-warn-ink)', '基本无望': 'var(--bi-bad-ink)'
+                }[r.forecast_verdict] || 'var(--bi-ink-4)';
+                const forecastTitle = r.site_assessments?.length
+                    ? 'AU/UK 分站预测：各站本月利润÷已过日历天数×1.10×剩余天数，加上各站已实现利润'
+                    : r.forecast_verdict == null
+                    ? (r.current_target_status === '待核' ? `目标待核：${r.current_target_reason || '核对店铺月龄'}` : '观察期 / 未开卖：当月不做利润判定')
+                    : `当月(M${r.assess_month})目标 ${profitFmt.money(Number(r.current_target_low || 0))}\n`
+                      + `当月至今 ${profitFmt.money(Number(r.mtd_profit_cny || 0))}，本月日均 ${profitFmt.int(Number(r.mtd_profit_cny || 0) / Math.max(Number((r.score_data_as_of || '').slice(8, 10)) || 1, 1))}\n`
+                      + `保底(按当月均速平推) ${profitFmt.money(Number(r.forecast_floor || 0))}\n`
+                      + `预测(剩余天数日均增长10%) ${profitFmt.money(Number(r.forecast_expected || 0))}`;
+                const nextTitle = r.site_assessments?.length
+                    ? 'AU/UK 分站预测：各站本月利润÷已过日历天数×1.10×下月天数'
+                    : r.next_target_low == null
+                    ? '下月尚无利润目标'
+                    : `下月(M${r.next_assess_month})目标 ${profitFmt.money(Number(r.next_target_low))}\n`
+                      + `需日均 ${profitFmt.int(r.next_required_daily || 0)}；预测按本月日均×1.10×下月天数：${profitFmt.money(Number(r.next_projected_profit || 0))}\n`
+                      + (r.next_outlook_status === 'watch' ? '预计达到目标90%以上，保持关注' : r.next_at_risk ? '预测够不到下月目标' : '预测可以达到下月目标');
+                const nextTone = r.next_outlook_status === 'watch' ? 'var(--bi-warn-ink)' : r.next_at_risk ? 'var(--bi-bad-ink)' : 'var(--bi-good-ink)';
+                const settledMonth = /^\d{4}-\d{2}/.test(r.assessment_end || '')
+                    ? `${Number(r.assessment_end.slice(5, 7))}月` : '上月';
+                const nextLabel = r.next_outlook_status === 'reachable'
+                    ? '预测可达'
+                    : r.next_outlook_status === 'watch'
+                        ? '关注'
+                        : r.next_pace_lift == null
+                            ? '—'
+                            : `${r.next_pace_lift >= 0 ? '+' : ''}${(r.next_pace_lift * 100).toFixed(0)}%`;
+                return `<tr style="--operator-team-color:${teamColor};">
+                    <td class="operator-name-cell" title="团队：${profitFmt.esc(teamName || '未分组')}"><b>${profitFmt.esc(r.operator_name || '-')}</b>${(r.sites && r.sites.length) ? `<div style="font-size:14px;color:var(--bi-ink-4);margin-top:2px;">${r.sites.map(s => profitFmt.esc(s)).join(' · ')}</div>` : ''}</td>
+                    <td class="operator-date-cell">${firstAvailable}</td>
+                    <td style="text-align:right;">${r.month_age == null ? PH : Number(r.month_age).toFixed(1)}</td>
+                    <td style="text-align:right;"><b class="bi-val-units">${Number(r.sales_30d_daily || 0).toFixed(1)}</b></td>
+                    <td style="text-align:right;">${startupCell(r)}</td>
+                    <td style="text-align:center;" title="${densityTitle}">
+                        <b style="color:${densityColor};">${matureLinks ? `${matureDensity.toFixed(1)}%` : '-'}</b>
+                        <div style="font-size:13.5px;color:var(--bi-ink-3);white-space:nowrap;">${matureLinks ? `${profitFmt.int(matureSales7d)} / ${profitFmt.int(matureLinks)}` : ''}</div>
+                    </td>
+                    <td style="text-align:right;" title="${profitFmt.esc((r.target_shops || []).map(s => `${s.shop} ${s.site} · 首次可售 ${s.first_available || '待核'}`).join('\n'))}">${r.site_assessments?.length ? siteMonthRows(r, 'settled') : `<b class="bi-val-profit">${moneyOrDash(r.profit_cny)}</b> / ${moneyOrDash(r.target_low == null ? null : r.target_standard === '2026-10' ? r.target_low : Math.max(0, Number(r.target_low)))}<div class="score-subline">${r.target_status === '待核' ? profitFmt.esc(r.target_reason || '目标待核') : completion == null ? profitFmt.esc(r.target_label || '暂无目标') : `达成 ${(completion * 100).toFixed(1)}%`}${r.target_cultivate == null ? '' : ` · 可培养 ${moneyOrDash(r.target_cultivate)}`}${r.target_high == null ? '' : ` · ${r.target_standard === '2026-10' ? '头部' : '上限'} ${moneyOrDash(r.target_high)}`}</div>${r.target_status === '待核' ? '<div class="score-person-label bi-personnel-tier" data-tier="observe">待核</div>' : personTag(`${settledMonth}结算标签`, r.performance_label, tierTarget(r.performance_label, r.target_standard === '2026-10' ? r.target_low : Math.max(0, Number(r.target_low)), r.target_cultivate, r.target_standard === '2026-10' ? r.target_high : null))}`}</td>
+                    <td style="text-align:right;" title="${forecastTitle}">${r.site_assessments?.length ? siteMonthRows(r, 'current') : `<b class="bi-val-profit">${moneyOrDash(r.mtd_profit_cny)}</b> / ${moneyOrDash(r.current_target_low)}<div class="score-subline" style="color:${verdictColor};">${r.current_target_status === '待核' ? '目标待核' : r.current_target_status === 'legacy' ? profitFmt.esc(r.forecast_verdict || '观察中') : r.forecast_verdict === '已达标' ? '月内已过线 · 待月结' : profitFmt.esc(r.forecast_verdict || '观察中')}</div>${r.current_target_status === '待核' ? '<div class="score-person-label bi-personnel-tier" data-tier="observe">待核</div>' : personTag('预测标签', r.current_forecast_label, tierTarget(r.current_forecast_label, r.current_target_low, r.current_target_cultivate, r.current_target_head))}`}</td>
+                    <td style="text-align:right;" title="${nextTitle}">${r.site_assessments?.length ? siteMonthRows(r, 'next') : `<b class="bi-val-profit">${moneyOrDash(r.next_projected_profit)}</b> / ${moneyOrDash(r.next_target_low)}<div class="score-subline" style="color:${nextTone};">${r.next_target_low == null ? '暂无目标' : `${r.next_at_risk ? '需提速 ' : ''}${nextLabel}`}</div>${r.next_target_status === '待核' ? '<div class="score-person-label bi-personnel-tier" data-tier="observe">待核</div>' : r.next_target_low != null && !r.next_forecast_label ? '<div class="score-person-label bi-personnel-tier" data-tier="observe">待观察</div>' : personTag('预测标签', r.next_forecast_label, tierTarget(r.next_forecast_label, r.next_target_low, r.next_target_cultivate, r.next_target_head))}`}</td>
+                    <td style="text-align:right;" title="${fund && fund.limit_note ? profitFmt.esc(fund.limit_note) : '固定额度'}">${occVal == null ? PH : `<b>${profitFmt.money(occVal)}</b><div style="font-size:13.5px;color:var(--bi-ink-3);white-space:nowrap;">/ ${profitFmt.money(fundLimit)} · ${fundRateLabel}</div>`}</td>
+                    <td${r.eliminate_reason ? ` title="淘汰原因：${profitFmt.esc(r.eliminate_reason)}"` : ''}>${badge(policyStatus, policyTone)}</td>
+                    <td class="operator-action-cell" style="font-size:14px;color:${policyTone === 'bad' ? 'var(--bi-bad-ink)' : 'var(--bi-ink-2)'};">${profitFmt.esc(policyAction)}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        let operatorScorecardRequest = 0;
+        async function updateOperatorScorecard() {
+            const requestId = ++operatorScorecardRequest;
+            try {
+                const auth = { 'Authorization': 'Bearer ' + AUTH.getToken() };
+                const [scRes, foRes] = await Promise.all([
+                    fetch('/api/operator-scorecard', { headers: auth }),
+                    fetch('/api/fund-occupation?group_type=ph', { headers: auth })
+                ]);
+                if (!scRes.ok) throw new Error('HTTP ' + scRes.status);
+                const sc = await scRes.json();
+                const fundByName = {};
+                if (foRes.ok) {
+                    const foData = await foRes.json();
+                    (Array.isArray(foData) ? foData : []).forEach(row => {
+                        if (row && row.name) {
+                            fundByName[row.name] = row;
+                        }
+                    });
+                }
+                if (requestId !== operatorScorecardRequest) return;
+                operatorScorecardData = { operators: sc.operators || [], fundByName, as_of: sc.as_of };
+                renderOperatorScorecard();
+                // Historical first-month reads must not delay the existing table.
+                fetch('/api/operator-scorecard/startup-baseline', { headers: auth })
+                    .then(async response => {
+                        if (!response.ok) throw new Error('baseline unavailable');
+                        return response.json();
+                    }).then(data => {
+                        if (requestId !== operatorScorecardRequest) return;
+                        const baselines = new Map((data.operators || []).map(row => [row.operator_name, row.startup_baseline]));
+                        operatorScorecardData.operators.forEach(row => { row.startup_baseline = baselines.get(row.operator_name) || { status:'unavailable' }; });
+                        renderOperatorScorecard();
+                    }).catch(() => {
+                        if (requestId !== operatorScorecardRequest) return;
+                        operatorScorecardData.operators.forEach(row => { row.startup_baseline = { status:'unavailable' }; });
+                        renderOperatorScorecard();
+                    });
+            } catch (err) {
+                if (requestId !== operatorScorecardRequest) return;
+                console.error('铺货人员考核加载失败:', err);
+                const body = document.getElementById('operator-scorecard-body');
+                if (body) body.innerHTML = `<tr><td colspan="12" style="text-align:center;color:var(--bi-bad-ink);padding:24px;">加载失败: ${profitFmt.esc(err.message)}</td></tr>`;
+            }
+        }
+
+        async function updateNewArrival30dProfit() {
+            try {
+                const res = await fetch('/api/new-arrival-30d-profit' + getQueryParams(), {
+                    headers: { 'Authorization': 'Bearer ' + AUTH.getToken() }
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                profitStandardData.first30 = await res.json();
+                renderProfitStandardDashboard();
+            } catch (err) {
+                console.error('新品30天盈亏加载失败:', err);
+                const summaryEl = document.getElementById('profit-active-summary');
+                if (summaryEl && profitPhase === 'first30') summaryEl.textContent = `加载失败: ${err.message}`;
+            }
+        }
+
+        async function updateNewArrivalAfter30Profit() {
+            try {
+                const res = await fetch('/api/new-arrival-after30-profit' + getQueryParams(), {
+                    headers: { 'Authorization': 'Bearer ' + AUTH.getToken() }
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                profitStandardData.after30 = await res.json();
+                renderProfitStandardDashboard();
+            } catch (err) {
+                console.error('30天后累计盈亏加载失败:', err);
+                const summaryEl = document.getElementById('profit-active-summary');
+                if (summaryEl && profitPhase === 'after30') summaryEl.textContent = `加载失败: ${err.message}`;
+            }
+        }
+
+        // 2. FBA鐘舵€佸浘琛?
+        async function updateFBAStatusChart() {
+            try {
+                const res = await fetch('/api/fba-status' + getQueryParams());
+                const data = await res.json();
+                
+                const chartDom = document.getElementById('fbaStatusChart');
+                if (!fbaChart) {
+                    fbaChart = echarts.init(chartDom);
+                    window.addEventListener('resize', () => fbaChart.resize());
+                }
+
+                // API returns inventory status buckets: [{ name: 'FBA可售', value: 10 }, ...]
+                const names = data.map(i => i.name);
+                const values = data.map(i => i.value);
+
+                const option = {
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'shadow' }
+                    },
+                    legend: {
+                        data: ['库存不足', '健康区间', '库存积压'],
+                        top: 30,
+                        itemWidth: 20,
+                        itemHeight: 14,
+                        textStyle: { fontSize: 14 }
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '3%',
+                        top: 80,
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: names,
+                        axisLabel: { rotate: 30, interval: 0, fontSize: 12 }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        name: '库存数量'
+                    },
+                    series: [
+                        {
+                            name: '数量',
+                            type: 'bar',
+                            data: values,
+                            itemStyle: {
+                                color: function(params) {
+                                    const status = params.name.toUpperCase();
+                                    if (status === 'WORKING') return '#3b82f6';
+                                    if (status === 'SHIPPED') return '#f59e0b';
+                                    if (status === 'RECEIVING') return '#10b981';
+                                    if (status === 'CLOSED') return '#9ca3af';
+                                    if (status === 'DELETED') return '#ef4444';
+                                    return '#6366f1';
+                                }
+                            },
+                            label: { show: true, position: 'top' }
+                        }
+                    ]
+                };
+
+                fbaChart.setOption(option);
+            } catch (err) {
+                console.error('FBA鐘舵€佸浘琛ㄥけ璐?', err);
+            }
+        }
+
+        // 3. 鏂板搧鍒楄〃
+        let scrollTimer = null;
+        function changeNewProductsPage(delta) {
+            newProductsPage = Math.max(1, newProductsPage + delta);
+            updateNewProductsList();
+        }
+        function setNewProductsPageSize(v) {
+            const n = Math.max(1, Math.min(parseInt(v, 10) || 10, 200));
+            newProductsPageSize = n;
+            newProductsPage = 1;
+            updateNewProductsList();
+        }
+        function renderBidRiskBadge(risk) {
+            if (!risk || !risk.business_tier) return '';
+            const tier = String(risk.business_tier);
+            const colors = {
+                '高竞价': ['#fef2f2', '#b91c1c'],
+                '正常竞价': ['#eff6ff', '#1d4ed8'],
+                '偏低竞价': ['#ecfdf5', '#047857']
+            };
+            const c = colors[tier] || ['#f3f4f6', '#374151'];
+            const ratio = risk.cpc_price_ratio == null ? '' : ` · CPC/售价 ${(Number(risk.cpc_price_ratio) * 100).toFixed(2)}%`;
+            return `<span title="近30天实际投放${ratio}" style="display:inline-block; margin-top:4px; padding:1px 5px; border-radius:4px; font-size:11px; background:${c[0]}; color:${c[1]};">${tier}</span>`;
+        }
+        async function updateNewProductsList() {
+            const tbody = document.getElementById('new-products-body');
+            const pageInfo = document.getElementById('new-products-pageinfo');
+            const prevBtn = document.getElementById('new-products-prev');
+            const nextBtn = document.getElementById('new-products-next');
+            const scrollContainer = document.getElementById('new-products-scroll');
+
+            try {
+                // 鍔犺浇涓姸鎬?
+                if (prevBtn) prevBtn.disabled = true;
+                if (nextBtn) nextBtn.disabled = true;
+                if (pageInfo) pageInfo.textContent = '加载中...';
+
+                const params = new URLSearchParams(getQueryParams().replace(/^\?/, ''));
+                params.append('page', String(newProductsPage));
+                params.append('page_size', String(newProductsPageSize));
+                const res = await fetch('/api/new-arrival-monitoring-today?' + params.toString());
+                const payload = await res.json();
+                await preloadProductImages((payload?.data || []).map(item => item.image_url), AUTH.fetch.bind(AUTH));
+                const data = payload?.data || [];
+                
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #9ca3af; padding: 20px;">暂无新品数据</td></tr>';
+                    if (pageInfo) pageInfo.textContent = '';
+                    return;
+                }
+                
+                const total = parseInt(payload?.total) || 0;
+                const page = parseInt(payload?.page) || newProductsPage;
+                const pageSize = parseInt(payload?.page_size) || newProductsPageSize;
+                const totalPages = Math.max(1, Math.ceil(total / pageSize));
+                newProductsPage = Math.min(Math.max(1, page), totalPages);
+                
+                if (pageInfo) pageInfo.textContent = `${payload?.date || '今天'} 上架：${total} 条 · 第 ${newProductsPage}/${totalPages} 页`;
+                if (prevBtn) prevBtn.disabled = newProductsPage <= 1;
+                if (nextBtn) nextBtn.disabled = newProductsPage >= totalPages;
+
+                tbody.innerHTML = data.map(item => {
+                    // Listing Time calculation
+                    // Format listing_time is YYYY-MM-DD
+                    // shelf_time is YYYY-MM-DD
+                    
+                    let shelfInfo = '<span class="text-xs text-gray-400">未上架</span>';
+                    if (item.shelf_time) {
+                        shelfInfo = `<div class="text-green-600 font-bold">${item.shelf_time}</div>`;
+                    }
+
+                    return `
+                    <tr>
+                        <td class="col-img">
+                            ${item.image_url ? `<img src="${localProductImage(item.image_url, true)}" class="product-img" alt="Product Image" loading="lazy">` : `<div class="product-img" style="background-color: #f3f4f6; display:flex; align-items:center; justify-content:center; font-size: 10px; color: #9ca3af;">No Img</div>`}
+                        </td>
+                        <td class="col-sku">
+                            <div class="font-bold text-xs" title="${item.sku}">${item.sku || '-'}</div>
+                            <div class="text-xs text-gray-500" title="${item.asin}">${item.asin || '-'}</div>
+                            <div class="text-xs text-gray-400" title="${item.msk}">${item.msk || '-'}</div>
+                        </td>
+                        <td class="col-name">
+                            <div class="truncate text-xs" title="${item.product_name}">${item.product_name || '未命名'}</div>
+                            ${renderBidRiskBadge(item.bid_risk)}
+                        </td>
+                        <td class="col-time">
+                            <div class="text-xs">鍒涘缓: ${item.listing_time}</div>
+                            <div class="text-xs">上架时间: ${item.shelf_time || '-'}</div>
+                            <div class="text-xs text-gray-400">最新到货: ${item.arrival_time || '-'}</div>
+                        </td>
+                        <td class="col-inv font-bold text-green-600">${item.fulfillable || 0}</td>
+                        <td class="col-inbound font-bold text-orange-500">${item.inbound || 0}</td>
+                        <td class="col-sales">
+                            <div class="text-xs" style="display:grid; grid-template-columns: 1fr 1fr; gap: 4px;">
+                                <span title="上架后7天内，截至 ${item.shelf_dates?.d7 || '-'}">+7天 <b style="color:#2563eb; cursor:help">${item.sales_7d || 0}</b></span>
+                                <span title="上架后14天内，截至 ${item.shelf_dates?.d14 || '-'}">+14天 <b style="color:#2563eb; cursor:help">${item.sales_14d || 0}</b></span>
+                                <span title="上架后21天内，截至 ${item.shelf_dates?.d21 || '-'}">+21天 <b style="color:#2563eb; cursor:help">${item.sales_21d || 0}</b></span>
+                                <span title="上架后30天内，截至 ${item.shelf_dates?.d30 || '-'}">+30天 <b style="color:#2563eb; cursor:help">${item.sales_30d || 0}</b></span>
+                            </div>
+                        </td>
+                        <td class="col-person">
+                            <div class="text-xs font-bold">${item.shop_name || '-'}</div>
+                            <div class="text-xs text-gray-500">${item.person_in_charge || '-'}</div>
+                        </td>
+                        <td class="col-group">
+                            <div class="status-badge" style="background-color: #e0e7ff; color: #4338ca;">${item.group_name || '-'}</div>
+                        </td>
+                    </tr>
+                `}).join('');
+                
+                // 婊氬姩鍥為《閮?
+                if (scrollContainer) scrollContainer.scrollTop = 0;
+            } catch (err) {
+                console.error('鑾峰彇鏂板搧鍒楄〃澶辫触:', err);
+                const tbody = document.getElementById('new-products-body');
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: red; padding: 20px;">加载失败</td></tr>';
+            }
+        }
+
+        // 4. 鏂板搧搴撳瓨鍋ュ悍搴﹀浘琛?
+        async function updateHealthChart() {
+            try {
+                const res = await fetch('/api/new-product-health' + getQueryParams());
+                const data = await res.json();
+                
+                const chartDom = document.getElementById('healthChart');
+                if (!healthChart) {
+                    healthChart = echarts.init(chartDom);
+                    window.addEventListener('resize', () => healthChart.resize());
+                }
+
+                // Data: [{name: 'Category', value: 58.76}, ...]
+                const names = data.map(i => i.name);
+                const values = data.map(i => i.value);
+                const invValues = data.map(i => parseInt(i.inventory) || 0);
+
+                // 瀹氫箟闃堝€?
+                let thresholdMin = 45;
+                let thresholdMax = 120;
+                // 濡傛灉鏄摵璐фā寮忥紝浣跨敤涓嶅悓鐨勯槇鍊?
+                if (currentGroupType === 'ph') {
+                    thresholdMin = 15;
+                    thresholdMax = 90;
+                }
+
+                // 璁＄畻绾靛悜鑳屾櫙鍖洪棿 (鍩轰簬X杞?
+                // 假设数据已经按 value 排序（后端已完成 sort ascending）
+                // 鎵惧埌鍒嗙晫鐐圭储寮?
+                const insufficientEnd = data.findIndex(d => d.value >= thresholdMin);
+                const healthyEnd = data.findIndex(d => d.value > thresholdMax);
+                
+                const markAreaData = [];
+                
+                // 1. 搴撳瓨涓嶈冻鍖洪棿 [0, insufficientEnd - 1]
+                if (insufficientEnd !== 0) {
+                    const end = (insufficientEnd === -1 ? data.length : insufficientEnd) - 1;
+                    if (end >= 0) {
+                        markAreaData.push([
+                            { xAxis: 0, itemStyle: { color: 'rgba(59, 130, 246, 0.1)' } },
+                            { xAxis: end }
+                        ]);
+                    }
+                }
+                
+                // 2. 鍋ュ悍鍖洪棿 [insufficientEnd, healthyEnd - 1]
+                if (insufficientEnd !== -1) {
+                    const start = insufficientEnd;
+                    const end = (healthyEnd === -1 ? data.length : healthyEnd) - 1;
+                    if (end >= start) {
+                        markAreaData.push([
+                            { xAxis: start, itemStyle: { color: 'rgba(34, 197, 94, 0.1)' } },
+                            { xAxis: end }
+                        ]);
+                    }
+                }
+                
+                // 3. 搴撳瓨绉帇鍖洪棿 [healthyEnd, length - 1]
+                if (healthyEnd !== -1) {
+                    markAreaData.push([
+                        { xAxis: healthyEnd, itemStyle: { color: 'rgba(239, 68, 68, 0.1)' } },
+                        { xAxis: data.length - 1 }
+                    ]);
+                }
+
+                const option = {
+                    title: {
+                        text: '新品库存健康度分析',
+                        left: 'center',
+                        textStyle: { fontSize: 24, fontWeight: 'bold' }
+                    },
+                    tooltip: {
+                        trigger: 'axis',
+                        textStyle: { fontSize: 14 },
+                        formatter: function(params) {
+                            const item = params.find(p => p.seriesName === '可售天数');
+                            if (!item) return '';
+                            // Find the original data item
+                            const rawData = data.find(d => d.name === item.name);
+                            if (!rawData) return `${item.name}: ${item.value} 天`;
+                            
+                            return `
+                                <div style="font-size:14px; line-height:1.5;">
+                                    <b>${item.name}</b><br/>
+                                    可售天数: ${item.value} 天<br/>
+                                    总库存: ${rawData.inventory} 件<br/>
+                                    7天销量: ${rawData.sales_7d} 件
+                                </div>
+                            `;
+                        }
+                    },
+                    legend: {
+                        data: ['库存不足', '健康区间', '库存积压', '总库存'],
+                        top: 40,
+                        itemWidth: 20,
+                        itemHeight: 14,
+                        textStyle: { fontSize: 14 }
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '3%',
+                        top: 80,
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: names,
+                        axisLabel: { rotate: 30, interval: 0, fontSize: 14, fontWeight: 'bold' }
+                    },
+                    yAxis: [
+                        {
+                            type: 'value',
+                            name: '可售天数',
+                            nameTextStyle: { fontSize: 14, fontWeight: 'bold' },
+                            axisLabel: { fontSize: 14 }
+                        },
+                        {
+                            type: 'value',
+                            name: '总库存(件)',
+                            position: 'right',
+                            nameTextStyle: { fontSize: 14, fontWeight: 'bold' },
+                            axisLabel: { fontSize: 14 }
+                        }
+                    ],
+                    series: [
+                        {
+                            name: '库存不足',
+                            type: 'scatter',
+                            data: [],
+                            symbol: 'rect',
+                            symbolSize: [14, 14],
+                            itemStyle: { color: '#3b82f6' }
+                        },
+                        {
+                            name: '健康区间',
+                            type: 'scatter',
+                            data: [],
+                            symbol: 'rect',
+                            symbolSize: [14, 14],
+                            itemStyle: { color: '#22c55e' }
+                        },
+                        {
+                            name: '库存积压',
+                            type: 'scatter',
+                            data: [],
+                            symbol: 'rect',
+                            symbolSize: [14, 14],
+                            itemStyle: { color: '#ef4444' }
+                        },
+                        {
+                            name: '可售天数',
+                            type: 'bar',
+                            data: values,
+                            itemStyle: {
+                                color: function(params) {
+                                    const val = params.value;
+                                    // 鍔ㄦ€佸垽鏂槇鍊?
+                                    let tMin = 45, tMax = 120;
+                                    if (currentGroupType === 'ph') {
+                                        tMin = 15; tMax = 90;
+                                    }
+                                    if (val < tMin) return '#3b82f6'; // Blue for Insufficient
+                                    if (val > tMax) return '#ef4444'; // Red for Overstock
+                                    return '#22c55e'; // Green for Healthy
+                                }
+                            },
+                            label: {
+                                show: true,
+                                position: 'top',
+                                formatter: function(params) {
+                                    return `${params.value}`;
+                                },
+                                fontSize: 14,
+                                fontWeight: 'bold'
+                            },
+                            markArea: {
+                                silent: true,
+                                data: markAreaData
+                            },
+                            barMaxWidth: 50
+                        },
+                        {
+                            name: '总库存',
+                            type: 'line',
+                            yAxisIndex: 1,
+                            data: invValues,
+                            symbol: 'circle',
+                            symbolSize: 8,
+                            smooth: true,
+                            itemStyle: { color: '#6366f1' },
+                            lineStyle: { width: 2, color: '#6366f1' },
+                            label: {
+                                show: true,
+                                position: 'top',
+                                formatter: function(params) {
+                                    return `${params.value}`;
+                                },
+                                fontSize: 12,
+                                fontWeight: 'bold'
+                            }
+                        }
+                    ]
+                };
+
+                healthChart.setOption(option);
+                healthChart.off('click');
+                healthChart.on('click', (p) => showHealthDetailByCategory(p?.name));
+            } catch (err) {
+                console.error('鍋ュ悍搴﹀浘琛ㄥけ璐?', err);
+            }
+        }
+
+        function hideHealthDetail() {
+            const card = document.getElementById('healthDetailCard');
+            if (card) card.style.display = 'none';
+        }
+
+        async function showHealthDetailByCategory(cat) {
+            if (!cat) return;
+            const card = document.getElementById('healthDetailCard');
+            const title = document.getElementById('healthDetailTitle');
+            const body = document.getElementById('healthDetailBody');
+            if (!card || !title || !body) return;
+
+            card.style.display = '';
+            title.textContent = `新品明细 - ${cat}（按库存排序，最多200条）`;
+            body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#9ca3af; padding: 16px;">加载中...</td></tr>';
+
+            try {
+                const params = new URLSearchParams(getQueryParams().replace(/^\?/, ''));
+                params.set('category', cat);
+                params.set('limit', '200');
+                const res = await fetch('/api/new-product-health-debug?' + params.toString());
+                const payload = await res.json();
+                const rows = payload?.details || [];
+                if (!rows.length) {
+                    body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#9ca3af; padding: 16px;">暂无数据</td></tr>';
+                    return;
+                }
+                body.innerHTML = rows.map(r => `
+                    <tr>
+                        <td>${r.shop_name || '-'}</td>
+                        <td style="font-weight:700;">${r.sku || '-'}</td>
+                        <td>${r.asin || '-'}</td>
+                        <td><div class="truncate text-xs" title="${r.product_name || ''}">${r.product_name || '-'}</div></td>
+                        <td style="color:#16a34a; font-weight:700;">${r.inventory || 0}</td>
+                        <td style="color:#f59e0b; font-weight:700;">${r.sales_7d || 0}</td>
+                        <td style="color:#2563eb; font-weight:700;">${r.available_days ?? '-'}</td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                console.error(err);
+                body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:red; padding: 16px;">加载失败</td></tr>';
+            }
+        }
+
+        async function updateAllHealthChart() {
+            try {
+                const res = await fetch('/api/all-product-health' + getQueryParams());
+                const data = await res.json();
+
+                const chartDom = document.getElementById('allHealthChart');
+                if (!allHealthChart) {
+                    allHealthChart = echarts.init(chartDom);
+                    window.addEventListener('resize', () => allHealthChart.resize());
+                }
+
+                const names = data.map(i => i.name);
+                const values = data.map(i => i.value);
+                const invValues = data.map(i => parseInt(i.inventory) || 0);
+
+                let thresholdMin = 45;
+                let thresholdMax = 120;
+                if (currentGroupType === 'ph') {
+                    thresholdMin = 15;
+                    thresholdMax = 90;
+                }
+
+                const insufficientEnd = data.findIndex(d => d.value >= thresholdMin);
+                const healthyEnd = data.findIndex(d => d.value > thresholdMax);
+
+                const markAreaData = [];
+
+                if (insufficientEnd !== 0) {
+                    const end = (insufficientEnd === -1 ? data.length : insufficientEnd) - 1;
+                    if (end >= 0) {
+                        markAreaData.push([
+                            { xAxis: 0, itemStyle: { color: 'rgba(59, 130, 246, 0.1)' } },
+                            { xAxis: end }
+                        ]);
+                    }
+                }
+
+                if (insufficientEnd !== -1) {
+                    const healthyStart = insufficientEnd;
+                    const end = (healthyEnd === -1 ? data.length : healthyEnd) - 1;
+                    if (end >= healthyStart) {
+                        markAreaData.push([
+                            { xAxis: healthyStart, itemStyle: { color: 'rgba(16, 185, 129, 0.1)' } },
+                            { xAxis: end }
+                        ]);
+                    }
+                }
+
+                if (healthyEnd !== -1 && healthyEnd < data.length) {
+                    markAreaData.push([
+                        { xAxis: healthyEnd, itemStyle: { color: 'rgba(239, 68, 68, 0.1)' } },
+                        { xAxis: data.length - 1 }
+                    ]);
+                }
+
+                const option = {
+                    title: {
+                        text: '全部产品库存健康度分析',
+                        left: 'center',
+                        textStyle: { fontSize: 24, fontWeight: 'bold' }
+                    },
+                    tooltip: {
+                        trigger: 'axis',
+                        textStyle: { fontSize: 14 },
+                        formatter: function(params) {
+                            const item = params.find(p => p.seriesName === '可售天数');
+                            if (!item) return '';
+                            const rawItem = data.find(d => d.name === item.name);
+                            if (!rawItem) return `${item.name}: ${item.value} 天`;
+                            return `
+                                <div style="font-size:14px; line-height:1.5;">
+                                    <b>${item.name}</b><br/>
+                                    可售天数: ${item.value} 天<br/>
+                                    总库存: ${rawItem.inventory} 件<br/>
+                                    7天销量: ${rawItem.sales_7d} 件
+                                </div>
+                            `;
+                        }
+                    },
+                    legend: {
+                        data: ['库存不足', '健康区间', '库存积压', '总库存'],
+                        top: 40,
+                        itemWidth: 20,
+                        itemHeight: 14,
+                        textStyle: { fontSize: 14 }
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '3%',
+                        top: 80,
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: names,
+                        axisLabel: { rotate: 30, interval: 0, fontSize: 14, fontWeight: 'bold' }
+                    },
+                    yAxis: [
+                        {
+                            type: 'value',
+                            name: '可售天数',
+                            nameTextStyle: { fontSize: 14, fontWeight: 'bold' },
+                            axisLabel: { fontSize: 14 }
+                        },
+                        {
+                            type: 'value',
+                            name: '总库存(件)',
+                            position: 'right',
+                            nameTextStyle: { fontSize: 14, fontWeight: 'bold' },
+                            axisLabel: { fontSize: 14 }
+                        }
+                    ],
+                    series: [
+                        {
+                            name: '库存不足',
+                            type: 'scatter',
+                            data: [],
+                            symbol: 'rect',
+                            symbolSize: [14, 14],
+                            itemStyle: { color: '#3b82f6' }
+                        },
+                        {
+                            name: '健康区间',
+                            type: 'scatter',
+                            data: [],
+                            symbol: 'rect',
+                            symbolSize: [14, 14],
+                            itemStyle: { color: '#22c55e' }
+                        },
+                        {
+                            name: '库存积压',
+                            type: 'scatter',
+                            data: [],
+                            symbol: 'rect',
+                            symbolSize: [14, 14],
+                            itemStyle: { color: '#ef4444' }
+                        },
+                        {
+                            name: '可售天数',
+                            type: 'bar',
+                            data: values,
+                            itemStyle: {
+                                color: function(params) {
+                                    const val = params.value;
+                                    if (val < thresholdMin) return '#3b82f6';
+                                    if (val > thresholdMax) return '#ef4444';
+                                    return '#22c55e';
+                                }
+                            },
+                            label: {
+                                show: true,
+                                position: 'top',
+                                formatter: function(params) {
+                                    return `${params.value}`;
+                                },
+                                fontSize: 14,
+                                fontWeight: 'bold'
+                            },
+                            markArea: {
+                                silent: true,
+                                data: markAreaData
+                            },
+                            barMaxWidth: 50
+                        },
+                        {
+                            name: '总库存',
+                            type: 'line',
+                            yAxisIndex: 1,
+                            data: invValues,
+                            symbol: 'circle',
+                            symbolSize: 8,
+                            smooth: true,
+                            itemStyle: { color: '#6366f1' },
+                            lineStyle: { width: 2, color: '#6366f1' },
+                            label: {
+                                show: true,
+                                position: 'top',
+                                formatter: function(params) {
+                                    return `${params.value}`;
+                                },
+                                fontSize: 12,
+                                fontWeight: 'bold'
+                            }
+                        }
+                    ]
+                };
+
+                allHealthChart.setOption(option);
+                allHealthChart.off('click');
+                allHealthChart.on('click', (p) => showAllHealthDetailByCategory(p?.name));
+            } catch (err) {
+                console.error('鍏ㄩ儴浜у搧搴撳瓨鍋ュ悍搴﹀浘琛ㄥけ璐?', err);
+            }
+        }
+
+        function hideAllHealthDetail() {
+            const card = document.getElementById('allHealthDetailCard');
+            if (card) card.style.display = 'none';
+        }
+
+        async function showAllHealthDetailByCategory(cat) {
+            if (!cat) return;
+            const card = document.getElementById('allHealthDetailCard');
+            const title = document.getElementById('allHealthDetailTitle');
+            const body = document.getElementById('allHealthDetailBody');
+            if (!card || !title || !body) return;
+
+            card.style.display = '';
+            title.textContent = `全部产品明细 - ${cat}（按库存排序，最多200条）`;
+            body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#9ca3af; padding: 16px;">加载中...</td></tr>';
+
+            try {
+                const params = new URLSearchParams(getQueryParams().replace(/^\?/, ''));
+                params.set('category', cat);
+                params.set('limit', '200');
+                const res = await fetch('/api/all-product-health-debug?' + params.toString());
+                const payload = await res.json();
+                const rows = payload?.details || [];
+                if (!rows.length) {
+                    body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#9ca3af; padding: 16px;">暂无数据</td></tr>';
+                    return;
+                }
+                body.innerHTML = rows.map(r => `
+                    <tr>
+                        <td>${r.shop_name || '-'}</td>
+                        <td style="font-weight:700;">${r.sku || '-'}</td>
+                        <td>${r.asin || '-'}</td>
+                        <td><div class="truncate text-xs" title="${r.product_name || ''}">${r.product_name || '-'}</div></td>
+                        <td style="color:#16a34a; font-weight:700;">${r.inventory || 0}</td>
+                        <td style="color:#f59e0b; font-weight:700;">${r.sales_7d || 0}</td>
+                        <td style="color:#2563eb; font-weight:700;">${r.available_days ?? '-'}</td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                console.error(err);
+                body.innerHTML = '<tr><td colspan="7" style="text-align:center; color:red; padding: 16px;">加载失败</td></tr>';
+            }
+        }
+
+        // ============= 閾鸿揣搴楅摵鍒╂鼎骞宠　 =============
+        function _fmt(n, ccy) {
+            if (n == null || isNaN(n)) return '-';
+            const v = Math.round(Number(n));
+            return (ccy ? ccy + ' ' : '') + v.toLocaleString();
+        }
+
+        async function updateShopBreakeven() {
+            const tbody = document.getElementById('breakeven-body');
+            const summary = document.getElementById('breakeven-summary');
+            tbody.innerHTML = '<tr><td colspan="13" style="text-align:center; color:var(--bi-ink-4); padding:24px;">加载中...</td></tr>';
+            try {
+                const r = await fetch('/api/shop-profit-breakeven?group_type=ph', {
+                    headers: { 'Authorization': 'Bearer ' + AUTH.getToken() }
+                });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                const data = await r.json();
+                const rows = data.shops || [];
+                if (!rows.length) {
+                    tbody.innerHTML = '<tr><td colspan="13" style="text-align:center; color:var(--bi-ink-4); padding:24px;">无数据</td></tr>';
+                    summary.textContent = '';
+                    return;
+                }
+                // 小组颜色 + 排序（与时间轴图一致）
+                const teamRank = (t) => {
+                    const i = INVENTORY_TEAM_ORDER.indexOf((t || '').trim());
+                    return i === -1 ? 999 : i;
+                };
+                const statusTier = (s) => {
+                    if (!s.rebate_calculation_available) return 3;
+                    if (s.balance_date && !s.currently_negative) return 0;
+                    if (s.balance_date && s.currently_negative) return 1;
+                    return 2;
+                };
+                const sorted = [...rows].sort((a, b) => {
+                    const tr = teamRank(a.team) - teamRank(b.team);
+                    if (tr !== 0) return tr;
+                    const st = statusTier(a) - statusTier(b);
+                    if (st !== 0) return st;
+                    return (a.days_active || 0) - (b.days_active || 0);
+                });
+                let balanced = 0, regress = 0, unbalanced = 0, pendingCalculation = 0;
+                const html = sorted.map(s => {
+                    const team = (s.team || '').trim();
+                    const tc = INVENTORY_TEAM_COLORS[team] || '#6b7280';
+                    let statusBadge;
+                    if (!s.rebate_calculation_available) {
+                        pendingCalculation++;
+                        statusBadge = '<span class="bi-status is-warn">回本待核算</span>';
+                    } else if (s.balance_date && !s.currently_negative) {
+                        balanced++;
+                        statusBadge = `<span class="status-badge status-receiving">已平衡 ${s.balance_date}</span>`;
+                    } else if (s.balance_date && s.currently_negative) {
+                        regress++;
+                        statusBadge = `<span class="bi-status is-warn">曾平衡 ${s.balance_date} · 回亏 ${_fmt(Math.abs(s.net_profit), s.currency)}</span>`;
+                    } else {
+                        unbalanced++;
+                        statusBadge = `<span class="status-badge status-shipped">缺口 ${_fmt(Math.abs(s.net_profit), s.currency)}</span>`;
+                    }
+                    let rewardStageBadge = '';
+                    if (!s.rebate_calculation_available) {
+                        rewardStageBadge = '<span class="breakeven-stage">奖励待核算</span>';
+                    } else if (s.reward_stop_reason === 'cap_reached' || s.rebate_reward_stage === 'capped') {
+                        rewardStageBadge = '<span class="breakeven-stage">奖励封顶</span>';
+                    } else if (s.reward_stop_reason === 'expired' || s.reward_period_status === 'expired') {
+                        rewardStageBadge = '<span class="breakeven-stage">奖励到期</span>';
+                    } else if (s.reward_period_status === 'not_started') {
+                        rewardStageBadge = '<span class="breakeven-stage">奖励未开始</span>';
+                    } else if (s.rebate_reward_stage === 'tier_1') {
+                        rewardStageBadge = '<span class="breakeven-stage">10% 奖励</span>';
+                    } else if (s.rebate_reward_stage === 'tier_2') {
+                        rewardStageBadge = '<span class="breakeven-stage">5% 奖励</span>';
+                    }
+                    const netColor = s.net_profit == null ? 'var(--bi-ink-3)' : 'var(--bi-profit-ink)';
+                    return `<tr style="border-left: 3px solid ${tc};">
+                        <td><b>${s.shop || '-'}</b></td>
+                        <td><span class="breakeven-team"><i style="background:${tc};"></i>${team || '-'}</span></td>
+                        <td>${s.merchandising || '-'}</td>
+                        <td>${s.currency || '-'}${s.data_source === 'lingxing_snapshot' ? '<div style="font-size:12px;color:var(--bi-ink-3);font-weight:700;" title="LingXing snapshot">LX</div>' : ''}</td>
+                        <td style="text-align:right;">${s.reward_valid_from || '-'}</td>
+                        <td style="text-align:right;">${s.days_active || 0}</td>
+                        <td style="text-align:right; color:var(--bi-sales-ink);">${_fmt(s.total_revenue)}</td>
+                        <td style="text-align:right; color:var(--bi-profit-ink)">${_fmt(s.total_profit)}</td>
+                        <td style="text-align:right;">${_fmt(s.expected_rebate)}</td>
+                        <td style="text-align:right; color:var(--bi-ink-3);">${_fmt(s.applied_rebate)}</td>
+                        <td style="text-align:right; color:var(--bi-ink);"><b>${_fmt(s.pending_rebate)}</b></td>
+                        <td style="text-align:right; color:${netColor};"><b>${_fmt(s.net_profit)}</b></td>
+                        <td><div class="breakeven-status">${statusBadge}${rewardStageBadge}</div></td>
+                    </tr>`;
+                }).join('');
+                tbody.innerHTML = html;
+                const regressTxt = regress > 0 ? ` · 回亏 ${regress}` : '';
+                const pendingTxt = pendingCalculation > 0 ? ` · 待核算 ${pendingCalculation}` : '';
+                summary.textContent = `共 ${rows.length} 店 · 已平衡 ${balanced}${regressTxt} · 未平衡 ${unbalanced}${pendingTxt}`;
+            } catch (e) {
+                console.error('updateShopBreakeven 鍑洪敊:', e);
+                tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; color:var(--bi-bad-ink); padding:24px;">加载失败: ${e.message}</td></tr>`;
+            }
+        }
+
+        // Schedule the next refresh only after the current refresh finishes.
+        let refreshTimer = null;
+        let breakevenTimer = null;
+        let pageUnloading = false;
+
+        async function runScheduledRefresh() {
+            try {
+                await refreshAll();
+            } finally {
+                if (!pageUnloading) refreshTimer = setTimeout(runScheduledRefresh, 300000);
+            }
+        }
+
+        async function runScheduledBreakevenRefresh() {
+            try {
+                await updateShopBreakeven();
+            } finally {
+                if (!pageUnloading) breakevenTimer = setTimeout(runScheduledBreakevenRefresh, 300000);
+            }
+        }
+
+        window.addEventListener('pagehide', () => {
+            pageUnloading = true;
+            if (refreshTimer) clearTimeout(refreshTimer);
+            if (breakevenTimer) clearTimeout(breakevenTimer);
+            if (phLeadtimeAbortController) phLeadtimeAbortController.abort();
+            if (operatorScorecardObserver) operatorScorecardObserver.disconnect();
+        });
+
+        // Initial load
+        async function initPage() {
+            await loadShops();
+            initOperatorScorecardLazyLoad();
+            runScheduledRefresh();
+            runScheduledBreakevenRefresh();
+        }
+        initPage();
+    </script>
+</body>
+</html>

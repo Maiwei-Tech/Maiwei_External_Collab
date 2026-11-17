@@ -1,0 +1,105 @@
+// 编辑器预览与员工阅读共用正文排版；仅在公告组件中输出。
+@mixin content {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.8;
+  color: var(--ink-body);
+  word-break: normal;
+  overflow-wrap: anywhere;
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 24px 0 12px;
+    font-size: var(--text-md);
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--ink-strong);
+    border: 0;
+  }
+  h1 {
+    font-size: var(--text-xl);
+  }
+  h2 {
+    font-size: var(--text-lg);
+  }
+  p,
+  ul,
+  ol,
+  pre,
+  table {
+    margin: 0 0 16px;
+  }
+  ul,
+  ol {
+    padding-left: 24px;
+  }
+  ul {
+    list-style-type: disc;
+  }
+  ol {
+    list-style-type: decimal;
+  }
+  img {
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+  }
+  figcaption {
+    font-size: var(--text-reading);
+    color: var(--ink-muted);
+  }
+  a {
+    color: var(--brand-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  blockquote {
+    padding: 8px 16px;
+    color: var(--ink-body);
+    background: var(--surface-sunken);
+    border-color: var(--line-strong);
+  }
+  code {
+    padding: 2px 4px;
+    font-family: var(--font-mono);
+    font-size: var(--text-base);
+    color: var(--ink-body);
+    background: var(--surface-sunken);
+    border-radius: var(--radius-md);
+  }
+  pre {
+    overflow-x: auto;
+    background: var(--surface-sunken);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+  }
+  pre code {
+    padding: 12px;
+    background: transparent;
+  }
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+  th,
+  td {
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+  }
+  th {
+    color: var(--ink-strong);
+    background: var(--surface-sunken);
+  }
+  hr {
+    height: 1px;
+    background: var(--line);
+    border: 0;
+  }
+}

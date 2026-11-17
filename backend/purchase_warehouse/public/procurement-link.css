@@ -1,0 +1,21 @@
+/* 仓库现场 H5：原箱补关联，不改变现役工作台的视觉语汇。 */
+#view-procure [hidden]{display:none!important}
+.procure-head{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-wrap:anywhere}
+.procure-head strong{display:block;font-size:var(--text-lg,18px)}
+.procure-hint{font-size:var(--text-reading,14px);color:var(--ink2);margin:10px 0;line-height:1.6}
+.procure-row{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line);font-size:var(--text-reading,14px);cursor:pointer}
+.procure-row input{flex:none;width:22px;height:22px;margin:3px 0}
+.procure-image{display:block;margin-top:8px}.procure-image img{display:block;width:96px;height:96px;object-fit:contain;background:var(--fill);border-radius:var(--radius-control,8px)}
+.procure-row span{min-width:0;overflow-wrap:anywhere}.procure-row b,.procure-row small{display:block}.procure-row small{font:inherit;color:var(--ink2);margin-top:5px}
+.procure-error{padding:12px;color:var(--danger);background:var(--danger-bg);border-radius:var(--radius-control,8px);font-size:var(--text-reading,14px);margin-top:12px}
+.procure-success{padding:12px;color:var(--ok);background:var(--ok-bg);border-radius:var(--radius-control,8px);font-size:var(--text-reading,14px);margin-top:12px}
+.procure-selected{border-block:1px solid var(--line);padding:12px 0;margin-top:16px}.procure-selected p{margin:6px 0;font-size:var(--text-reading,14px);overflow-wrap:anywhere}
+.procure-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.procure-actions button{min-width:140px;flex:1}
+.procure-query{display:flex;gap:8px}.procure-query input{min-width:0;flex:1}.procure-query button{flex:none}
+.internal-entry{font:inherit;border:0;background:transparent;color:var(--ink2);padding:10px 0;min-height:44px;text-align:left}
+#view-procure .wrap{padding-bottom:140px}#view-procure .bar{align-items:center}#view-procure .bar .btn{min-width:0;height:auto;min-height:48px;padding:8px}
+.procure-facts,.procure-registration{margin-top:16px;padding:12px 0;border-block:1px solid var(--line);font-size:var(--text-reading,14px)}
+.procure-facts summary,.procure-registration summary{min-height:44px;cursor:pointer;display:list-item;align-content:center;font-weight:600}
+.procure-fact-row{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.procure-facts input:not([type="radio"]):not([type="checkbox"]){display:block;width:100%;font:inherit;margin-top:8px}
+.procure-facts .procure-error:empty{display:none}

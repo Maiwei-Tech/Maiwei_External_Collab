@@ -1,0 +1,1025 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>产品生命全周期</title>
+<style>
+/* ── 苹果设计语言 ──────────────────────────────────────────────────────
+   参照 apple.com:毛玻璃固定导航、分段控件、药丸筛选、大留白、#0071e3 蓝。
+   ★ 布局是「主从」:左列表右详情,进来就有东西看 —— 不能要求用户先知道搜什么。
+   ★ 这页跑在 iframe 里(高度 calc(100vh-120px)),所以不要巨型 hero,
+     两栏各自内部滚动,外层不产生第二根滚动条。 */
+:root{
+  --bg:#f5f5f7; --bg-2:#fbfbfd;
+  --glass:rgba(255,255,255,.74); --glass-2:rgba(255,255,255,.9);
+  --card:#fff; --edge:rgba(0,0,0,.07); --edge-2:rgba(0,0,0,.11);
+  --ink:#1d1d1f; --ink-2:#6e6e73; --ink-3:#86868b;
+  --accent:#0071e3; --accent-h:#0077ed; --accent-soft:rgba(0,113,227,.10);
+  --ok:#30a46c; --warn:#e58a00; --bad:#e5484d; --proxy:#8e8e93;
+  --shadow:0 4px 20px rgba(0,0,0,.06); --shadow-h:0 10px 34px rgba(0,0,0,.12);
+  --r:18px; --r-sm:12px; --pill:980px;
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",
+         "PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#000; --bg-2:#0a0a0c; --glass:rgba(28,28,30,.74); --glass-2:rgba(28,28,30,.92);
+  --card:#1c1c1e; --edge:rgba(255,255,255,.11); --edge-2:rgba(255,255,255,.17);
+  --ink:#f5f5f7; --ink-2:#a1a1a6; --ink-3:#86868b;
+  --accent:#2997ff; --accent-h:#47a5ff; --accent-soft:rgba(41,151,255,.16);
+  --shadow:0 4px 20px rgba(0,0,0,.5); --shadow-h:0 10px 34px rgba(0,0,0,.6);}}
+:root[data-theme="dark"]{
+  --bg:#000; --bg-2:#0a0a0c; --glass:rgba(28,28,30,.74); --glass-2:rgba(28,28,30,.92);
+  --card:#1c1c1e; --edge:rgba(255,255,255,.11); --edge-2:rgba(255,255,255,.17);
+  --ink:#f5f5f7; --ink-2:#a1a1a6; --ink-3:#86868b;
+  --accent:#2997ff; --accent-h:#47a5ff; --accent-soft:rgba(41,151,255,.16);
+  --shadow:0 4px 20px rgba(0,0,0,.5); --shadow-h:0 10px 34px rgba(0,0,0,.6);}
+:root[data-theme="light"]{
+  --bg:#f5f5f7; --bg-2:#fbfbfd; --glass:rgba(255,255,255,.74); --glass-2:rgba(255,255,255,.9);
+  --card:#fff; --edge:rgba(0,0,0,.07); --edge-2:rgba(0,0,0,.11);
+  --ink:#1d1d1f; --ink-2:#6e6e73; --ink-3:#86868b;
+  --accent:#0071e3; --accent-h:#0077ed; --accent-soft:rgba(0,113,227,.10);
+  --shadow:0 4px 20px rgba(0,0,0,.06); --shadow-h:0 10px 34px rgba(0,0,0,.12);}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased;letter-spacing:-.01em;
+  display:flex;flex-direction:column;overflow:hidden;
+}
+body::before{content:"";position:fixed;inset:-10% -6% auto -6%;height:46vh;z-index:0;
+  background:radial-gradient(46% 62% at 16% 6%,rgba(0,113,227,.15),transparent 70%),
+             radial-gradient(42% 56% at 84% 0%,rgba(191,90,242,.12),transparent 70%);
+  pointer-events:none;filter:blur(28px)}
+
+/* ── 顶栏 ── */
+.top{position:relative;z-index:20;background:var(--glass);border-bottom:1px solid var(--edge);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  padding:10px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;flex:none}
+.brand{font-size:17px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.brand small{display:block;font-size:11px;font-weight:400;color:var(--ink-3);letter-spacing:0}
+.grow{flex:1}
+.seg{display:inline-flex;position:relative;background:rgba(120,120,128,.14);
+  border-radius:var(--pill);padding:2px}
+.seg button{position:relative;z-index:1;border:0;background:none;cursor:pointer;
+  font:500 13px var(--sans);color:var(--ink);padding:6px 16px;border-radius:var(--pill);
+  white-space:nowrap;letter-spacing:-.01em;transition:color .2s}
+.seg button[aria-selected="true"]{font-weight:600}
+.seg .thumb{position:absolute;top:2px;bottom:2px;border-radius:var(--pill);background:var(--card);
+  box-shadow:0 1px 4px rgba(0,0,0,.14);
+  transition:left .3s cubic-bezier(.4,0,.2,1),width .3s cubic-bezier(.4,0,.2,1)}
+.search{position:relative;min-width:220px}
+.search input{width:100%;border:1px solid var(--edge-2);background:var(--glass-2);
+  border-radius:var(--pill);padding:7px 14px 7px 34px;font:400 13.5px var(--sans);
+  color:var(--ink);outline:none;transition:border-color .2s,box-shadow .2s;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.search input:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);
+  width:13px;height:13px;fill:var(--ink-3);pointer-events:none}
+
+/* ── 筛选条 ── */
+.filters{position:relative;z-index:15;background:var(--glass);border-bottom:1px solid var(--edge);
+  backdrop-filter:saturate(180%) blur(16px);-webkit-backdrop-filter:saturate(180%) blur(16px);
+  padding:8px 20px;display:flex;align-items:center;gap:8px;flex:none;
+  overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.chip{border:1px solid var(--edge-2);background:var(--card);color:var(--ink-2);
+  border-radius:var(--pill);padding:5px 13px;font:500 12.5px var(--sans);cursor:pointer;
+  transition:all .18s;flex:none}
+.chip:hover{border-color:var(--accent);color:var(--ink)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff;
+  box-shadow:0 2px 8px rgba(0,113,227,.3)}
+.chip b{font-weight:600;font-variant-numeric:tabular-nums;margin-left:5px;opacity:.75}
+.sel{border:1px solid var(--edge-2);background:var(--card);color:var(--ink);
+  border-radius:var(--pill);padding:5px 11px;font:500 12.5px var(--sans);cursor:pointer;flex:none}
+.fsep{width:1px;height:18px;background:var(--edge-2);flex:none;margin:0 3px}
+
+/* ── 两栏 ── */
+.main{position:relative;z-index:1;flex:1;display:grid;grid-template-columns:352px 1fr;
+  min-height:0;overflow:hidden}
+.list{border-right:1px solid var(--edge);overflow-y:auto;padding:12px;background:var(--bg-2)}
+.detail{overflow-y:auto;padding:18px 22px 40px}
+@media(max-width:900px){
+  .main{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .list{border-right:0;border-bottom:1px solid var(--edge);max-height:38vh}
+}
+
+/* 列表卡 */
+.lhead{display:flex;align-items:baseline;justify-content:space-between;
+  padding:2px 4px 10px;font-size:12px;color:var(--ink-3)}
+.lhead b{color:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
+.pcard{display:flex;gap:11px;padding:10px;border-radius:var(--r-sm);cursor:pointer;
+  border:1px solid transparent;transition:background .16s,border-color .16s;margin-bottom:3px}
+.pcard:hover{background:var(--card)}
+.pcard.on{background:var(--card);border-color:var(--accent);box-shadow:var(--shadow)}
+.pcard img{width:46px;height:46px;border-radius:9px;object-fit:cover;flex:none;
+  background:var(--bg);border:1px solid var(--edge)}
+.pcard .ph{width:46px;height:46px;border-radius:9px;flex:none;background:var(--bg);
+  border:1px solid var(--edge)}
+.pcard .b{flex:1;min-width:0}
+.pcard .s{font:600 12.5px var(--mono);letter-spacing:-.2px}
+.pcard .n{font-size:12.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;margin:1px 0 5px}
+.mini{display:flex;gap:3px;align-items:center}
+.mini i{width:7px;height:7px;border-radius:50%;background:var(--edge-2);flex:none}
+.mini i.d{background:var(--accent)}
+.mini i.p{background:var(--warn)}
+.mini i.b{background:var(--proxy)}
+.mini em{font-style:normal;font-size:11px;color:var(--ink-3);margin-left:5px;white-space:nowrap}
+.pcard .dev{font-size:11.5px;color:var(--ink-3);margin-top:3px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.pcard .dev b{font-weight:600;color:var(--ink-2)}
+/* 开发人分组头 —— 粘在列表顶上,滚动时始终知道现在看的是谁的品 */
+.ghead{position:sticky;top:-12px;z-index:5;margin:10px -12px 6px;padding:7px 16px;
+  background:var(--glass);backdrop-filter:saturate(180%) blur(14px);
+  -webkit-backdrop-filter:saturate(180%) blur(14px);
+  border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);
+  display:flex;align-items:baseline;gap:8px}
+.ghead:first-child{margin-top:0;border-top:0}
+.ghead .nm{font-size:13px;font-weight:600;letter-spacing:-.01em}
+.ghead .ct{font:500 11.5px var(--mono);color:var(--ink-3)}
+.ghead .all{margin-left:auto;font-size:11.5px;color:var(--accent);cursor:pointer}
+.ghead .all:hover{text-decoration:underline}
+
+.pager{display:flex;gap:6px;align-items:center;justify-content:center;padding:12px 0 4px}
+.pager button{border:1px solid var(--edge-2);background:var(--card);color:var(--ink);
+  border-radius:var(--pill);padding:5px 13px;font:500 12.5px var(--sans);cursor:pointer}
+.pager button:disabled{opacity:.4;cursor:default}
+.pager span{font:500 12px var(--mono);color:var(--ink-3)}
+
+/* ── 详情 ── */
+.card{background:var(--card);border:1px solid var(--edge);border-radius:var(--r);
+  box-shadow:var(--shadow);padding:20px 22px;margin-bottom:16px}
+h2{font-size:17px;font-weight:600;letter-spacing:-.02em;margin:0 0 3px}
+.sub{color:var(--ink-3);font-size:12.5px;margin:0 0 16px}
+.prod{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.prod img{width:82px;height:82px;object-fit:cover;border-radius:14px;flex:none;
+  border:1px solid var(--edge);background:var(--bg-2)}
+.prod .t{flex:1;min-width:200px}
+.prod h1{margin:0 0 3px;font-size:22px;font-weight:600;letter-spacing:-.025em;line-height:1.2}
+.prod .sku{font:600 13px var(--mono);color:var(--ink-3)}
+.prod .meta{color:var(--ink-2);font-size:13px;margin-top:5px}
+/* 数据截止徽标:跑批过期时变黄。★ 这个页面所有「无记录」的可信度都取决于它，
+   所以它必须常驻顶栏，而不是藏在某个抽屉里。 */
+.asof{font-size:12px;padding:3px 9px;border-radius:999px;white-space:nowrap;
+  background:var(--bg-2);color:var(--ink-2);border:1px solid var(--line)}
+.asof.stale{background:#fff7e6;color:#a15c00;border-color:#f0c987}
+.badge{display:inline-block;background:var(--accent-soft);color:var(--accent);
+  border-radius:var(--pill);padding:2px 11px;font:600 12px var(--sans);margin-left:6px}
+
+/* 十节点大轨 */
+.rail{display:flex;overflow-x:auto;padding:22px 2px 6px;margin:6px -4px 0}
+.step{flex:0 0 118px;position:relative;text-align:center;padding:0 5px}
+.step::before{content:"";position:absolute;left:calc(-50% + 11px);right:calc(50% + 11px);
+  top:10px;height:2px;background:var(--edge-2)}
+.step:first-child::before{display:none}
+.step.done::before{background:var(--accent)}
+.step .dot{width:20px;height:20px;border-radius:50%;margin:0 auto 9px;position:relative;z-index:1;
+  background:var(--card);border:2px solid var(--edge-2);transition:transform .2s}
+.step.done .dot{background:var(--accent);border-color:var(--accent);
+  box-shadow:0 0 0 4px var(--accent-soft)}
+.step.c3 .dot{background:var(--card);border-color:var(--warn);border-style:dashed}
+.step.c4 .dot{background:var(--card);border-color:var(--proxy);border-style:dotted}
+.step:hover .dot{transform:scale(1.2)}
+.step .nm{font-size:12.5px;font-weight:500;margin-bottom:2px}
+.step .dt{font:500 11px var(--mono);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.step .no{font-size:11px;color:var(--ink-3)}
+.step .cf{display:inline-block;margin-top:3px;font-size:10px;padding:1px 6px;
+  border-radius:var(--pill);background:rgba(142,142,147,.16);color:var(--ink-3)}
+.step.c1 .cf{background:rgba(48,164,108,.14);color:var(--ok)}
+.step.c3 .cf{background:rgba(229,138,0,.16);color:var(--warn)}
+.step .src{font:500 10px var(--mono);color:var(--ink-3);opacity:.75;margin-top:2px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.step{cursor:pointer;border-radius:10px;padding-top:2px;padding-bottom:6px;transition:background .16s}
+.step:hover{background:var(--accent-soft)}
+.step.sel{background:var(--accent-soft)}
+.step.sel .dot{transform:scale(1.25)}
+
+/* ── 新品需发货 ─────────────────────────────────────────────────────
+   ★ 用橙色不用蓝色:蓝色是这个页面的「正常/已完成」色(节点实心、chip 选中都是蓝),
+     再拿蓝色表示「有事要办」就分不出来了。橙色在这套配色里已经代表「要注意」。 */
+.nsbadge{display:inline-block;background:rgba(229,138,0,.15);color:var(--warn);
+  border-radius:var(--pill);padding:1px 8px;font:600 10.5px var(--sans);
+  margin-left:6px;vertical-align:middle;white-space:nowrap}
+.nsbadge.big{font-size:12px;padding:2px 11px;margin-left:6px}
+
+/* 发货安排卡 */
+.shipbox{border:1px solid rgba(229,138,0,.35);background:rgba(229,138,0,.05);
+  border-radius:var(--r-sm);padding:14px 16px;margin-top:4px}
+.shipbox .hd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.shipbox .hd b{font-size:14px;font-weight:600}
+.sugline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.sugshop{font:700 15px var(--mono);letter-spacing:-.3px}
+.lvl{border-radius:var(--pill);padding:1px 9px;font:600 11px var(--sans);white-space:nowrap}
+.lvl.high{background:rgba(48,164,108,.15);color:var(--ok)}
+.lvl.mid{background:rgba(229,138,0,.16);color:var(--warn)}
+.lvl.low{background:rgba(229,72,77,.13);color:var(--bad)}
+.sugwhy{font-size:11.5px;color:var(--ink-3)}
+.sugalt{font-size:11.5px;color:var(--ink-3)}
+.sugalt b{font:600 11.5px var(--mono);color:var(--ink-2)}
+.shipform{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.shipform input,.shipform select{border:1px solid var(--edge-2);background:var(--card);
+  color:var(--ink);border-radius:var(--r-sm);padding:6px 11px;font:400 13px var(--sans);
+  outline:none}
+.shipform input:focus,.shipform select:focus{border-color:var(--accent);
+  box-shadow:0 0 0 3px var(--accent-soft)}
+.shipform input.shop{width:150px;font:600 13px var(--mono)}
+.shipform input.note{flex:1;min-width:180px}
+.btn{border:0;background:var(--accent);color:#fff;border-radius:var(--pill);
+  padding:7px 17px;font:600 12.5px var(--sans);cursor:pointer;transition:background .18s}
+.btn:hover{background:var(--accent-h)}
+.btn.ghost{background:var(--card);color:var(--ink-2);border:1px solid var(--edge-2)}
+.btn.ghost:hover{background:var(--bg);color:var(--ink)}
+.btn:disabled{opacity:.5;cursor:default}
+.shipmeta{font-size:11.5px;color:var(--ink-3);margin-top:9px}
+.shipmeta .ok{color:var(--ok);font-weight:600}
+.whnote{font-size:11.5px;color:var(--bad);margin-top:7px}
+
+/* 新品待发 tab 的列表卡 */
+.scard .s{font:600 12.5px var(--mono);letter-spacing:-.2px}
+.scard .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;align-items:center}
+.tag{border-radius:var(--pill);padding:1px 7px;font:500 10.5px var(--sans);
+  background:rgba(120,120,128,.13);color:var(--ink-2);white-space:nowrap}
+.tag.shop{font-family:var(--mono);font-weight:600;background:var(--accent-soft);color:var(--accent)}
+.tag.old{background:rgba(229,72,77,.12);color:var(--bad)}
+.tag.done{background:rgba(48,164,108,.15);color:var(--ok)}
+.tag.skip{background:rgba(120,120,128,.16);color:var(--ink-3);text-decoration:line-through}
+
+/* 节点抽屉:点一个节点,看这一步到底发生了什么 */
+.drawer{margin-top:14px;border-top:1px solid var(--edge);padding-top:16px}
+.drawer h3{margin:0 0 3px;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.drawer .dsub{font-size:12px;color:var(--ink-3);margin:0 0 12px}
+.dsec{margin-top:16px}
+.dsec > h4{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--ink-3);
+  letter-spacing:.04em}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.dgrid div{background:var(--bg-2);border:1px solid var(--edge);border-radius:10px;padding:9px 11px}
+.dgrid .k{font-size:11px;color:var(--ink-3)}
+.dgrid .v{font:600 13px var(--mono);margin-top:2px;overflow-wrap:anywhere}
+.dtable{overflow-x:auto;border:1px solid var(--edge);border-radius:10px}
+.dtable table{min-width:0;font-size:12.5px}
+.dtable th{font-size:11px;padding:7px 10px}
+.dtable td{padding:7px 10px;font-size:12.5px;white-space:nowrap}
+.evs{list-style:none;padding:0;margin:0}
+.evs li{display:grid;grid-template-columns:104px 1fr;gap:0 12px;padding:8px 0;
+  border-top:1px solid var(--edge);font-size:13px}
+.evs li:first-child{border-top:0}
+.evs .w{font:500 11.5px var(--mono);color:var(--ink-3);padding-top:2px}
+.evs .who{font-size:11.5px;color:var(--ink-3)}
+.dnone{font-size:12.5px;color:var(--ink-3);padding:6px 0}
+
+/* 时长(带全公司中位数对比) */
+.durs{display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:10px;margin-top:6px}
+.dur{background:var(--bg-2);border:1px solid var(--edge);border-radius:var(--r-sm);padding:11px 13px}
+.dur .k{font-size:11.5px;color:var(--ink-3);margin-bottom:3px}
+.dur .v{font-size:21px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.dur .v small{font-size:12px;font-weight:400;color:var(--ink-3);margin-left:3px}
+.dur .cmp{font-size:11.5px;margin-top:2px;font-variant-numeric:tabular-nums}
+.dur .cmp.fast{color:var(--ok)}
+.dur .cmp.slow{color:var(--bad)}
+.dur.na .v{color:var(--ink-3);font-size:15px;font-weight:400}
+
+/* 活动流 */
+.acts{list-style:none;padding:0;margin:0}
+.act{display:grid;grid-template-columns:112px 1fr;gap:0 14px;padding:12px 0;
+  border-top:1px solid var(--edge)}
+.act:first-child{border-top:0}
+.act .when{font:500 11.5px var(--mono);color:var(--ink-3);font-variant-numeric:tabular-nums;
+  padding-top:2px}
+.act .tt{font-size:14px;font-weight:500}
+.act .who{font-size:12px;color:var(--ink-3);margin-top:1px}
+.diff{margin-top:6px;display:flex;flex-direction:column;gap:4px;font-size:12.5px}
+.diff .row{display:flex;gap:8px;align-items:flex-start}
+.diff .lab{flex:none;width:30px;font:500 11px var(--mono);color:var(--ink-3);padding-top:2px}
+.diff .b,.diff .a{border-radius:8px;padding:3px 9px;overflow-wrap:anywhere;flex:1}
+.diff .b{background:rgba(229,72,77,.09);color:var(--bad)}
+.diff .a{background:rgba(48,164,108,.11);color:var(--ok)}
+.nodiff{font-size:12px;color:var(--ink-3);margin-top:4px}
+.rsn{font-size:12px;color:var(--ink-3);margin-top:4px;font-style:italic}
+
+/* 漏斗 / 周期 */
+.fun{display:flex;flex-direction:column;gap:8px}
+.frow{display:grid;grid-template-columns:96px 1fr 150px;gap:12px;align-items:center}
+.frow .lb{font-size:13.5px;font-weight:500;text-align:right}
+.frow .track{height:32px;background:rgba(120,120,128,.12);border-radius:9px;overflow:hidden}
+.frow .track i{display:flex;align-items:center;height:100%;border-radius:9px;
+  background:linear-gradient(90deg,var(--accent),#5ac8fa);color:#fff;
+  font:600 12px var(--mono);padding-left:10px;transition:width .6s cubic-bezier(.16,1,.3,1)}
+.frow .stuck{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.frow .stuck b{color:var(--warn)}
+.scroll{overflow-x:auto;border-radius:var(--r-sm);border:1px solid var(--edge)}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:620px;background:var(--card)}
+th,td{padding:10px 13px;text-align:left;border-bottom:1px solid var(--edge)}
+th{font-size:11.5px;font-weight:500;color:var(--ink-3);background:var(--bg-2);white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12.5px}
+td.warn{color:var(--bad)}
+td.note{font-size:12px;color:var(--ink-3);max-width:290px;white-space:normal}
+
+/* 覆盖率(总览用)—— ★ 用 > 直接子代,否则里面的进度条也会被套上卡片样式 */
+.cov{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px}
+.cov > div{background:var(--card);border:1px solid var(--edge);border-radius:var(--r-sm);
+  padding:12px 13px;text-align:center}
+.cov .lb{font-size:11.5px;color:var(--ink-3);margin-bottom:4px;white-space:nowrap}
+.cov .v{font-size:19px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.cov .p{font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.cov .track{height:4px;border-radius:2px;background:rgba(120,120,128,.22);
+  margin-top:8px;overflow:hidden}
+.cov .track > i{display:block;height:100%;background:var(--accent);border-radius:2px}
+
+.empty{text-align:center;padding:52px 20px;color:var(--ink-3);font-size:13.5px}
+.empty b{display:block;font-size:17px;font-weight:500;color:var(--ink-2);margin-bottom:6px}
+.hint{font-size:12px;color:var(--ink-3);margin-top:10px}
+.view{display:none}
+.view.on{display:block}
+/* ★ .main 同时带 .view.on,而 `.view.on{display:block}` 特异度(0,2,0)高于
+   `.main{display:grid}`(0,1,0),会把两栏布局压成一栏、详情被挤到列表下面 ——
+   这里用 (0,3,0) 把 grid 抢回来。写选择器时特异度打架是最难肉眼发现的一类 bug。 */
+.main.view.on{display:grid}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:rgba(120,120,128,.32);border-radius:6px;
+  border:2px solid transparent;background-clip:content-box}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand">产品生命全周期<small>开品到首单,每一步都留痕</small></div>
+  <span id="asOf" class="asof" hidden></span>
+  <div class="seg" id="seg">
+    <span class="thumb" id="thumb"></span>
+    <button data-v="browse" aria-selected="true">产品</button>
+    <button data-v="funnel" aria-selected="false">阶段漏斗</button>
+    <button data-v="cycle" aria-selected="false">周期看板</button>
+    <button data-v="ship" aria-selected="false">新品待发<b id="segShipN" style="margin-left:5px;font-variant-numeric:tabular-nums;opacity:.7"></b></button>
+  </div>
+  <span class="grow"></span>
+  <label class="search">
+    <svg viewBox="0 0 16 16"><path d="M11.7 10.3a6 6 0 1 0-1.4 1.4l3.3 3.3 1.4-1.4-3.3-3.3zM7 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z"/></svg>
+    <input id="q" type="search" placeholder="搜 SKU / 品名 / 供应商" autocomplete="off">
+  </label>
+</div>
+
+<div class="filters" id="filters"></div>
+
+<!-- ── 产品:左列表 + 右详情 ── -->
+<div class="main view on" id="v-browse">
+  <div class="list" id="list"><div class="empty">加载中…</div></div>
+  <div class="detail" id="detail"><div class="empty">左边选一个产品</div></div>
+</div>
+
+<!-- ── 新品待发:货到了国内仓、还没发出去 ── -->
+<div class="main view" id="v-ship">
+  <div class="list" id="shipList"><div class="empty">加载中…</div></div>
+  <div class="detail" id="shipDetail"><div class="empty">左边选一个产品</div></div>
+</div>
+
+<!-- ── 阶段漏斗 ── -->
+<div class="detail view" id="v-funnel" style="overflow-y:auto">
+  <div class="card"><h2>都卡在哪一环</h2>
+    <p class="sub">全部产品当前所处阶段,以及在这一阶段停留了多久。点一段跳去看名单。</p>
+    <div class="fun" id="fun"></div></div>
+</div>
+
+<!-- ── 周期看板 ── -->
+<div class="detail view" id="v-cycle" style="overflow-y:auto">
+  <div class="card"><h2>各环节耗时</h2>
+    <p class="sub">中位数比平均值抗极端值。</p>
+    <div class="scroll"><table id="cyc"><thead><tr>
+      <th>环节</th><th class="n">样本</th><th class="n">中位</th><th class="n">平均</th>
+      <th class="n">最短</th><th class="n">最长</th><th class="n">异常</th><th>口径</th>
+    </tr></thead><tbody></tbody></table></div>
+    <p class="hint" id="clearanceNote" style="display:none">
+    ★「清仓」是**终态标记**，不是「首单之后」的顺序节点：实测在池的 1,088 个品里
+    只有 13% 是出单后才进的，44% 从没出过单。所以它亮着不代表前面的流程走完了。
+  </p>
+  <p class="hint">「异常」= 后一个节点早于前一个。★ 不同段含义不一样,看「口径」列 ——
+      有的是真数据问题,有的(比如「到货→发货」)其实是发的老库存,业务上正常。这类不计入中位数。</p>
+  </div>
+  <div class="card"><h2>锚点覆盖率</h2>
+    <p class="sub">十个节点各有多少 SKU 有数据。空的不是没发生,是没记录。</p>
+    <div class="cov" id="cov"></div></div>
+</div>
+
+<script src="./auth.js"></script>
+<script src="/listing-app/local-image.js?v=20261102"></script>
+<script src="./ui.js" defer></script>
+<script>
+const API="/api/product-lifecycle";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+function lifecycleImageFetch(url,options){
+  const headers=new Headers(options.headers);
+  try{const cookie=document.cookie.split("; ").find(x=>x.startsWith("authorized-token="));
+    const token=cookie&&JSON.parse(decodeURIComponent(cookie.split("=").slice(1).join("="))).accessToken;
+    if(token)headers.set("Authorization","Bearer "+token);
+  }catch{}
+  return fetch(url,{...options,headers,credentials:"same-origin"});
+}
+const j=async u=>{const r=await fetch(API+u);if(!r.ok)throw new Error("HTTP "+r.status);const data=await r.json();await preloadProductImageFields(data,["mainImage"],lifecycleImageFetch);return data};
+const d10=s=>String(s||"").slice(0,10);
+
+const S={stage:"",dev:"",sort:"developer",q:"",page:1,sku:null,node:null,meta:null,medians:{},actFilter:""};
+
+/* ── 分段控件 ── */
+const seg=$("#seg"),thumb=$("#thumb");
+const moveThumb=b=>{thumb.style.left=b.offsetLeft+"px";thumb.style.width=b.offsetWidth+"px"};
+seg.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  seg.querySelectorAll("button").forEach(x=>x.setAttribute("aria-selected",String(x===b)));
+  document.querySelectorAll(".view").forEach(v=>v.classList.remove("on"));
+  $("#v-"+b.dataset.v).classList.add("on");
+  $("#filters").style.display=b.dataset.v==="browse"?"":"none";
+  moveThumb(b);
+  if(b.dataset.v==="funnel")loadFunnel();
+  if(b.dataset.v==="cycle")loadCycle();
+  if(b.dataset.v==="ship")loadShip();
+});
+addEventListener("resize",()=>moveThumb(seg.querySelector('[aria-selected="true"]')));
+
+/* ── 筛选条 ── */
+async function loadFilters(){
+  const f=await j("/lifecycle/filters");S.meta=f;
+  $("#filters").innerHTML=
+    `<button class="chip on" data-stage="">全部<b>${f.total.toLocaleString()}</b></button>`+
+    f.stages.map(s=>`<button class="chip" data-stage="${esc(s.stage)}">${esc(s.label)}<b>${s.count.toLocaleString()}</b></button>`).join("")+
+    `<span class="fsep"></span>`+
+    `<select class="sel" id="fsort">${f.sorts.map(o=>`<option value="${o.key}">${esc(o.label)}</option>`).join("")}</select>`+
+    `<select class="sel" id="fdev"><option value="">全部开发人</option>${
+      f.developers.map(d=>`<option value="${esc(d.name)}">${esc(d.name)} (${d.count})</option>`).join("")}</select>`;
+  $("#filters").addEventListener("click",e=>{
+    const c=e.target.closest(".chip");if(!c)return;
+    $("#filters").querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x===c));
+    S.stage=c.dataset.stage;S.page=1;loadList();
+  });
+  $("#fsort").addEventListener("change",e=>{S.sort=e.target.value;S.page=1;loadList()});
+  $("#fdev").addEventListener("change",e=>{S.dev=e.target.value;S.page=1;loadList()});
+}
+
+/* ── 列表 ── */
+function miniRail(nodes){
+  const cls=n=>n===0?"":n===3?"d p":n===4?"d b":"d";
+  return `<span class="mini">${nodes.map(n=>`<i class="${cls(n)}"></i>`).join("")}
+    <em>${nodes.filter(Boolean).length}/10</em></span>`;
+}
+async function loadList(keepSku){
+  const p=new URLSearchParams({stage:S.stage,developer:S.dev,sort:S.sort,q:S.q,
+    page:S.page,page_size:40});
+  let d;
+  try{d=await j("/lifecycle/list?"+p)}catch(e){
+    $("#list").innerHTML=`<div class="empty"><b>读不到数据</b>${esc(e.message)}</div>`;return}
+  if(!d.items.length){
+    $("#list").innerHTML=`<div class="empty"><b>没有符合条件的产品</b>换个阶段或搜索词试试</div>`;
+    $("#detail").innerHTML=`<div class="empty">左边选一个产品</div>`;return}
+  const card=it=>`
+      <div class="pcard" data-sku="${esc(it.sku)}">
+        ${it.mainImage?`<img src="${esc(localProductImage(it.mainImage, true))}" alt="" loading="lazy"
+            onerror="this.outerHTML='<div class=ph></div>'">`:`<div class="ph"></div>`}
+        <div class="b">
+          <div class="s">${esc(it.sku)}${
+            it.needShip?`<span class="nsbadge" title="货已到国内仓、还没发头程 —— 点「新品待发」页安排">需发货</span>`:""}</div>
+          <div class="n">${esc(it.productName||"—")}</div>
+          ${miniRail(it.nodes)}
+          <div class="dev">开发 <b>${esc(it.developer||"未记录")}</b>${
+            it.supplierName?" · "+esc(it.supplierName):""}</div>
+        </div>
+      </div>`;
+  // ★ 按开发人分组:运营看这个列表是想知道「谁的品走到哪了」,
+  //   一堆混在一起的 SKU 没法看。分组只在**当前页内**做 —— 跨页分组要后端配合,
+  //   而且会让「共 N 页」失去意义;组头写清楚是本页条数,不含糊。
+  const groups=[];
+  d.items.forEach(it=>{
+    const k=it.developer||"未记录开发人";
+    const g=groups.find(x=>x.k===k);
+    (g?g.items:(groups.push({k,items:[]}),groups[groups.length-1].items)).push(it);
+  });
+  $("#list").innerHTML=
+    `<div class="lhead"><span>共 <b>${d.total.toLocaleString()}</b> 个产品 · ${groups.length} 位开发人</span>
+      <span>第 ${d.page}/${d.totalPages} 页</span></div>`+
+    groups.map(g=>`
+      <div class="ghead">
+        <span class="nm">${esc(g.k)}</span>
+        <span class="ct">本页 ${g.items.length}</span>
+        ${g.k==="未记录开发人"?"":`<span class="all" data-dev="${esc(g.k)}">只看他的</span>`}
+      </div>`+g.items.map(card).join("")).join("")+
+    `<div class="pager">
+      <button id="prev" ${d.page<=1?"disabled":""}>上一页</button>
+      <span>${d.page} / ${d.totalPages}</span>
+      <button id="next" ${d.page>=d.totalPages?"disabled":""}>下一页</button></div>`;
+  $("#list").querySelectorAll("[data-dev]").forEach(el=>el.addEventListener("click",ev=>{
+    ev.stopPropagation();
+    S.dev=el.dataset.dev;S.page=1;
+    const sel=$("#fdev");if(sel)sel.value=S.dev;
+    loadList();
+  }));
+  $("#list").querySelectorAll(".pcard").forEach(el=>
+    el.addEventListener("click",()=>openSku(el.dataset.sku)));
+  const pv=$("#prev"),nx=$("#next");
+  if(pv)pv.onclick=()=>{S.page--;loadList()};
+  if(nx)nx.onclick=()=>{S.page++;loadList()};
+  // 默认选中第一个 —— 进来就有东西看,不用先搜
+  const want=(keepSku&&d.items.some(x=>x.sku===keepSku))?keepSku:d.items[0].sku;
+  openSku(want);
+}
+
+/* ── 详情 ── */
+async function openSku(sku){
+  S.sku=sku;
+  $("#list").querySelectorAll(".pcard").forEach(el=>
+    el.classList.toggle("on",el.dataset.sku===sku));
+  $("#detail").innerHTML=`<div class="empty">加载 ${esc(sku)} …</div>`;
+  let t,a;
+  try{t=await j("/lifecycle/timeline/"+encodeURIComponent(sku))}
+  catch(e){$("#detail").innerHTML=`<div class="empty"><b>${esc(sku)} 没有生命周期记录</b>
+    夜里的跑批可能还没算到它</div>`;return}
+  try{a=await j("/lifecycle/activity/"+encodeURIComponent(sku)+"?limit=300")}catch(e){a={items:[],total:0}}
+  if(!Object.keys(S.medians).length){
+    try{const c=await j("/lifecycle/cycle-stats");
+      c.segments.forEach(s=>S.medians[s.label]=s.median)}catch(e){}
+  }
+
+  // ★ 跑批口径日。t.dataAsOf 是**全库**最后一次物化的时间(不是这一行的 computedAt)。
+  //   只要它不是今天，页面上任何空节点都可能是「没算到」而不是「没发生」。
+  const asOf=(t.dataAsOf||t.computedAt||"").slice(0,10);
+  const today=new Date().toLocaleDateString("sv");   // sv 区域给的就是 YYYY-MM-DD
+  const stale=!!asOf&&asOf<today;
+  const badge=$("#asOf");
+  if(badge&&asOf){
+    badge.hidden=false;
+    badge.className="asof"+(stale?" stale":"");
+    // 说清楚差了几天 —— 「截止 08-12」看不出严重程度，「已停 8 天」看得出。
+    const days=Math.round((new Date(today)-new Date(asOf))/864e5);
+    badge.textContent=stale?`数据截止 ${asOf} · 已 ${days} 天没跑批`:`数据截止 ${asOf}`;
+    badge.title=stale
+      ?"节点时间戳来自夜里的物化跑批，它停在这一天。之后发生的到货/上架/首单还没算进来，"
+       +"页面上会显示成「未算到」。下面每个节点的明细表是实时查源表的，不受影响。"
+      :"节点时间戳的物化跑批已经算到今天。";
+  }
+
+  const steps=t.nodes.map(n=>{
+    const c=n.confidence||0,done=!!n.at;
+    return `<div class="step ${done?"done":""} c${done?c:0}" data-kind="${esc(n.kind)}"
+        role="button" tabindex="0" title="点开看这一步的细节">
+      <div class="dot"></div><div class="nm">${esc(n.label)}</div>
+      ${done?`<div class="dt">${d10(n.at)}</div>
+        <span class="cf">${
+          // 补货是**循环**：只显示第一次的日期会让人以为只补过一次。
+          n.kind==="restock"&&t.restockRounds
+            ?`共 ${t.restockRounds} 轮`
+            :esc(n.confidenceLabel||"")}</span>
+        <div class="src" title="${esc(n.refTable||"")}">${esc(n.refTable||"")}</div>`
+      :(stale
+        // ★ 跑批数据不是今天的 → 空节点有可能只是「还没算到」，不能咬定「无记录」。
+        //   这里不查源表(时间轴一次要画十个点)，只如实说「未算到」并给出截止日；
+        //   要确认到底有没有，点开这个节点 —— 详情抽屉会实时查源表并明确告诉你。
+        ? `<div class="no" style="color:var(--warn)" title="跑批数据截止 ${esc(asOf)}，之后发生的还没算进来。点开看实时明细">未算到</div>`
+        : `<div class="no">无记录</div>`)}</div>`}).join("");
+
+  // ★ 负数**不能**拿去和中位数比:-2 天不是「比别人快」,是后一个节点早于前一个
+  //   (多半是这票发的老库存,或老品的数据边界)。当成「快 13 天」是误导。
+  const NEG_HINT={"到货→发货":"这票发的是之前的库存,不是这批采购的货",
+                  "发货→FBA":"多为老品:FBA 数据只回溯到 2026-01",
+                  "FBA→首单":"多为老品:上架早于 FBA 数据起点"};
+  const durs=Object.entries(t.durations).map(([k,v])=>{
+    if(v==null)return `<div class="dur na"><div class="k">${esc(k)}</div><div class="v">无数据</div></div>`;
+    if(v<0)return `<div class="dur"><div class="k">${esc(k)}</div>
+      <div class="v" style="color:var(--warn)">${v}<small>天</small></div>
+      <div class="cmp" style="color:var(--ink-3)">节点顺序反了 —— ${
+        esc(NEG_HINT[k]||"锚点先后矛盾,不参与统计")}</div></div>`;
+    const m=S.medians[k];
+    let cmp="";
+    if(m!=null&&m>0){const diff=v-m;
+      cmp=diff===0?`<div class="cmp">与全公司中位数持平</div>`
+        :`<div class="cmp ${diff<0?"fast":"slow"}">比中位数${diff<0?"快":"慢"} ${Math.abs(diff)} 天(中位 ${m})</div>`}
+    return `<div class="dur"><div class="k">${esc(k)}</div>
+      <div class="v">${v}<small>天</small></div>${cmp}</div>`}).join("");
+
+  const doms=[...new Set((a.items||[]).map(x=>x.domain))];
+  const acts=(a.items||[]).filter(x=>!S.actFilter||x.domain===S.actFilter);
+  const actHtml=acts.length?acts.map(it=>`
+    <li class="act">
+      <div class="when">${esc(String(it.at||"").slice(0,16))}</div>
+      <div>
+        <div class="tt">${esc(it.title)}</div>
+        <div class="who">${esc(it.actor||"未记录操作人")}${it.source?" · "+esc(it.source):""}</div>
+        ${it.hasDiff?`<div class="diff">
+            ${it.before?`<div class="row"><span class="lab">改前</span><span class="b">${esc(it.before)}</span></div>`:""}
+            ${it.after?`<div class="row"><span class="lab">改后</span><span class="a">${esc(it.after)}</span></div>`:""}
+          </div>`:`<div class="nodiff">这条历史事件没有留改前值</div>`}
+        ${it.reason?`<div class="rsn">${esc(it.reason)}</div>`:""}
+      </div>
+    </li>`).join(""):`<li class="act"><div class="when">—</div><div class="who">没有记录</div></li>`;
+
+  $("#detail").innerHTML=`
+    <div class="card">
+      <div class="prod">
+        ${t.mainImage?`<img src="${esc(localProductImage(t.mainImage, true))}" alt="" onerror="this.style.display='none'">`:""}
+        <div class="t">
+          <h1>${esc(t.productName||t.sku)}</h1>
+          <div class="sku">${esc(t.sku)}<span class="badge">${esc(t.stageLabel)}</span>${
+            t.needShip?`<span class="nsbadge big">新品需发货</span>`:""}</div>
+          <div class="meta">${esc(t.developer||"无开发人")}${t.supplierName?" · "+esc(t.supplierName):""}
+            · 已走 ${t.milestoneCount}/10 个节点${t.stageSince?" · 当前阶段自 "+d10(t.stageSince):""}</div>
+        </div>
+      </div>
+      <div class="rail">${steps}</div>
+      <p class="hint">实心=实测 · 橙色虚线=代理值(采购下单用建单时间、开广告用首个有曝光日)
+        · 灰色点线=数据边界(该数据源上线前就发生了,不是真实事件)。小字是数据来源表。
+        <b>点任意一个节点看这一步的细节。</b></p>
+      <div class="drawer" id="drawer" hidden></div>
+      ${t.needShip?`<div id="shipInline" style="margin-top:14px"></div>`:""}
+    </div>
+    <div class="card">
+      <h2>各段耗时</h2><p class="sub">和全公司中位数比,快还是慢。</p>
+      <div class="durs">${durs}</div>
+    </div>
+    <div class="card">
+      <h2>操作与变更 <span class="badge">${a.total||0} 条</span></h2>
+      <p class="sub">改了什么、改前是什么、谁改的。历史事件里有些没留改前值,如实标注。</p>
+      <div class="filters" style="background:none;border:0;padding:0 0 12px;backdrop-filter:none">
+        <button class="chip ${S.actFilter?"":"on"}" data-dom="">全部</button>
+        ${doms.map(dm=>`<button class="chip ${S.actFilter===dm?"on":""}" data-dom="${esc(dm)}">${
+          esc({copy:"文案",artwork:"美工",ad:"广告",event:"操作"}[dm]||dm)}</button>`).join("")}
+      </div>
+      <ul class="acts">${actHtml}</ul>
+    </div>`;
+  $("#detail").querySelectorAll("[data-dom]").forEach(b=>b.addEventListener("click",()=>{
+    S.actFilter=b.dataset.dom;openSku(sku)}));
+  $("#detail").querySelectorAll(".step").forEach(el=>{
+    const go=()=>openNode(sku,el.dataset.kind,el);
+    el.addEventListener("click",go);
+    el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}});
+  });
+  // 需发货的品:把「发货安排」直接放在时间轴下面 —— 人正在看这个品,
+  // 不该再让他跳去另一个页签才能填。两处用的是同一个渲染函数,不会各写一份。
+  if(t.needShip)mountShipBox("#shipInline",t.sku,()=>openSku(sku));
+  $("#detail").scrollTop=0;
+  if(S.node){                       // 换产品时保持展开同一个节点,少点一次
+    const el=$("#detail").querySelector(`.step[data-kind="${S.node}"]`);
+    if(el)openNode(sku,S.node,el);
+  }
+}
+
+/* ── 节点钻取:这一步到底发生了什么 ── */
+async function openNode(sku,kind,el){
+  S.node=kind;
+  $("#detail").querySelectorAll(".step").forEach(x=>x.classList.toggle("sel",x===el));
+  const dw=$("#drawer");dw.hidden=false;
+  dw.innerHTML=`<div class="dnone">加载中…</div>`;
+  let d;
+  try{d=await j(`/lifecycle/node/${encodeURIComponent(sku)}/${encodeURIComponent(kind)}`)}
+  catch(e){dw.innerHTML=`<div class="dnone">读不到这个节点的细节:${esc(e.message)}</div>`;return}
+
+  const m=d.milestone;
+  const head=m?`<div class="dgrid">
+      <div><div class="k">发生时间</div><div class="v">${esc(m.at||"—")}</div></div>
+      <div><div class="k">数据可信度</div><div class="v">${esc(m.confidenceLabel||"—")}</div></div>
+      <div><div class="k">来源表</div><div class="v">${esc(m.refTable||"—")}</div></div>
+      <div><div class="k">来源记录</div><div class="v">${esc(m.refId||"—")}</div></div>
+    </div>`
+    :(d.pendingRebuild
+      // ★ 明细里查得到、节点上却是空的 —— 这不是「没发生」，是夜里那批还没算到。
+      //   以前这两种情况共用一句话，于是出现「节点说无记录、下面表里却列着单号」
+      //   这种自相矛盾的画面(2026-08-20 用户报的就是它)。
+      ? `<div class="dnone" style="color:var(--warn)">
+          <b>已经发生了，但跑批还没算到这一步。</b><br>
+          下面的明细是**实时查源表**的，节点时间戳来自夜里物化的 plc_timeline，
+          两者之间有时间差。${d.dataAsOf?`当前跑批数据截止 <b>${esc(String(d.dataAsOf).slice(0,10))}</b>。`:""}
+        </div>`
+      : `<div class="dnone">这一步还没有发生,或者没有留下记录。</div>`);
+
+  const tbl=d.detailError
+    ? `<div class="dnone" style="color:var(--bad)">明细查询出错:${esc(d.detailError)}</div>`
+    : (d.rows&&d.rows.length
+      ? `<div class="dtable"><table><thead><tr>${
+          d.columns.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${
+          d.rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join("")}</tr>`).join("")
+        }</tbody></table></div>`
+      : `<div class="dnone">没有查到明细记录</div>`);
+
+  const chg=(d.changes||[]).length?`<ul class="evs">${d.changes.map(c=>`
+      <li><div class="w">${esc(String(c.at||"").slice(5,16))}</div><div>
+        <div>${esc(c.field)}</div>
+        <div class="diff">
+          ${c.before?`<div class="row"><span class="lab">改前</span><span class="b">${esc(c.before)}</span></div>`:""}
+          ${c.after?`<div class="row"><span class="lab">改后</span><span class="a">${esc(c.after)}</span></div>`:""}
+        </div>
+        <div class="who">${esc(c.actor||"未记录操作人")}${c.reason?" · "+esc(c.reason):""}</div>
+      </div></li>`).join("")}</ul>`:`<div class="dnone">这一环没有变更记录</div>`;
+
+  const evs=(d.events||[]).length?`<ul class="evs">${d.events.map(e=>`
+      <li><div class="w">${esc(String(e.at||"").slice(5,16))}</div><div>
+        <div>${esc(e.label)}</div>
+        <div class="who">${esc(e.actor||"未记录操作人")}${e.title?" · "+esc(e.title):""}</div>
+      </div></li>`).join("")}</ul>`:`<div class="dnone">这一环没有操作事件</div>`;
+
+  dw.innerHTML=`
+    <h3>${esc(d.label)}</h3>
+    <p class="dsub">这一步的时间来源、业务明细,以及围绕它发生的操作和变更。</p>
+    ${head}
+    ${d.detailTitle?`<div class="dsec"><h4>${esc(d.detailTitle)}</h4>${tbl}</div>`:""}
+    <div class="dsec"><h4>变更(改前 / 改后)</h4>${chg}</div>
+    <div class="dsec"><h4>操作事件</h4>${evs}</div>`;
+  dw.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
+/* ── 搜索 ── */
+let timer=null;
+$("#q").addEventListener("input",e=>{clearTimeout(timer);
+  timer=setTimeout(()=>{S.q=e.target.value.trim();S.page=1;loadList()},280)});
+
+/* ══════════════════════════════════════════════════════════════════════
+   新品待发 —— 货到了国内仓、还没发出去的品,以及它该发到哪个店
+
+   ★ 判据和覆盖率写在后端 services/new_arrival.py 的模块注释里,前端不重复一遍
+     (两处各写一份的下场是:改了一处,另一处开始撒谎)。
+   ★ 建议永远带着「依据」一起显示 —— 只给一个店名,等于让人把 33% 的猜测
+     和 95% 的规律一样地信。
+   ══════════════════════════════════════════════════════════════════════ */
+const SH={scope:"actionable",dev:"",op:"",bucket:"",group:"operator",
+          page:1,sku:null,sum:null,shops:null,items:[]};
+
+const SCOPES=[["actionable","能发货","国内仓有货、且没被标「不发」"],
+              ["nostock","仓里没货","到货记录有、但国内仓可用库存是 0 —— 多半货已经不在手上了"],
+              ["skipped","标了不发",""],
+              ["all","全部",""]];
+
+async function shopOptions(){
+  if(SH.shops)return SH.shops;
+  try{SH.shops=(await j("/new-arrivals-shops")).shops||[]}catch(e){SH.shops=[]}
+  return SH.shops;
+}
+
+async function loadShipSummary(){
+  try{SH.sum=await j("/new-arrivals/summary")}catch(e){SH.sum=null}
+  const n=$("#segShipN");
+  if(n&&SH.sum)n.textContent=SH.sum.actionable?SH.sum.actionable.toLocaleString():"";
+}
+
+function shipFilterBar(){
+  const S0=SH.sum||{};
+  const cnt={actionable:S0.actionable,nostock:S0.noStock,skipped:S0.skipped,all:S0.total};
+  return `<div class="filters" style="background:none;border:0;padding:0 0 10px;backdrop-filter:none">
+    ${SCOPES.map(([k,lb,tip])=>`<button class="chip ${SH.scope===k?"on":""}" data-scope="${k}"
+        ${tip?`title="${esc(tip)}"`:""}>${lb}${cnt[k]!=null?`<b>${cnt[k].toLocaleString()}</b>`:""}</button>`).join("")}
+    <span class="fsep"></span>
+    <select class="sel" id="shGroup">
+      <option value="operator"${SH.group==="operator"?" selected":""}>按运营分组</option>
+      <option value="developer"${SH.group==="developer"?" selected":""}>按开发人分组</option>
+    </select>
+    <select class="sel" id="shBucket"><option value="">全部滞留时长</option>
+      ${(S0.buckets||[]).map(b=>`<option value="${b.key}"${SH.bucket===b.key?" selected":""}>${
+        esc(b.label)} (${b.count})</option>`).join("")}</select>
+  </div>`;
+}
+
+function shipTags(it){
+  const t=[];
+  if(it.plan.status==="arranged")t.push(`<span class="tag done">已安排 ${esc(it.plan.targetShop||"")}</span>`);
+  else if(it.plan.status==="skipped")t.push(`<span class="tag skip">不发</span>`);
+  else if(it.suggestion)t.push(`<span class="tag shop">建议 ${esc(it.suggestion.shop)}</span>`);
+  else t.push(`<span class="tag">没有建议</span>`);
+  // 滞留 60 天以上标红 —— 「到货 3 天」和「到货 227 天」是完全不同的两件事,
+  // 混在一列数字里没人看得出后者已经压了大半年。
+  t.push(`<span class="tag ${(it.stuckDays||0)>60?"old":""}">到货 ${it.stuckDays??"?"} 天</span>`);
+  t.push(`<span class="tag">库存 ${it.stockQty}</span>`);
+  return t.join("");
+}
+
+async function loadShip(keepSku){
+  await loadShipSummary();
+  const p=new URLSearchParams({scope:SH.scope,developer:SH.dev,operator:SH.op,
+    bucket:SH.bucket,q:S.q,page:SH.page,page_size:60});
+  let d;
+  try{d=await j("/new-arrivals?"+p)}
+  catch(e){$("#shipList").innerHTML=`<div class="empty"><b>读不到数据</b>${esc(e.message)}</div>`;return}
+  SH.items=d.items;
+
+  if(!d.items.length){
+    $("#shipList").innerHTML=shipFilterBar()+
+      `<div class="empty"><b>这一档没有品</b>换个筛选看看</div>`;
+    $("#shipDetail").innerHTML=`<div class="empty">左边选一个产品</div>`;
+    bindShipFilters();return;
+  }
+  // 分组:按运营 或 按开发人。★ 只在**当前页内**分组 —— 跨页分组要后端配合,
+  // 而且会让「共 N 页」失去意义。组头写清楚是本页条数,不含糊。
+  const key=SH.group==="developer"?"developer":"operator";
+  const kname=SH.group==="developer"?"未记录开发人":"未记录运营";
+  const groups=[];
+  d.items.forEach(it=>{
+    const k=it[key]||kname;
+    const g=groups.find(x=>x.k===k);
+    (g?g.items:(groups.push({k,items:[]}),groups[groups.length-1].items)).push(it);
+  });
+  const card=it=>`
+    <div class="pcard scard" data-sku="${esc(it.sku)}">
+      ${it.mainImage?`<img src="${esc(localProductImage(it.mainImage, true))}" alt="" loading="lazy"
+          onerror="this.outerHTML='<div class=ph></div>'">`:`<div class="ph"></div>`}
+      <div class="b">
+        <div class="s">${esc(it.sku)}</div>
+        <div class="n">${esc(it.productName||"—")}</div>
+        <div class="tags">${shipTags(it)}</div>
+        <div class="dev">开发 <b>${esc(it.developer||"未记录")}</b> · 运营 <b>${
+          esc(it.operator||"未记录")}</b></div>
+      </div>
+    </div>`;
+  $("#shipList").innerHTML=shipFilterBar()+
+    `<div class="lhead"><span>共 <b>${d.total.toLocaleString()}</b> 个品 · ${
+      groups.length} 组</span><span>第 ${d.page}/${d.totalPages} 页</span></div>`+
+    groups.map(g=>`<div class="ghead"><span class="nm">${esc(g.k)}</span>
+        <span class="ct">本页 ${g.items.length}</span></div>`+
+      g.items.map(card).join("")).join("")+
+    `<div class="pager">
+      <button id="shPrev" ${d.page<=1?"disabled":""}>上一页</button>
+      <span>${d.page} / ${d.totalPages}</span>
+      <button id="shNext" ${d.page>=d.totalPages?"disabled":""}>下一页</button></div>`;
+
+  bindShipFilters();
+  $("#shipList").querySelectorAll(".scard").forEach(el=>
+    el.addEventListener("click",()=>openShipSku(el.dataset.sku)));
+  const pv=$("#shPrev"),nx=$("#shNext");
+  if(pv)pv.onclick=()=>{SH.page--;loadShip()};
+  if(nx)nx.onclick=()=>{SH.page++;loadShip()};
+  const want=(keepSku&&d.items.some(x=>x.sku===keepSku))?keepSku:d.items[0].sku;
+  openShipSku(want);
+}
+
+function bindShipFilters(){
+  $("#shipList").querySelectorAll("[data-scope]").forEach(b=>b.addEventListener("click",()=>{
+    SH.scope=b.dataset.scope;SH.page=1;loadShip()}));
+  const g=$("#shGroup");if(g)g.onchange=e=>{SH.group=e.target.value;loadShip(SH.sku)};
+  const bk=$("#shBucket");if(bk)bk.onchange=e=>{SH.bucket=e.target.value;SH.page=1;loadShip()};
+}
+
+async function openShipSku(sku){
+  SH.sku=sku;
+  $("#shipList").querySelectorAll(".scard").forEach(el=>
+    el.classList.toggle("on",el.dataset.sku===sku));
+  $("#shipDetail").innerHTML=`<div class="empty">加载 ${esc(sku)} …</div>`;
+  let it;
+  try{it=await j("/new-arrivals/"+encodeURIComponent(sku))}
+  catch(e){$("#shipDetail").innerHTML=`<div class="empty"><b>${esc(sku)} 不在待发货清单里</b></div>`;return}
+  $("#shipDetail").innerHTML=`
+    <div class="card">
+      <div class="prod">
+        ${it.mainImage?`<img src="${esc(localProductImage(it.mainImage, true))}" alt="" onerror="this.style.display='none'">`:""}
+        <div class="t">
+          <h1>${esc(it.productName||it.sku)}</h1>
+          <div class="sku">${esc(it.sku)}<span class="nsbadge big">新品需发货</span></div>
+          <div class="meta">开发 <b>${esc(it.developer||"未记录")}</b> · 运营 <b>${
+            esc(it.operator||"未记录")}</b>${it.supplierName?" · "+esc(it.supplierName):""}</div>
+          <div class="meta">到货 ${esc(it.arrivedAt||"—")}(${it.stuckDays??"?"} 天前)
+            · 收货仓 ${esc(it.warehouse||"未记录")}
+            · 累计入库 ${it.entryQty} · 国内仓可用 <b>${it.stockQty}</b>${
+              it.onwayQty?` · 在途 ${it.onwayQty}`:""}</div>
+        </div>
+      </div>
+      <div id="shipBox" style="margin-top:16px"></div>
+    </div>
+    <div class="card">
+      <h2>为什么它在这份清单里</h2>
+      <p class="sub">四条判据同时成立才会进来。任何一条不成立,它就不在这儿。</p>
+      <ul style="margin:0;padding-left:20px;font-size:13px;color:var(--ink-2);line-height:1.9">
+        <li>采购已到货 —— <b>${esc(it.arrivedAt||"—")}</b></li>
+        <li>从来没有头程发货记录(sku_details 里查不到这个 SKU)</li>
+        <li>从来没上架、没进过 FBA、没出过单 —— 所以它是「新品」不是补货</li>
+        <li>国内仓可用库存 <b>${it.stockQty}</b> 件${it.stockQty>0?",货在手上":""}</li>
+      </ul>
+      <p class="hint" style="margin-top:14px">★ 这里的「运营」取的是<b>采购单负责人</b>
+        (caigoudan.principal_name)—— 货刚到的时候还没上架、没店铺,这是唯一能拿到人的地方。
+        它靠不靠得住量过:同一个 SKU 上,采购负责人和后来真正发货的人
+        (sku_details.initiator)有 <b>97%</b> 是同一个人。</p>
+    </div>`;
+  mountShipBox("#shipBox",sku,()=>loadShip(sku),it);
+}
+
+/* 发货安排卡 —— 「产品」页和「新品待发」页共用这一个渲染函数。
+   ★ 两处各写一份的话,改判据时必然漏掉一处,而漏掉的那处会继续显示旧逻辑
+     且不报错 —— 这种 bug 只能靠人肉发现。 */
+let _boxSeq=0;
+async function mountShipBox(sel,sku,after,pre){
+  const host=$(sel);if(!host)return;
+  let it=pre;
+  if(!it){try{it=await j("/new-arrivals/"+encodeURIComponent(sku))}catch(e){host.innerHTML="";return}}
+  const shops=await shopOptions();
+  // ★ id 必须每个实例唯一:「产品」页和「新品待发」页可能**同时**各挂一个发货安排卡
+  //   (视图只是 display:none,DOM 还在)。用固定 id 的话 document.querySelector
+  //   永远命中文档里靠前的那一个 —— 表现是「在 A 页面点保存,存的是 B 页面那个品」。
+  //   实测踩到过:在待发页点确认,写进去的是产品页当时选中的 SKU。
+  //   datalist 也一样,input 的 list= 会绑到第一个同名 datalist 上。
+  const uid="sp"+(++_boxSeq);
+  const sg=it.suggestion;
+  const cur=it.plan.targetShop||(sg?sg.shop:"");
+  host.innerHTML=`
+    <div class="shipbox">
+      <div class="hd"><b>发货安排</b>
+        <span class="tag ${it.plan.status==="arranged"?"done":it.plan.status==="skipped"?"skip":""}">${
+          esc(it.plan.statusLabel)}</span></div>
+      ${sg?`<div class="sugline">
+          <span class="sugwhy">建议发</span>
+          <span class="sugshop">${esc(sg.shop)}</span>
+          <span class="lvl ${sg.level}">${esc(sg.levelLabel)}</span>
+          <span class="sugwhy">依据「${esc(sg.basisLabel)}」:历史 ${sg.total} 次里
+            ${sg.hit} 次发的这个店(${Math.round(sg.share*100)}%)</span>
+        </div>
+        ${sg.alternatives.length?`<div class="sugalt">次选:${sg.alternatives.map(a=>
+          `<b>${esc(a.shop)}</b> ${a.hit}/${a.total}`).join(" · ")}</div>`:""}`
+       :`<div class="sugline"><span class="sugwhy">
+          这个「开发人 + 运营」的组合历史发货不足 3 次,给不出可信建议 —— 不猜。</span></div>`}
+      ${it.warehouseNote?`<div class="whnote">⚠ ${esc(it.warehouseNote)}</div>`:""}
+      <div class="shipform" style="margin-top:12px">
+        <input class="shop" id="${uid}Shop" list="${uid}List" placeholder="发货店铺"
+               value="${esc(cur)}" autocomplete="off">
+        <datalist id="${uid}List">${shops.map(x=>
+          `<option value="${esc(x.shop)}">${x.count} 票 · 最近 ${esc(x.lastAt||"")}</option>`).join("")}</datalist>
+        <input class="note" id="${uid}Note" placeholder="备注(可空)" value="${esc(it.plan.note||"")}">
+        <button class="btn" id="${uid}Save">确认发这个店</button>
+        <button class="btn ghost" id="${uid}Skip">这个品不发</button>
+      </div>
+      <div class="shipmeta" id="${uid}Meta">${
+        it.plan.decidedAt
+          ? `<span class="ok">${esc(it.plan.decidedBy||"某人")}</span> 于 ${esc(it.plan.decidedAt)} 定的${
+              it.plan.suggestedShop?` · 当时系统建议 ${esc(it.plan.suggestedShop)}${
+                it.plan.suggestedShop===it.plan.targetShop?"(照建议)":"(人改了)"}`:""}`
+          : "还没人定过。确认后会记下是谁、什么时候定的,以及当时系统建议的是哪个店。"}</div>
+    </div>`;
+  const save=async(payload,btn)=>{
+    btn.disabled=true;const old=btn.textContent;btn.textContent="保存中…";
+    try{
+      const r=await fetch(API+"/new-arrivals/"+encodeURIComponent(sku)+"/plan",
+        {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      if(!r.ok)throw new Error("HTTP "+r.status+" "+(await r.text()).slice(0,120));
+      if(after)after();else mountShipBox(sel,sku,after);
+    }catch(e){
+      btn.disabled=false;btn.textContent=old;
+      const m=host.querySelector("#"+uid+"Meta");
+      if(m)m.innerHTML=`<span style="color:var(--bad)">没存上:${esc(e.message)}</span>`;
+    }
+  };
+  host.querySelector("#"+uid+"Save").onclick=e=>{
+    const shop=host.querySelector("#"+uid+"Shop").value.trim();
+    if(!shop){host.querySelector("#"+uid+"Meta").innerHTML=
+      `<span style="color:var(--bad)">先填发货店铺</span>`;return}
+    save({targetShop:shop,note:host.querySelector("#"+uid+"Note").value,status:"arranged"},e.target);
+  };
+  host.querySelector("#"+uid+"Skip").onclick=e=>
+    // ★ 「不发」也把备注一起带上 —— 不发的理由比发的理由更需要留痕,
+    //   否则三个月后没人记得为什么这批货一直躺在仓库里。
+    save({status:"skipped",note:host.querySelector("#"+uid+"Note").value},e.target);
+}
+
+/* ── 漏斗 / 周期 ── */
+let funLoaded=false,cycLoaded=false;
+async function loadFunnel(){
+  if(funLoaded)return;funLoaded=true;
+  try{const d=await j("/lifecycle/funnel");
+    const max=Math.max(1,...d.stages.map(s=>s.count));
+    $("#fun").innerHTML=d.stages.map(s=>`
+      <div class="frow">
+        <div class="lb">${esc(s.label)}</div>
+        <div class="track"><i style="width:${Math.max(4,100*s.count/max)}%"
+          data-stage="${esc(s.stage)}">${s.count.toLocaleString()}</i></div>
+        <div class="stuck">${s.count?`平均滞留 <b>${s.avgStuckDays}</b> 天 · 最久 ${s.maxStuckDays}`:"—"}</div>
+      </div>`).join("");
+    $("#fun").querySelectorAll("[data-stage]").forEach(el=>{
+      el.style.cursor="pointer";
+      el.addEventListener("click",()=>{   // 点一段直接跳去看名单
+        S.stage=el.dataset.stage;S.page=1;
+        seg.querySelector('[data-v="browse"]').click();
+        $("#filters").querySelectorAll(".chip").forEach(c=>
+          c.classList.toggle("on",c.dataset.stage===S.stage));
+        loadList();});});
+  }catch(e){$("#fun").innerHTML=`<div class="empty">读不到漏斗数据</div>`}
+}
+async function loadCycle(){
+  if(cycLoaded)return;cycLoaded=true;
+  try{const d=await j("/lifecycle/cycle-stats");
+    $("#cyc").querySelector("tbody").innerHTML=d.segments.map(s=>`
+      <tr><td>${esc(s.label)}</td><td class="n">${s.count.toLocaleString()}</td>
+        <td class="n"><b>${s.median??"—"}</b></td><td class="n">${s.count?s.avg:"—"}</td>
+        <td class="n">${s.min??"—"}</td><td class="n">${s.max??"—"}</td>
+        <td class="n ${s.negative?"warn":""}">${s.negative||"—"}</td>
+        <td class="note">${esc(s.note||"")}</td></tr>`).join("");
+  }catch(e){}
+  try{const c=await j("/lifecycle/coverage");
+    $("#cov").innerHTML=c.nodes.map(n=>`<div>
+      <div class="lb">${esc(n.label)}</div><div class="v">${n.count.toLocaleString()}</div>
+      <div class="p">${n.pct}%</div>
+      <div class="track"><i style="width:${Math.min(100,n.pct)}%"></i></div></div>`).join("");
+  }catch(e){}
+}
+
+(async()=>{
+  await loadFilters();
+  moveThumb(seg.querySelector('[aria-selected="true"]'));
+  await loadList();
+  // 页签上的数字先拉出来 —— 有多少品等着发货，不该等人点进去才知道
+  loadShipSummary();
+})();
+</script>
+</body>
+</html>

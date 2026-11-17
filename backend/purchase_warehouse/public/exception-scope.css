@@ -1,0 +1,6 @@
+/* 沿用仓库现场 H5 的字号和 tokens，原记录逐行展示。 */
+.scope-row{padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.scope-row:last-child{border:0}.scope-row p{white-space:pre-wrap}.scope-check{display:flex;align-items:flex-start;gap:10px;margin:16px 0}
+.scope-check input{width:auto;min-height:0;margin:6px 0;flex:none}.scope-form{margin-top:10px}.scope-form input{max-width:220px}
+.scope-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.scope-actions>*{flex:1}
+.scope-original{color:var(--ink2)}.scope-row strong{font-weight:600}.embedded #reload{margin-bottom:4px}

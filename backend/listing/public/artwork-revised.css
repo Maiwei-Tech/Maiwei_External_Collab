@@ -1,0 +1,75 @@
+/* Listing app keeps its existing tokens and flat workbench layout (STYLE §0.2). */
+.aw-revised-active #awGrid,
+.aw-revised-active #awPager,
+.aw-revised-active #awDateFilter,
+.aw-revised-active #awMonth,
+.aw-revised-active #awManager,
+.aw-revised-active #awPickBar,
+.aw-revised-active .aw-toolbar > .aw-stat,
+.aw-revised-active .aw-sort-toggle { display: none !important; }
+.aw-revised { margin: 0 28px 24px; font-size: inherit; }
+.aw-revised[hidden] { display: none; }
+.aw-revised-head, .aw-revised-controls, .aw-revised-summary, .aw-revised-pager {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+}
+.aw-revised-head, .aw-revised-pager { justify-content: space-between; }
+.aw-revised h2 { margin: 0; font-size: inherit; }
+.aw-revised-note { color: var(--ink-muted); line-height: 1.7; margin: 12px 0; }
+.aw-revised-note summary { cursor: pointer; }
+.aw-revised-note p { margin: 6px 0; }
+.aw-revised-summary { padding: 14px 0; border-top: 1px solid var(--line); }
+.aw-revised-summary > span { padding-right: 14px; border-right: 1px solid var(--line); }
+.aw-revised-summary > span:last-child { border-right: 0; }
+.aw-revised-summary strong { color: var(--ink-strong); font-variant-numeric: tabular-nums; }
+.aw-revised button, .aw-revised input {
+  font: inherit; color: var(--ink-strong); border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md); background: var(--surface-panel); padding: 6px 10px;
+}
+.aw-revised button { cursor: pointer; }
+.aw-revised button:disabled { opacity: .55; cursor: default; }
+.aw-revised button:focus-visible { outline: 2px solid var(--brand-600); outline-offset: 2px; }
+.aw-revised-list { display: grid; gap: 16px; }
+.aw-revised .aw-revised-card { min-width: 0; }
+.aw-revised .aw-revised-card:hover { transform: none; }
+.aw-revised-card .aw-card-body { gap: 12px; }
+.aw-revised-card .aw-card-name,
+.aw-revised-card .aw-card-meta,
+.aw-revised-card .aw-artwork-head,
+.aw-revised-card .aw-art-empty { font-size: inherit; }
+.aw-revised-card .aw-card-name { display: block; overflow: visible; }
+.aw-revised-card .aw-card-artwork { display: flex; flex-direction: column; gap: 16px; }
+.aw-revised-card .aw-artwork-panel { gap: 12px; }
+.aw-revised-card .aw-revised-cover { display: block; width: 100%; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+.aw-revised-card .aw-revised-cover img { display: block; height: auto; max-height: 260px; }
+.aw-revised-card .aw-art-thumb { padding: 0; overflow: hidden; cursor: zoom-in; }
+.aw-revised-card .aw-art-thumb img { display: block; }
+.aw-revised-current summary { cursor: pointer; color: var(--ink-strong); }
+.aw-revised-current p { margin: 8px 0 12px; }
+.aw-revised-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 0; padding: 12px 0; border-block: 1px solid var(--line); }
+.aw-revised-facts dt { color: var(--ink-muted); margin-bottom: 4px; }
+.aw-revised-facts dd { margin: 0; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
+.aw-revised-card .aw-card-body, .aw-revised-decision { overflow-wrap: anywhere; line-height: 1.6; }
+.aw-revised-note-box { border-left: 2px solid var(--line-strong); padding-left: 12px; }
+.aw-revised-note-box strong { font-weight: 600; }
+.aw-revised-decision { border-top: 1px solid var(--line); padding-top: 12px; margin-top: auto; }
+.aw-revised-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; margin-top: 10px; }
+.aw-revised-muted { color: var(--ink-muted); }
+.aw-revised form { display: grid; gap: 8px; margin-top: 10px; }
+.aw-revised-editor { flex: 1; min-width: 180px; }
+.aw-revised-editor summary { cursor: pointer; color: var(--brand-600); }
+.aw-revised form label { display: grid; gap: 4px; }
+.aw-revised form input { width: 100%; min-width: 0; }
+.aw-revised form button { background: var(--brand-600); color: var(--ink-0); border-color: var(--brand-600); }
+.aw-revised-error { color: var(--ink-strong); overflow-wrap: anywhere; }
+.aw-revised-error:empty { display: none; }
+.aw-revised-error:not(:empty)::before { content: '未完成：'; font-weight: 600; }
+.aw-revised-pager { margin-top: 14px; }
+.aw-revised-empty { padding: 48px 20px; text-align: center; color: var(--ink-muted); }
+@media (max-width: 700px) {
+  .aw-revised { margin: 0 14px 20px; }
+  .aw-revised-controls { width: 100%; }
+  .aw-revised-controls input { min-width: 0; }
+  .aw-revised-card .aw-card-img { min-height: 0; }
+  .aw-revised-card .aw-card-empty { position: static; padding: 24px; }
+  .aw-revised-facts { grid-template-columns: 1fr; }
+}

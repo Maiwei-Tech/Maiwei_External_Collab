@@ -1,0 +1,17 @@
+.po-goods-row,.po-quantity-row{padding:.75em 0;border-bottom:.5px solid var(--line);overflow-wrap:anywhere}
+.po-goods-row:last-of-type{margin-bottom:.5em}
+.po-quantity summary{cursor:pointer;min-height:44px;display:list-item;align-content:center;font-weight:600}
+.po-quantity label:not(.po-quantity-partial):not(.po-quantity-choice){display:block;margin-top:.75em}
+.po-quantity label input:not([type="checkbox"]):not([type="radio"]){display:block;width:100%;margin-top:.35em;font:inherit}
+.po-quantity-partial{display:flex;align-items:center;gap:.6em;min-height:44px;margin-top:.5em;font:inherit;color:var(--ink)}
+.po-quantity-partial input[type="checkbox"]{width:22px;height:22px;flex:none;margin:0}
+.po-quantity-error{color:var(--danger-ink);font:inherit}
+.po-batch-receipt .btn{margin-top:.5em}
+.po-quantity-choice{display:flex;align-items:center;gap:.6em;min-height:44px;margin:.4em 0;font-size:var(--text-reading,14px);color:var(--ink)}
+.po-quantity-choice input[type="radio"],.po-quantity-choice input[type="checkbox"]{display:inline-block;min-height:22px;width:22px;height:22px;padding:0;flex:none;margin:0}
+.po-arrival-choice,.po-scope{min-width:0;border:0;padding:0;margin:1em 0;font-size:var(--text-reading,14px)}
+.po-arrival-choice legend,.po-scope legend{font-size:var(--text-reading,14px);font-weight:600;margin-bottom:.5em}
+.po-arrival-choice+.po-arrival-choice{border-top:1px solid var(--line);padding-top:1em}
+.po-record-more details{padding:.5em 0;border-top:1px solid var(--line)}
+.po-quantity select{width:100%;min-height:44px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--radius-control,8px);padding:.5em}
+.po-quantity [hidden]{display:none!important}

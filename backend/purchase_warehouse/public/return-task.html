@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<meta name="theme-color" content="#024eba" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>退货任务</title>
+<!-- 门户 token 映射(与 qc-review.html / receiving.html 共用一份) -->
+<link rel="stylesheet" href="./portal-tokens.css?v=5" />
+<!-- 内嵌进门户 iframe 时打标:标题由外壳负责,本页不再画自己的头。
+     卡片深链是 vue-route 挂的 frameSrc(pure_admin_router.py 的 WarehouseReturnTask),
+     所以本页几乎总是 embedded;独立打开(将来若有)时 .hd 照常显示。 -->
+<script>if(window.self!==window.top)document.documentElement.classList.add('embedded');</script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px;line-height:1.5}
+  .hd{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;background:var(--brand);color:#fff}
+  .hd h1{margin:0;font-size:17px;font-weight:600}
+  html.embedded .hd{display:none}
+  .wrap{padding:14px 14px 60px;max-width:520px;margin:0 auto}
+  .muted{color:var(--ink2)} .small{font-size:13.5px}
+  .hidden{display:none!important}
+
+  .head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 14px}
+  .head .exc{font-size:17px;font-weight:600}
+  .badge{display:inline-block;padding:3px 10px;border-radius:8px;font-size:12.5px;font-weight:600;
+    background:var(--info-bg);color:var(--brand-d)}
+  .badge.pickup{background:var(--ok-bg);color:var(--ok)}
+
+  .card{background:var(--card);border:.5px solid var(--line);border-radius:12px;
+    padding:14px;margin-bottom:12px}
+  .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px 16px}
+  .fact .k{font-size:13.5px;color:var(--ink3)}
+  .fact .v{font-size:15px;margin-top:1px;word-break:break-all}
+  .fact .v.big{font-size:16px;font-weight:600}
+
+  .lbl{font-size:13.5px;color:var(--ink2);margin:0 0 6px}
+  input[type=text]{width:100%;border:.5px solid var(--line);border-radius:10px;
+    padding:0 12px;height:48px;font-size:16px;background:var(--card);color:var(--ink);
+    font-family:inherit}                     /* 16px:iOS 聚焦不缩放 */
+  .row{display:flex;gap:10px;align-items:stretch}
+  .row input{flex:1;min-width:0}
+  .btn{height:48px;border:none;border-radius:10px;font-size:15px;font-weight:600;
+    font-family:inherit;cursor:pointer;-webkit-appearance:none}
+  .btn:disabled{opacity:.5}
+  .btn-brand{background:var(--brand);color:#fff;padding:0 16px;width:100%}
+  .btn-ghost{background:var(--card);border:.5px solid var(--line);color:var(--ink);padding:0 16px}
+  .btn-scan{width:48px;flex:none;background:var(--info-bg);color:var(--brand-d);
+    border:.5px solid var(--line);font-size:19px;padding:0}
+
+  .receipts{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+  .rph{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;
+    border:.5px solid var(--line);background:var(--fill)}
+  .rph img{display:block;width:100%;height:100%;object-fit:cover}
+  .rph .del{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;
+    background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;
+    font-size:12px;line-height:1}
+  .rph .spin{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.5)}
+  .rph .spin::before{content:'';width:18px;height:18px;border:2px solid var(--line);
+    border-top-color:var(--brand);border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .radd{width:76px;height:76px;border-radius:10px;border:1px dashed var(--line);
+    display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--ink3);
+    background:var(--card);cursor:pointer}
+
+  .doneblock{padding:16px;border-radius:12px;background:var(--ok-bg);color:var(--ok)}
+  .doneblock .t{font-size:16px;font-weight:600;margin-bottom:4px}
+  .doneblock .s{font-size:13.5px;opacity:.9}
+
+  .working{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13.5px;color:var(--ink2)}
+  .working::before{content:'';width:16px;height:16px;flex:none;border:2px solid var(--line);
+    border-top-color:var(--brand);border-radius:50%;animation:spin .7s linear infinite}
+
+  .empty{padding:44px 16px;text-align:center;color:var(--ink3);font-size:14px;
+    background:var(--card);border:.5px solid var(--line);border-radius:12px}
+  .err{padding:14px;border-radius:10px;background:var(--danger-bg);color:var(--danger);font-size:14px}
+
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:80;
+    background:rgba(20,20,22,.94);color:#fff;padding:11px 18px;border-radius:10px;
+    font-size:14px;max-width:86vw;text-align:center}
+
+  /* 全屏扫码层 —— 只解**运单号**这一件事,没有拍照/多帧确认那一套(那是收货扫面单的活)。 */
+  .scanner{position:fixed;inset:0;z-index:70;background:#000;display:flex;flex-direction:column}
+  .scanner video{flex:1;width:100%;object-fit:cover;background:#000}
+  .scan-frame{position:absolute;left:12%;right:12%;top:38%;height:24%;
+    border:2px solid var(--scan);border-radius:12px;pointer-events:none}
+  .scan-hint{position:absolute;left:0;right:0;top:calc(38% - 34px);text-align:center;
+    color:#fff;font-size:14px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+  .scan-bottom{padding:14px 14px calc(env(safe-area-inset-bottom) + 14px);background:#000}
+  .scan-bottom .btn{width:100%}
+</style>
+</head>
+<body>
+<div class="hd"><h1>退货任务</h1></div>
+<div class="wrap">
+  <div id="body"><div class="empty">加载中…</div></div>
+</div>
+
+<!-- 🔴 这一行漏了整页就是 "Not authenticated" —— auth-helper.js 猴补丁 window.fetch,
+     给 /api/ 请求自动加 Authorization 头,本页所有 req()/上传都靠它。
+     见 test_public_pages_that_call_api_load_auth_helper。 -->
+<script src="/js/auth-helper.js"></script>
+<script src="/listing-app/local-image.js"></script>
+<script src="./lib/scan-decoder.js"></script>
+<script>
+const EXC = '/api/purchase-warehouse/exception-center';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+function toast(msg, ms){
+  const d = document.createElement('div');
+  d.className = 'toast'; d.textContent = msg; document.body.appendChild(d);
+  setTimeout(() => d.remove(), ms || 2800);
+}
+
+/* 422 的 detail 是数组不是字符串 —— 与 qc-review.html 同一处理(见那边的注释)。 */
+function detailOf(d){
+  const t = d && d.detail;
+  if(typeof t === 'string' && t) return t;
+  if(Array.isArray(t) && t.length){
+    return t.slice(0, 3).map(e => {
+      const f = (e.loc || [])
+        .filter(x => typeof x === 'string' && x !== 'body').join('.');
+      return (f ? f + '：' : '') + (e.msg || '格式不对')
+        + (e.input !== undefined ? '（收到 ' + JSON.stringify(e.input) + '）' : '');
+    }).join('；');
+  }
+  return '';
+}
+
+async function req(method, path, body){
+  const opt = {method, credentials:'include'};
+  if(body !== undefined){
+    opt.headers = {'Content-Type':'application/json'};
+    opt.body = JSON.stringify(body);
+  }
+  const r = await fetch(EXC + path, opt);
+  let d = null;
+  try{ d = await r.json(); }catch(e){}
+  if(!r.ok) throw new Error(detailOf(d) || ('请求失败 ' + r.status));
+  return d;
+}
+
+/* 深链:飞书退货卡的「去处理」按钮带 ?resolution=<id>,门户外壳把 vue-route 的
+   query 逐个塞进 iframe 的 src(frame.vue),所以这里读自己的 location.search
+   就够。容忍其它多余参数,不做严格校验。 */
+function currentResolutionId(){
+  return new URLSearchParams(location.search).get('resolution');
+}
+
+let view = null;
+
+async function load(){
+  const rid = currentResolutionId();
+  if(!rid){
+    $('body').innerHTML = `<div class="err">缺少 resolution 参数,这个链接打不开</div>`;
+    return;
+  }
+  try{
+    view = await req('GET', `/resolutions/${esc(rid)}/return-task`);
+  }catch(e){
+    $('body').innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    return;
+  }
+  render();
+}
+
+function pickupDateLabel(iso){
+  if(!iso) return '（待补码后才会有取件日）';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const d = new Date(iso + 'T00:00:00');
+  const diffDays = Math.round((d - today) / 86400000);
+  if(diffDays === 0) return '今天来取';
+  if(diffDays === 1) return '明天来取';
+  return iso + ' 来取';
+}
+
+function render(){
+  const res = view.resolution, exc = view.exception || {};
+  const isPickup = res.return_method === '上门取件';
+
+  const head = `
+    <div class="head">
+      <div class="exc">异常 #${esc(exc.id)}</div>
+      <span class="badge ${isPickup ? 'pickup' : ''}">${esc(res.return_method || '-')}</span>
+    </div>`;
+
+  const fact = (k, v, big) => v == null || v === ''
+    ? '' : `<div class="fact"><div class="k">${esc(k)}</div>
+            <div class="v${big ? ' big' : ''}">${esc(v)}</div></div>`;
+
+  const infoCard = `<div class="card facts">
+      ${fact('货', (exc.sku || '-') + (exc.product_name ? '（' + exc.product_name + '）' : ''), true)}
+      ${fact('本次意见范围', Object.prototype.hasOwnProperty.call(res,'warehouse_scope_quantity') ? (res.warehouse_scope_quantity == null ? '数量未记录，按当前意见核对实物' : res.warehouse_scope_quantity) : res.quantity, true)}
+      ${fact('在哪', view.location || '暂未查到')}
+      ${isPickup
+        ? fact('退货码', res.pickup_code || '（待补）') + fact('取件日', pickupDateLabel(res.pickup_date))
+        : fact('寄到', res.return_ship_to || '-')}
+    </div>`;
+
+  const manualHref = './exception-qc.html?resolution=' + encodeURIComponent(currentResolutionId()) + '&domain=return';
+  if(res.warehouse_manual_completion?.return){
+    $('body').innerHTML = head + infoCard + `<div class="doneblock"><div class="t">已人工补记在领星处理</div><div class="s">网站对应退货事项已收尾；未重复执行领星退货，也不代表接口已核验。</div></div><a class="btn btn-ghost" href="${manualHref}">查看补记／撤销误记</a>`;
+    return;
+  }
+  if(res.return_done){
+    $('body').innerHTML = head + infoCard + `
+      <div class="doneblock">
+        <div class="t">✓ 已办完</div>
+        <div class="s">${esc(res.return_handled_by_name || '-')} · ${esc((res.return_handled_at || '').slice(0,16).replace('T',' '))}</div>
+      </div>`;
+    return;
+  }
+
+  const actionsHtml = isPickup
+    ? `<div class="card">
+        <button class="btn btn-brand" id="btnHandoff">确认已交接</button>
+        <div class="small muted" style="margin-top:10px">
+          与飞书卡片上的「已交接」是同一个动作 —— 这里是它的网页兜底。</div>
+      </div>`
+    : `<div class="card">
+        <div class="lbl">运单号 <span style="color:var(--danger)">*</span></div>
+        <div class="row">
+          <input type="text" id="trackingNo" placeholder="扫码或手输运单号" />
+          <button class="btn btn-scan hidden" id="btnScan">▦</button>
+        </div>
+        <div class="lbl" style="margin-top:16px">运费截图(可选)</div>
+        <div class="receipts" id="receipts"></div>
+        <button class="btn btn-brand" id="btnDone" style="margin-top:16px">完成退货</button>
+      </div>`;
+
+  $('body').innerHTML = head + infoCard + actionsHtml + `<a class="btn btn-ghost" href="${manualHref}">补记已在领星处理</a><div id="working" class="hidden"></div>`;
+
+  if(isPickup){
+    $('btnHandoff').onclick = submitHandoff;
+  }else{
+    $('btnDone').onclick = submitSelfShip;
+    renderReceipts();     // 内部创建 #btnAddReceipt 并绑好它的 onclick
+    setupScan();
+  }
+}
+
+/* ---------- 自寄:运单号 + 运费截图(可选) ---------- */
+
+let receiptUrls = [];   // 已上传成功的 URL;上传中的槽位另放 pending 数组配合渲染
+let pendingReceipts = []; // {previewUrl, promise}
+
+function renderReceipts(){
+  const box = $('receipts');
+  if(!box) return;
+  const done = receiptUrls.map((url, i) => `
+    <div class="rph"><img src="${esc(localProductImage(url, true))}" />
+      <div class="del" data-i="${i}">✕</div></div>`).join('');
+  const pending = pendingReceipts.map(p => `
+    <div class="rph"><img src="${esc(p.previewUrl)}" /><div class="spin"></div></div>`).join('');
+  box.innerHTML = done + pending + `<div class="radd" id="btnAddReceipt">＋</div>`;
+  $('btnAddReceipt').onclick = () => pickImage(addReceipt);
+  box.querySelectorAll('.del').forEach(el => {
+    el.onclick = () => { receiptUrls.splice(+el.dataset.i, 1); renderReceipts(); };
+  });
+}
+
+function addReceipt(file){
+  const previewUrl = URL.createObjectURL(file);
+  const slot = {previewUrl};
+  pendingReceipts.push(slot);
+  renderReceipts();
+  slot.promise = uploadWithRetry(file).then(url => {
+    pendingReceipts = pendingReceipts.filter(p => p !== slot);
+    if(url) receiptUrls.push(url);
+    else toast('这张截图没传上去,可以再加一张或直接提交(截图是可选项)');
+    renderReceipts();
+  });
+}
+
+/* 手机拍照/截图动辄十几 MB;上传前压到长边≤1920、JPEG q0.8。
+   非图 / HEIC 加载失败 / 压不小 → 用原图兜底。(与 receiving.html 同一份实现) */
+function compressImage(file){
+  return new Promise(resolve=>{
+    try{
+      if(!file||!file.type||file.type.indexOf('image/')!==0){resolve(file);return;}
+      const url=URL.createObjectURL(file);const img=new Image();
+      img.onload=()=>{URL.revokeObjectURL(url);
+        try{
+          const MAX=1920;let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+          if(!w||!h){resolve(file);return;}
+          const s=Math.min(1,MAX/Math.max(w,h));w=Math.round(w*s);h=Math.round(h*s);
+          const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+          cv.getContext('2d').drawImage(img,0,0,w,h);
+          cv.toBlob(b=>{resolve(b&&b.size<file.size?b:file);},'image/jpeg',0.8);
+        }catch(e){resolve(file);}
+      };
+      img.onerror=()=>{URL.revokeObjectURL(url);resolve(file);};
+      img.src=url;
+    }catch(e){resolve(file);}
+  });
+}
+
+/* 图床上传,3 次仍失败返回 null —— 调用方据此提示「可以再传一次」,不拦提交
+   (运费截图本来就是可选项)。
+   🔴 URL 写死字符串:auth-helper.js 的 fetch 重写只认 `typeof url==='string' &&
+   url.startsWith('/api/')`,拼接变量或传 Request 对象都会跳过它,请求不带门户
+   token,后端一律 401。 */
+async function uploadWithRetry(file, tries){
+  tries = tries || 3;
+  let cf;
+  try{ cf = await compressImage(file); }catch(e){ cf = file; }
+  for(let i = 0; i < tries; i++){
+    try{
+      const fd = new FormData(); fd.append('file', cf, cf.name || 'photo.jpg');
+      const r = await fetch('/api/purchase-warehouse/upload', {method:'POST', credentials:'include', body: fd});
+      const d = await r.json();
+      if(d && d.url) return d.url;
+    }catch(e){}
+  }
+  return null;
+}
+
+/* ---- 取图:自己弹「拍照 / 从相册选」,不用系统那一套 ----
+   裸 <input accept="image/*"> 在 iOS 弹三选一、Android Chrome(13 起)直接进系统
+   照片选择器(那里面没有相机入口)—— 两端不一致,故自己给统一入口(与
+   qc-workbench.html 的 pickImage 同一份做法):
+     拍照     → capture="environment",两端都直接开后置相机
+     从相册选 → 不带 capture
+   两个 input 建好常驻不销毁:iOS 上把 input 摘掉,change 可能就不回来了。 */
+const picIn = {};
+function picInput(cam){
+  const k = cam ? 'cam' : 'lib';
+  if(!picIn[k]){
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*';
+    if(cam) inp.setAttribute('capture', 'environment');
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
+    picIn[k] = inp;
+  }
+  return picIn[k];
+}
+
+function pickImage(cb){
+  const d = document.createElement('div');
+  d.className = 'toast';
+  d.style.cssText = 'left:0;right:0;bottom:0;transform:none;border-radius:14px 14px 0 0;'
+    + 'padding:10px 0 calc(env(safe-area-inset-bottom) + 10px);max-width:none;background:var(--card)';
+  d.innerHTML = `
+    <button class="btn" style="width:100%;height:52px;background:none;color:var(--ink)" data-cam="1">拍照</button>
+    <button class="btn" style="width:100%;height:52px;background:none;color:var(--ink)" data-cam="">从相册选</button>
+    <button class="btn" style="width:100%;height:52px;background:none;color:var(--danger)" data-x="1">取消</button>`;
+  const close = () => d.remove();
+  d.querySelector('[data-x]').onclick = close;
+  d.querySelectorAll('[data-cam]').forEach(b => {
+    b.onclick = () => {
+      const inp = picInput(!!b.dataset.cam);
+      close();
+      inp.value = '';
+      inp.onchange = e => {
+        const f = e.target.files && e.target.files[0];
+        if(f) cb(f);
+      };
+      inp.click();
+    };
+  });
+  document.body.appendChild(d);
+}
+
+/* ---------- 扫码:只解运单号 ---------- */
+
+MWScan.warmup();   // 页面加载就探原生 + 预拉 wasm,别等到点扫码才开始下
+
+async function setupScan(){
+  // 必须 await:warmup 可能还没落地,不等就恒为「可用」——引擎真挂了会变成
+  // 「按了扫码键却什么都不发生」,人只能干等。不可用就直接藏键,降级手输。
+  await MWScan.warmup();
+  const btn = $('btnScan');
+  if(!btn) return;
+  if(MWScan.unavailable()){ btn.classList.add('hidden'); return; }
+  btn.classList.remove('hidden');
+  btn.onclick = openScanner;
+}
+
+let camStream = null, scanning = false, lastTick = 0;
+
+async function openScanner(){
+  const wrap = document.createElement('div');
+  wrap.className = 'scanner';
+  wrap.id = 'scanner';
+  wrap.innerHTML = `
+    <video id="scanVideo" playsinline muted></video>
+    <div class="scan-frame"></div>
+    <div class="scan-hint" id="scanHint">正在启动摄像头…</div>
+    <div class="scan-bottom"><button class="btn btn-ghost" id="btnScanCancel">取消</button></div>`;
+  document.body.appendChild(wrap);
+  $('btnScanCancel').onclick = closeScanner;
+
+  if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)){
+    toast(window.isSecureContext ? '这个浏览器打不开摄像头,请手输运单号。'
+      : '当前是 HTTP 访问,浏览器禁用了摄像头,请手输运单号。');
+    closeScanner();
+    return;
+  }
+
+  const video = $('scanVideo');
+  try{
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode: 'environment', width: {ideal: 1280}}
+    });
+    video.setAttribute('playsinline', '');
+    video.srcObject = camStream;
+    await video.play();
+  }catch(e){
+    toast('摄像头打开失败,请手输运单号。');
+    closeScanner();
+    return;
+  }
+
+  $('scanHint').textContent = '对准运单条码';
+  scanning = true;
+  scanLoop(video);
+}
+
+async function scanLoop(video){
+  if(!scanning) return;
+  const now = Date.now();
+  if(now - lastTick >= 180){
+    lastTick = now;
+    const v = await MWScan.decode(video);     // 解不出返回 null,不抛
+    if(v && scanning){ onScanned(v); return; }
+  }
+  requestAnimationFrame(() => scanLoop(video));
+}
+
+function onScanned(no){
+  scanning = false;
+  navigator.vibrate && navigator.vibrate(60);
+  const input = $('trackingNo');
+  if(input) input.value = no;
+  closeScanner();
+}
+
+function closeScanner(){
+  scanning = false;
+  if(camStream){ camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  const el = $('scanner');
+  if(el) el.remove();
+}
+
+/* ---------- 提交 ---------- */
+
+async function submitSelfShip(){
+  const trackingNo = ($('trackingNo').value || '').trim();
+  if(!trackingNo){ toast('先填或扫运单号'); return; }
+  if(pendingReceipts.length){ toast('还有截图在上传,等一下再提交'); return; }
+  await submit({tracking_no: trackingNo, receipts: receiptUrls});
+}
+
+async function submitHandoff(){
+  await submit({});
+}
+
+async function submit(body){
+  const rid = currentResolutionId();
+  const btn = $('btnDone') || $('btnHandoff');
+  if(btn){ btn.disabled = true; }
+  $('working').classList.remove('hidden');
+  $('working').innerHTML = `<div class="working">提交中…</div>`;
+  try{
+    const revision = view?.resolution?.warehouse_decision_revision;
+    const payload = typeof revision === 'number' ? {...body, expected_decision_revision: revision} : body;
+    const r = await req('POST', `/resolutions/${esc(rid)}/return-done`, payload);
+    if(r && r.already){
+      toast('这单已由别人办完');
+    }else{
+      toast('已完成', 2200);
+    }
+  }catch(e){
+    if(btn) btn.disabled = false;
+    $('working').classList.add('hidden');
+    toast(e.message, 4000);
+    return;
+  }
+  await load();   // 不管成功还是 already,重新拉一遍看最新状态(转只读)
+}
+
+load();
+</script>
+</body>
+</html>

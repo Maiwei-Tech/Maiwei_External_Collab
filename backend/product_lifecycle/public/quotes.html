@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>物流报价对比</title>
+<link rel="stylesheet" href="/product-lifecycle-app/style.css">
+<link rel="stylesheet" href="/product-lifecycle-app/quotes.css?v=20261111-structured">
+<script src="/product-lifecycle-app/auth.js"></script>
+<script src="/product-lifecycle-app/ui.js" defer></script>
+<script src="/product-lifecycle-app/quote-comparison.js?v=20261109-reachable" defer></script>
+<script src="/product-lifecycle-app/quotes.js?v=20261111-structured" defer></script>
+</head>
+<body class="quotes-page">
+<header>
+  <h1>物流渠道洞察</h1>
+  <nav aria-label="物流页面">
+    <a href="/product-lifecycle-app/index.html">BI 看板</a>
+    <a href="/product-lifecycle-app/map.html">轨迹地图</a>
+    <a href="/product-lifecycle-app/quotes.html" class="on" aria-current="page">报价对比</a>
+    <a href="/product-lifecycle-app/flow.html">发货流向</a>
+    <a href="/product-lifecycle-app/verify.html">数据校验</a>
+  </nav>
+  <div class="spacer"></div><span class="meta" id="meta">正在读取报价</span>
+</header>
+<main class="wrap quotes-main">
+  <div class="q-heading">
+    <div><h2>物流报价对比</h2><p>直接查看已发布价格与时效，展开渠道查看完整费用、计费条件和注意事项。更新报价请到上方“报价上传与发布”，上传原表后由 AI 识别、核对发布。</p></div>
+    <div class="q-actions"><a href="#noticeLibrary">随附调价通知</a><a href="#sourceLibrary">下载核对原件</a></div>
+  </div>
+  <section class="q-panel" aria-labelledby="quoteTitle">
+    <div class="q-section-head">
+      <div><h2 id="quoteTitle">物流商渠道报价</h2><p id="quoteSummary" aria-live="polite">正在读取…</p></div>
+      <div class="q-actions"><button id="refreshQuotes" type="button">刷新报价</button><button id="openImport" type="button" hidden>导入运营汇总表</button></div>
+    </div>
+    <form id="quoteFilters" class="q-filters" aria-label="筛选报价">
+      <label>国家<select id="fCountry"><option value="">全部国家</option></select></label>
+      <label>FBA 仓库代码<input id="fWarehouse" type="search" list="warehouseOptions" maxlength="10" placeholder="如 EMA5，支持直接输入" autocomplete="off" aria-describedby="comparisonBasis"></label>
+      <datalist id="warehouseOptions"></datalist>
+      <label>运输方式<select id="fMode"><option value="">全部方式</option></select></label>
+      <label>货型<select id="fCargo"><option value="">全部货型</option><option>普通货</option><option>带电货</option><option>纺织品</option></select></label>
+      <label>税制<select id="fTax"><option value="">全部税制</option><option>包税</option><option>自税 / 递延</option></select></label>
+      <label>计费重（kg，选填）<input id="fWeight" type="number" min="0.01" max="1000000" step="0.01" placeholder="填写后计算本票运费基价"></label>
+      <label>物流商<select id="fCarrier"><option value="">全部物流商</option></select></label>
+      <label>报价周<select id="fWeek"><option value="">全部现行报价</option></select></label>
+      <label>报价状态<select id="fStatus"><option value="">全部状态</option><option value="numeric">有数值报价</option><option value="unresolved">待核实 / 图片报价</option><option value="suspended">已停发</option><option value="manual">人工维护</option></select></label>
+      <label class="q-search">渠道 / 规则 / 来源<input id="q" type="search" maxlength="200" placeholder="搜索渠道、费用说明或文件名"></label>
+      <button id="resetFilters" type="button">清空筛选</button>
+    </form>
+    <p id="periodBasis" class="q-footnote">每周按周一至周日，以报价日期归周；未留存的历史版本不倒推。未提供的费用不能按 0 计算。</p>
+    <div class="q-view-bar"><div class="q-actions" role="group" aria-label="报价展示方式"><button type="button" data-quote-view="rules" aria-pressed="true">全部渠道报价</button><button type="button" data-quote-view="compare" aria-pressed="false">按仓库比价</button></div><label id="pendingToggle" class="q-checkbox" hidden><input id="fPending" type="checkbox">查看适用范围待核实的报价</label></div>
+    <p id="comparisonBasis" class="q-footnote">报价直接读取已发布内容，不依赖原表目录。按仓库比价时，请选国家、目的仓和运输方式；未注明适用范围的渠道单独核对。价格及费用保留原币种、计费单位和条件。</p>
+    <p id="comparisonSummary" class="q-footnote" role="status" hidden></p>
+    <div id="quoteState" class="q-state" role="status">正在加载渠道报价…</div>
+    <div id="quoteResults" aria-live="polite"></div>
+    <div id="quotePagination" class="q-pagination" hidden></div>
+    <p class="q-footnote">本票运费基价＝当前计费重×对应公斤单价，不含票费、品名费、税费及条件附加费。差额只比较同国家、目的仓、方式、货型、税制和币种的明确适用报价，不代表最终总价或渠道推荐。计泡及重量进位规则请核对原表。</p>
+  </section>
+  <details class="q-panel q-library" id="noticeLibrary" aria-labelledby="noticeTitle">
+    <summary id="noticeTitle">随报价发布的调价通知</summary>
+    <div class="q-section-head"><p>保留生效日期、适用产品与完整通知；涨跌幅不是渠道基价。</p><button id="refreshNotices" type="button">刷新通知</button></div>
+    <div id="noticeState" class="q-state" role="status">展开后读取随附通知。</div>
+    <div id="notices"></div>
+  </details>
+  <details class="q-panel q-library" id="sourceLibrary" aria-labelledby="sourceTitle">
+    <summary id="sourceTitle">核对附件 · 已发布原件</summary>
+    <div class="q-section-head"><p>原件仅供下载核对；价格、费用与注意事项在上方直接查看。</p><div class="q-actions"><button id="refreshFiles" type="button">刷新附件</button><button id="loadLegacyFiles" type="button">查找旧本地资料</button></div></div>
+    <label class="q-source-search">查找文件<input id="fileSearch" type="search" placeholder="物流商或文件名"></label>
+    <div id="fileState" class="q-state" role="status">展开后读取已发布附件，无需挂载原表目录。</div>
+    <div class="q-source-layout">
+      <div id="files" class="q-files" aria-label="原始报价文件"></div>
+      <div id="sourceReader" class="q-reader"><div class="q-state">选择原件查看发布信息或下载。</div></div>
+    </div>
+  </details>
+</main>
+<dialog id="quoteEditor" class="q-dialog" aria-labelledby="editTitle">
+  <form id="editForm">
+    <div class="q-section-head"><h2 id="editTitle">维护报价</h2><button type="button" data-close="quoteEditor" aria-label="关闭报价编辑">关闭</button></div>
+    <p id="editIdentity"></p>
+    <label>人工报价<textarea id="editValue" rows="7" placeholder="每行一个价档，保留重量、币种及计费单位"></textarea></label>
+    <p class="q-footnote">人工值优先生效，重新导入汇总表不会覆盖。清空并保存会撤销人工值，恢复 Excel 原报价。</p>
+    <p id="editMessage" class="q-message" role="status" hidden></p>
+    <div class="q-actions"><button type="button" data-close="quoteEditor">取消</button><button id="saveQuote" class="q-primary" type="submit">保存报价</button></div>
+  </form>
+</dialog>
+<dialog id="quoteImport" class="q-dialog" aria-labelledby="importTitle">
+  <form id="importForm">
+    <div class="q-section-head"><h2 id="importTitle">导入运营汇总表</h2><button type="button" data-close="quoteImport" aria-label="关闭汇总表导入">关闭</button></div>
+    <p>仅接受运营维护的完整《物流发货渠道》汇总表。导入会新增、更新渠道，并下架本次汇总表中没有的旧渠道；人工报价保留。</p>
+    <p class="q-warning">不要把某一家货代的原始报价表直接导入这里，以免其他渠道被下架。各物流商原表请使用门户上方的“报价上传与发布”，由 AI 识别、核对后发布。</p>
+    <label>完整汇总表<input id="up" type="file" accept=".xlsx,.xls,.xlsm" required></label>
+    <label class="q-checkbox"><input id="confirmImport" type="checkbox" required>我确认这是完整的运营汇总表，已核对下架范围</label>
+    <p id="importMessage" class="q-message" role="status" hidden></p>
+    <div class="q-actions"><button type="button" data-close="quoteImport">取消</button><button id="submitImport" class="q-primary" type="submit">导入汇总表</button></div>
+  </form>
+</dialog>
+</body>
+</html>

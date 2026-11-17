@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<meta name="theme-color" content="#024eba" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<!-- 关 Referer —— 凭证已经走 fragment(见下面 script 顶部那段),fragment 本来就不进
+     Referer,所以这里是**双保险**而不是唯一防线:防的是将来有人把 t 挪回 query,
+     或者页面里加了别的同源导航。留着,别删。 -->
+<meta name="referrer" content="no-referrer" />
+<title>组装打卡</title>
+<!-- 门户 token 映射(与 receiving.html / qc.html 共用一份)。必须在下面的样式块之前。 -->
+<link rel="stylesheet" href="./portal-tokens.css?v=5" />
+<!-- ⚠️ 本页**不引** /js/auth-helper.js:它重写全局 fetch,给所有 /api/ 请求塞 Bearer,
+     且任何 401 都会 AUTH.logout() 把窗口跳到 '/'。免登录页引了它第一次请求就被弹走。
+     也不引 zxing:本页不扫码(是被扫的那一端)。 -->
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px;line-height:1.5}
+  .hd{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;background:var(--brand);color:#fff}
+  .hd h1{margin:0;font-size:17px;font-weight:600}
+  .wrap{padding:14px 14px calc(env(safe-area-inset-bottom) + 28px);max-width:520px;margin:0 auto}
+  .card{background:var(--card);border:.5px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .muted{color:var(--ink2)} .small{font-size:13.5px}
+  .lbl{font-size:13.5px;color:var(--ink2);margin:0 0 6px}
+  .hidden{display:none!important}
+  .req{color:var(--danger);font-weight:600}
+
+  /* 步骤条 —— 与 receiving.html 同一份规则(那边是三步,这边两步)。
+     组装只有两个动作,所以格子数不同,视觉手势保持一致。 */
+  .steps{display:flex;align-items:center;gap:6px;padding:10px 14px;background:var(--card);
+    border-bottom:.5px solid var(--line);position:sticky;top:0;z-index:4;font-size:13.5px}
+  .steps .s{display:flex;align-items:center;gap:6px;color:var(--ink3)}
+  .steps .s.on{color:var(--brand-d);font-weight:600}
+  .steps .s.done{color:var(--ink2)}
+  .steps .n{display:flex;align-items:center;justify-content:center;width:20px;height:20px;flex:none;
+    border-radius:50%;background:var(--fill);color:var(--ink3);font-size:12px}
+  .steps .s.on .n{background:var(--brand);color:#fff}
+  .steps .s.done .n{background:var(--info-bg);color:var(--brand-d)}
+  .steps .arrow{color:var(--ink3);flex:none}
+
+  input[type=text]{width:100%;height:48px;border:.5px solid var(--line);border-radius:10px;
+    padding:0 12px;font-size:16px;background:var(--card);color:var(--ink);
+    font-family:inherit}                       /* 16px:iOS 聚焦不缩放 */
+  .btn{height:48px;border:none;border-radius:10px;font-size:15px;font-weight:600}
+  .btn:disabled{opacity:.5}
+  .btn-brand{background:var(--brand);color:#fff;padding:0 16px}
+  /* 现场戴手套点屏:主操作独占一行、60px 高、18px 字,点不偏 */
+  .big{display:block;width:100%;height:60px;font-size:18px;margin-top:14px}
+
+  .working{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink2)}
+  .working::before{content:'';width:16px;height:16px;flex:none;border:2px solid var(--line);
+    border-top-color:var(--brand);border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* 板号条 —— 用 receiving.html 的 .nobar(info-bg 底 + 等宽号 + 副标)。
+     字号比那边的 15px 大:这串要隔着一臂和纸单上的板号核对,而收货那边的
+     快递单号是刚扫出来的、不需要人工比对。 */
+  .nobar{display:flex;align-items:center;gap:10px;background:var(--info-bg);border-radius:10px;
+    padding:10px 12px;margin-bottom:12px}
+  .nobar .no{font-family:ui-monospace,Menlo,monospace;font-weight:600;font-size:19px;
+    line-height:1.3;color:var(--brand-d);word-break:break-all}
+  /* 13.5px 而不是 receiving.html 那边的 12px:那边这行是数据来源标注(装饰),
+     这边是要人照着做的动作指引(核对板号),按项目字号下限得 13.5+ */
+  .nobar .src{font-size:13.5px;color:var(--ink2);margin-top:2px}
+  .stline{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+  .st{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:8px;
+    font-size:14px;font-weight:600;background:var(--fill);color:var(--ink2)}
+  .st.s1{background:var(--info-bg);color:var(--brand-d)}
+  .st.s2{background:var(--brand);color:#fff}
+  .st.s3{background:#2e9e5b;color:#fff}
+  .tablerow{margin-top:10px;padding-top:10px;border-top:.5px solid var(--line);
+    font-size:14px;color:var(--ink2)}
+  .tablerow b{font-size:15px;color:var(--ink)}
+  .tablerow .sep{margin:0 6px;color:var(--ink3)}
+  /* 本板应完成 —— 现场戴手套看,数字要大;明细走细线列表,与 .tablerow 同一份分隔线 */
+  .planhd{font-size:14px;color:var(--ink2)}
+  .planhd b{font-size:22px;color:var(--ink);margin-left:4px}
+  .planrow{display:flex;align-items:baseline;gap:8px;margin-top:8px;padding-top:8px;
+    border-top:.5px solid var(--line);font-size:14px;color:var(--ink)}
+  .planrow .sku{flex:1;min-width:0;word-break:break-all}
+  .planrow .tag{font-size:11px;color:var(--ink2);border:.5px solid var(--line);
+    border-radius:4px;padding:1px 5px;flex:none}
+  .planrow .qty{font-size:17px;font-weight:600;flex:none}
+  .planrow .qty.unknown{font-size:13.5px;font-weight:400;color:var(--ink2)}
+  .note{margin:10px 0 0}
+  .ok{font-size:17px;font-weight:600;color:#2e9e5b}
+  /* 操作失败 —— 与 receiving.html 的 .redo 同一份视觉(轻量提示条,不是大红块) */
+  .redo{margin-top:12px;padding:10px 12px;border-radius:10px;background:#fdeaea;
+    color:var(--danger);font-size:13.5px}
+  /* 打卡成功但状态没同步到质检那边 —— 不是失败,所以用 receiving.html 的琥珀色
+     (.dup/.dupblock 同一份),不用红色。现场照常干活,只是需要知会一声。 */
+  .warn{margin-top:12px;padding:10px 12px;border-radius:10px;background:#faeeda;
+    color:#854f0b;font-size:13.5px;line-height:1.6}
+  /* 整页打不开才用这个:比 .redo 重,因为它是本页唯一剩下的内容 */
+  .bad{padding:12px;border-radius:10px;background:#fdeaea;color:var(--danger);
+    font-size:15px;font-weight:600;line-height:1.6}
+  .toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:rgba(20,20,20,.92);
+    color:#fff;padding:14px 22px;border-radius:12px;font-size:15px;z-index:60;text-align:center;max-width:82%}
+</style>
+</head>
+<body>
+  <div class="hd"><h1>组装打卡</h1></div>
+
+  <!-- 步骤条 —— 与 receiving.html 同一手势。收货是三步(面单/整体/确认),
+       组装只有两个动作,所以两格。整页打不开时由 fatal() 一起藏掉。 -->
+  <div class="steps hidden" id="steps">
+    <span class="s" id="st1"><span class="n">1</span>开始组装</span>
+    <span class="arrow">›</span>
+    <span class="s" id="st2"><span class="n">2</span>整板完成</span>
+  </div>
+
+  <div class="wrap">
+    <div class="card" id="boot"><div class="working">正在读取周转板…</div></div>
+
+    <!-- 打不开:URL 缺参数 / 凭证不通过。文案全部在 JS 里给,见那边的注释 -->
+    <div class="card hidden" id="fatal"><div class="bad" id="fatalText"></div></div>
+
+    <section id="main" class="hidden">
+      <!-- 板号条 —— 与 receiving.html 的快递单号条同一视觉 -->
+      <div class="nobar">
+        <div>
+          <div class="no" id="boardNo">—</div>
+          <div class="src">周转板 · 请与纸单上的板号核对</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="stline">
+          <span class="st" id="status">—</span>
+          <span class="small muted" id="hint"></span>
+        </div>
+        <div class="tablerow hidden" id="tableRow">桌号 <b id="tableNow"></b></div>
+        <div class="tablerow hidden" id="opRow">负责人 <b id="opNow"></b></div>
+        <!-- 开工时间 + 已耗时。组装中实时跳,完工后定格成总耗时 -->
+        <div class="tablerow hidden" id="timeRow">
+          <span id="timeLead">开工</span> <b id="startNow"></b>
+          <span class="sep">·</span>
+          <span id="elapsedLead">已干</span> <b id="elapsedNow"></b>
+        </div>
+      </div>
+
+      <!-- 本板应完成 —— 三个状态都显示。取不到(质检那边不可用)整块不出现 -->
+      <div class="card hidden" id="boxPlan">
+        <div class="planhd">本板应完成 <b id="planTotal">—</b></div>
+        <div id="planList"></div>
+        <p class="small muted note" id="planNote"></p>
+      </div>
+
+      <!-- ① 待组装 -->
+      <div class="card hidden" id="boxPending">
+        <p class="lbl" style="margin-top:0">组装拉线<span class="req"> · 必选</span></p>
+        <!-- 🔴 名录由云仓管理在「位置管理」里维护,现场只能选、不能编
+             (用户 2026-08-25)。手填时代同一条线被写成「1线」「一线」「1號線」,
+             按线看产能等于白看。
+             ⚠️ 名录为空 / 没查成时 JS 会把这个 select 换回一个手填 input ——
+             发版那一刻名录必然是空的,那时候卡住开工就是停整条线。 -->
+        <select id="tableNo"></select>
+        <p class="lbl">负责人姓名<span class="req"> · 必填</span></p>
+        <input type="text" id="opName" maxlength="64" autocomplete="off" placeholder="这板由谁负责组装" />
+        <button class="btn btn-brand big" id="btnStart" onclick="onStart()">开始组装</button>
+      </div>
+
+      <!-- ② 组装中 -->
+      <div class="card hidden" id="boxDoing">
+        <button class="btn btn-brand big" id="btnFinish" style="margin-top:0" onclick="onFinish()">整板完成</button>
+        <p class="small muted note">这板的货全部装完、贴好标再点。<b>点完就不能再改了。</b></p>
+      </div>
+
+      <!-- ③ 组装完成(终态,只读) -->
+      <div class="card hidden" id="boxDone">
+        <div class="ok">✓ 这板已经报过整板完成</div>
+        <p class="small muted note">这板已经报完,再扫这张纸只能查看。纸单可以交给入库了。</p>
+      </div>
+
+      <!-- 打卡记下了但没同步到质检那边(board_synced:false)。不阻断,只是要知会 -->
+      <div class="warn hidden" id="syncWarn"></div>
+
+      <!-- 操作失败(不是整页打不开)—— 用 receiving.html 的轻量提示条 -->
+      <div class="redo hidden" id="err"></div>
+      <div class="working hidden" id="working">正在提交…</div>
+    </section>
+  </div>
+
+<script>
+// 组装页 —— 免登录,身份完全由 URL 里的 t 决定。
+// 契约见 backend/purchase_warehouse/assembly/router.py(三个免登录端点)。
+//
+// 🔴 **token 走 fragment(`#t=`),不是 query。** 二维码里的地址长这样:
+//       .../assembly.html?board=<板号>#t=<token>
+//    浏览器**不把 # 后面的内容发给服务端** —— 不进请求行、不进 Referer。
+//    这一条同时断掉了三条日志路径,少一条都会让 72h 有效的凭证明文躺在日志里:
+//      ① access_log —— portal-http.conf 的 log_format 用 $uri(query 被剥),本来就安全
+//      ② error_log  —— portal.conf:14,记的是**完整 request URI**,`$uri` 那套剥不掉它,
+//         Referrer-Policy 也管不着。上游超时 / 发版重启时在飞的 502 / 车间 wifi 抖动
+//         导致的 client prematurely closed,都会把整行 URL 写进去。**这条只有 fragment 堵得住。**
+//      ③ Referer —— 本页发出的每次 /api/ 请求。<head> 的 <meta name="referrer"> 与下面
+//         fetch 的 referrerPolicy 两处显式关掉;fragment 本来就不进 Referer,这两处是双保险。
+//    board 故意**留在 query**:板号不是凭证,进日志反而有排障价值(能看出是哪块板出的问题)。
+//    ⚠️ 别为了"兼容"再去读 ?t= —— 那等于把刚堵上的三条路径重新打开。
+//
+// ⚠️ 本文件是公开静态文件(main.py 的 /purchase-warehouse-app 挂载 裸 StaticFiles 挂载,没有也不可能有鉴权),
+//    任何人都能 GET 到全文 —— 所以这里**不许**内联任何板号或调试用默认 token。
+const API = '/api/purchase-warehouse/assembly';
+const BOARD = (new URLSearchParams(location.search).get('board') || '').trim();
+// hash 去掉开头的 '#' 之后就是一段普通的 k=v 串,交给 URLSearchParams 解析。
+// 刷新 / 后退都保留 fragment,所以不需要额外把它存进 sessionStorage。
+const TOKEN = (new URLSearchParams((location.hash || '').replace(/^#/, '')).get('t') || '').trim();
+const BPATH = '/boards/' + encodeURIComponent(BOARD);
+
+let busy = false;
+let lastTable = null;                     // 桌号回显用;整板完成时的响应里不带它
+/* 拉线控件当前是哪一种。'select' = 名录里选(正常);'input' = 名录空 / 没查成
+   时的回退手填 —— 发版那一刻名录必然是空的,那时候卡住开工就是停整条线。 */
+let lineMode = 'select';
+let lastOperator = null;                  // 负责人回显,同上
+let lastPlan = null;                      // 本板应完成 —— 完工响应里不带,靠它保住不闪没
+let lastStarted = null;                   // 开工时间(ISO),算已耗时用
+let lastFinished = null;                  // 完工时间(ISO),有它就定格成总耗时
+let clockTimer = null;                    // 已耗时的跳动定时器
+
+function $(id){return document.getElementById(id);}
+function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;
+  document.body.appendChild(el);setTimeout(()=>el.remove(),2000);}
+
+// 401 / 403 的文案**一律用后端原文** —— service.verify_token 已经把
+// 「凭证已过期,请找质检员重新打印组装单」「这块板已经报过整板完成,不能再改了」
+// 这类能直接读的句子写好了,前端再编一遍只会让现场看到与实际原因不符的提示。
+// detail 不是字符串的只有 422(桌号空/超长撞 pydantic 校验),给一句人话兜底。
+function detailOf(d){
+  const t = d && d.detail;
+  if(typeof t === 'string' && t) return t;
+  if(Array.isArray(t) && t.length) return '桌号或负责人姓名填得不对,请重新填一下';
+  return '这一步没成功,请再试一次';
+}
+
+async function call(method, path, body){
+  let r;
+  try{
+    r = await fetch(API + path, {
+      method,
+      // ⚠️ 不要 credentials:'include',不要 Authorization 头。
+      //    自定义头是这条链路唯一的凭证形式;塞进 Authorization 会被
+      //    SlidingRefreshMiddleware(main.py:208-252)当登录票去解码。
+      // 与 <head> 里的 <meta name="referrer"> 成对,是 fragment 之外的双保险,别删
+      referrerPolicy: 'no-referrer',
+      headers: {'X-Assembly-Token': TOKEN, 'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined
+    });
+  }catch(e){
+    // 断网 / 连不上,不是业务错误,别把浏览器那句英文抛给现场
+    throw new Error('连不上服务器,请检查手机网络后重试');
+  }
+  const d = await r.json().catch(() => ({}));
+  if(!r.ok) throw new Error(detailOf(d));
+  return d;
+}
+
+// 三个状态:待组装(填桌号 + 开始) / 组装中(整板完成) / 组装完成(只读终态)
+const HINT = {
+  '待组装': '填好桌号就可以开工',
+  '组装中': '装完这板再点完成',
+  '组装完成': '已完工,不用再操作'
+};
+const CLS = {'待组装':'s1', '组装中':'s2', '组装完成':'s3'};
+
+// 步骤条:两格分别对应「开始组装」「整板完成」两个动作。
+// 待组装 → 第 1 格 on;组装中 → 第 1 格 done、第 2 格 on;组装完成 → 两格都 done。
+// ⚠️ 判断当前态一律用 classList,**不要** className.indexOf('on') ——
+//    'done' 里就含 'on',字符串匹配会把已完成的格子误判成当前格。
+const STEPS = {
+  '待组装':   ['on', ''],
+  '组装中':   ['done', 'on'],
+  '组装完成': ['done', 'done']
+};
+function setSteps(st){
+  const pair = STEPS[st] || ['', ''];
+  ['st1','st2'].forEach((id, i) => {
+    const el = $(id);
+    el.classList.remove('on', 'done');
+    if(pair[i]) el.classList.add(pair[i]);
+  });
+  $('steps').classList.remove('hidden');
+}
+
+// 本板应完成。质检那边不可用 / 板上没货 → 整块不显示,打卡照常(后端已 fail-soft)。
+// `qty` 为 null = 那个单元还没点完数,显示「待点数」而不是 0 —— 写 0 会被当成「不用做」。
+function renderPlan(plan){
+  if(plan) lastPlan = plan;
+  const p = lastPlan;
+  const items = (p && Array.isArray(p.items)) ? p.items : [];
+  $('boxPlan').classList.toggle('hidden', !items.length);
+  if(!items.length) return;
+
+  $('planTotal').textContent = (p.total != null ? p.total : '—');
+  $('planList').innerHTML = '';
+  let pending = 0;
+  for(const it of items){
+    const row = document.createElement('div');
+    row.className = 'planrow';
+    const sku = document.createElement('span');
+    sku.className = 'sku';
+    sku.textContent = it.sku || '—';
+    row.appendChild(sku);
+    if(it.po_urgent){
+      const urgent = document.createElement('span');
+      urgent.className = 'tag'; urgent.textContent = '采购加急';
+      row.appendChild(urgent);
+    }
+    if(it.kind === 'combo'){
+      const tag = document.createElement('span');
+      tag.className = 'tag'; tag.textContent = '组合品';
+      row.appendChild(tag);
+    }
+    const qty = document.createElement('span');
+    if(it.qty == null){ qty.className = 'qty unknown'; qty.textContent = '待点数'; pending++; }
+    else { qty.className = 'qty'; qty.textContent = it.qty; }
+    row.appendChild(qty);
+    $('planList').appendChild(row);
+  }
+  $('planNote').textContent = (pending
+    ? ('有 ' + pending + ' 项还没点完数,上面的总数不含它们')
+    : '') + (items.some(it => it.po_urgency_error) ? ' 采购加急标记暂时读取失败，请刷新重试。' : '');
+}
+
+/** 「2026-08-17T13:20:05」→「13:20」。同一天只给时分,现场看的就是今天这班活。 */
+function hhmm(iso){
+  if(!iso) return '';
+  const d = String(iso).slice(0, 10), t = String(iso).slice(11, 16);
+  const today = new Date();
+  const y = today.getFullYear() + '-' +
+    String(today.getMonth() + 1).padStart(2, '0') + '-' +
+    String(today.getDate()).padStart(2, '0');
+  return d === y ? t : (d.slice(5) + ' ' + t);   // 跨天的板补上月-日
+}
+
+/** 秒 → 「2 小时 15 分」。不足一分钟给秒,免得刚点完开工显示「0 分」像没记上。 */
+function humanDur(sec){
+  if(sec < 0) sec = 0;
+  if(sec < 60) return sec + ' 秒';
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  return h ? (h + ' 小时 ' + m + ' 分') : (m + ' 分');
+}
+
+/** 开工时间 + 已耗时。组装中每 20 秒跳一次,完工后定格。
+ *
+ * 🔴 **耗时在前端按本机时钟算**,不问后端 —— 现场手机时钟可能不准,但这里要的是
+ *    「干了多久」的量级感,不是账目;真正入账的开始/结束时间戳是后端 happened_at,
+ *    与这里显示的无关。
+ */
+function renderClock(){
+  if(clockTimer){ clearInterval(clockTimer); clockTimer = null; }
+  if(!lastStarted){ $('timeRow').classList.add('hidden'); return; }
+
+  $('timeRow').classList.remove('hidden');
+  $('startNow').textContent = hhmm(lastStarted);
+
+  const tick = () => {
+    const from = new Date(lastStarted).getTime();
+    const to = lastFinished ? new Date(lastFinished).getTime() : Date.now();
+    const sec = Math.floor((to - from) / 1000);
+    $('elapsedNow').textContent = isFinite(sec) ? humanDur(sec) : '—';
+  };
+  tick();
+  if(lastFinished){
+    // 完工了就定格,措辞也换掉:「已干」是进行时,完了该说「共用」
+    $('elapsedLead').textContent = '共用';
+  }else{
+    $('elapsedLead').textContent = '已干';
+    clockTimer = setInterval(tick, 20000);
+  }
+}
+
+/* 组装拉线下拉(用户 2026-08-25)。名录来自 GET /state 的 `lines`。
+
+   🔴 **名录为空 / 字段缺失时回退成手填**,而不是留一个选不出东西的空下拉。
+      发版那一刻名录必然是空的(迁移不预置任何拉线),后端那一侧也对应地
+      「名录为空就不校验」—— 两边必须是同一个判断,否则现场会看到一个能填、
+      提交却被 400 拒的框。
+
+   ⚠️ `s.lines` 只在 GET /state 的响应里有;开工那次响应(`onStart` 自己拼的
+      那个对象)没有这个字段 —— 所以 `undefined` 必须当成「这次没带,别动控件」,
+      不能当成「名录空了,换手填」。
+
+   🔴 **一律 createElement + textContent,不拼 innerHTML**(与 renderPlan 同一纪律)。
+      拉线名字是人在管理页填的自由文本,拼字符串就得自己写转义,而这页至今
+      一个 esc 都不需要 —— 别为一个下拉把这条纪律破了。 */
+function fillLines(lines){
+  if(lines === undefined) return;             // 这次响应没带名录 —— 不动
+  const box = $('tableNo');
+  if(!box) return;
+  const cur = box.value;
+  const has = Array.isArray(lines) && lines.length > 0;
+  const want = has ? 'select' : 'input';
+
+  let el = box;
+  if(lineMode !== want){
+    el = document.createElement(want);
+    el.id = 'tableNo';
+    if(want === 'input'){
+      el.type = 'text';
+      el.maxLength = 32;
+      el.autocomplete = 'off';
+      el.placeholder = '如 3 号桌 / A2 线';
+      if(cur) el.value = cur;
+    }
+    box.replaceWith(el);
+    lineMode = want;
+  }
+  if(!has) return;
+
+  el.textContent = '';                        // 清空旧选项
+  const ph = document.createElement('option');
+  ph.value = '';
+  ph.textContent = '请选择组装拉线';
+  el.appendChild(ph);
+  lines.forEach(n => {
+    const o = document.createElement('option');
+    o.value = n;
+    o.textContent = n;
+    el.appendChild(o);
+  });
+  if(cur && lines.indexOf(cur) >= 0) el.value = cur;
+}
+
+function render(s){
+  const st = s.status || '';
+  if(s.table_no) lastTable = s.table_no;
+  if(s.operator_name) lastOperator = s.operator_name;
+  if(s.plan) lastPlan = s.plan;
+  if(s.started_at) lastStarted = s.started_at;
+  if(s.finished_at) lastFinished = s.finished_at;
+  $('boot').classList.add('hidden');
+  $('fatal').classList.add('hidden');
+  $('err').classList.add('hidden');
+  $('main').classList.remove('hidden');
+  setSteps(st);
+  $('boardNo').textContent = s.board_no || BOARD;
+  $('status').textContent = st || '—';
+  $('status').className = 'st ' + (CLS[st] || '');
+  $('hint').textContent = HINT[st] || '';
+  fillLines(s.lines);
+  $('tableRow').classList.toggle('hidden', !lastTable);
+  $('tableNow').textContent = lastTable || '';
+  $('opRow').classList.toggle('hidden', !lastOperator);
+  $('opNow').textContent = lastOperator || '';
+  renderPlan(s.plan);
+  renderClock();
+  $('boxPending').classList.toggle('hidden', st !== '待组装');
+  $('boxDoing').classList.toggle('hidden', st !== '组装中');
+  $('boxDone').classList.toggle('hidden', st !== '组装完成');
+
+  // 打卡记下了,但周转板状态没同步到质检那边(后端 fail-soft 的正常降级)。
+  // 现场必须知道 —— 不然看到的是一切正常,而质检/入库那边这块板没动。
+  // ⚠️ 只有 start/finish 的响应带 board_synced;GET /state 不带(undefined),
+  //    所以这里用 === 严格比,别写成 !s.board_synced —— 那会让每次刷新都弹提示。
+  if(s.board_synced === false){
+    $('syncWarn').textContent =
+      '这次打卡已经记下了,但周转板状态没同步到质检那边。请告诉质检员一声,不影响你继续干活。';
+    $('syncWarn').classList.remove('hidden');
+  }else if(s.board_synced === true){
+    $('syncWarn').classList.add('hidden');
+  }
+}
+
+// 整页打不开(缺参数 / 凭证不通过):藏掉所有动作,只留一句能照着做的话。
+// 步骤条也要藏 —— 一步都走不了的时候画个流程图只会让人以为还能继续。
+function fatal(msg){
+  $('boot').classList.add('hidden');
+  $('main').classList.add('hidden');
+  $('steps').classList.add('hidden');
+  $('fatalText').textContent = msg;
+  $('fatal').classList.remove('hidden');
+}
+
+function showErr(msg){ $('err').textContent = msg; $('err').classList.remove('hidden'); }
+
+function setBusy(on){
+  busy = on;
+  $('working').classList.toggle('hidden', !on);
+  $('btnStart').disabled = on;
+  $('btnFinish').disabled = on;
+}
+
+async function onStart(){
+  if(busy) return;
+  const v = $('tableNo').value.trim();
+  if(!v){ toast(lineMode === 'select' ? '请先选组装拉线' : '请先填桌号');
+          $('tableNo').focus(); return; }
+  const op = $('opName').value.trim();
+  if(!op){ toast('请填负责人姓名'); $('opName').focus(); return; }
+  $('err').classList.add('hidden');
+  setBusy(true);
+  try{
+    const r = await call('POST', BPATH + '/start', {table_no: v, operator_name: op});
+    lastTable = v; lastOperator = op;
+    // ⚠️ board_synced 必须原样透传 —— render 靠它决定要不要提示「没同步到质检那边」。
+    //    漏传的话那个提示就是死代码(=== false 永远拿到 undefined),而且**不会有任何报错**。
+    // ⚠️ 打卡响应里那个时间戳叫 `happened_at`,不叫 `started_at`(那是 GET /state 的字段名)。
+    //    不转这一下,开工后要等下次刷新才看得到时间和已耗时。
+    render({board_no: r.board_no, status: r.status, table_no: v, operator_name: op,
+            started_at: r.happened_at, board_synced: r.board_synced});
+    toast('已开工 · ' + v);
+  }catch(e){
+    showErr(e.message);
+  }finally{
+    setBusy(false);
+  }
+}
+
+async function onFinish(){
+  if(busy) return;
+  // 不可逆,且现场戴手套点屏容易误触 —— 点之前必须再问一次
+  if(!confirm('确认整板完成?点完这板就不能再改了,纸单交给入库。')) return;
+  $('err').classList.add('hidden');
+  setBusy(true);
+  try{
+    const r = await call('POST', BPATH + '/finish');
+    // 终态直接用这个响应渲染,省一次往返(GET 现在放行 used 凭证,refresh() 也能拿到终态)。
+    // board_synced 同 onStart,必须透传。
+    render({board_no: r.board_no, status: r.status, table_no: lastTable,
+            finished_at: r.happened_at, board_synced: r.board_synced});
+    toast('已完成');
+  }catch(e){
+    showErr(e.message);
+  }finally{
+    setBusy(false);
+  }
+}
+
+async function refresh(){ render(await call('GET', BPATH + '/state')); }
+
+(async function boot(){
+  // 缺参数就别发请求:发了也只是拿一条与现场无关的 401/403,不如直接说二维码不对
+  if(!BOARD || !TOKEN){ fatal('二维码无效,请找质检员重新打印组装单'); return; }
+  try{
+    await refresh();
+  }catch(e){
+    fatal(e.message);
+  }
+})();
+</script>
+</body>
+</html>

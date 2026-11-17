@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>签收数据校验 —— 物流渠道洞察</title>
+<link rel="stylesheet" href="/product-lifecycle-app/style.css">
+<script src="/product-lifecycle-app/auth.js"></script>
+<script src="/product-lifecycle-app/ui.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>物流渠道洞察</h1>
+  <nav>
+    <a href="/product-lifecycle-app/index.html">BI 看板</a>
+    <a href="/product-lifecycle-app/map.html">轨迹地图</a>
+    <a href="/product-lifecycle-app/quotes.html">报价对比</a>
+    <a href="/product-lifecycle-app/flow.html">发货流向</a>
+    <a href="/product-lifecycle-app/verify.html" class="on">数据校验</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="meta" id="meta">加载中…</div>
+</header>
+
+<div class="wrap">
+  <div class="cards" id="cards"></div>
+
+  <div class="panel">
+    <h2>上传签收数据</h2>
+    <div class="sub">
+      表格里要有<b>一列运单号</b>(表头含「单号 / 运单号 / tracking」)和
+      <b>一列签收日期</b>(表头含「签收时间 / 签收日期 / delivered」)。
+      列的顺序无所谓,认表头不认位置;<b>认不出表头会直接报错,系统不猜列</b> ——
+      猜错列会把「天数」当成单号写进库,那种脏数据比没有更难查。
+    </div>
+    <div class="upl" id="upl">
+      <input type="file" id="file" accept=".xlsx,.xls,.xlsm,.csv,.tsv,.txt">
+      <button id="go">上传并校验</button>
+      <div class="hint">
+        支持 .xlsx / .xls / .xlsm / .csv / .tsv / .txt(从网页或 Excel 直接粘贴的制表符文本也行)。<br>
+        <b>已有签收日期的票不会被覆盖</b> —— 你报的和库里不一致时会列进下面的「冲突」,由人来判。
+      </div>
+    </div>
+    <div class="res" id="res"></div>
+  </div>
+
+  <div class="panel">
+    <h2>补哪里最值钱</h2>
+    <div class="sub">
+      不是所有缺口都一样重要。下面两张表是<b>补完立刻改变结论</b>的地方。
+    </div>
+
+    <h3 style="font-size:var(--fs-h3);margin:var(--s4) 0 var(--s2)">
+      ① 票数够、但算得出天数的票不够 —— 这些渠道<b>进不了排名</b>
+    </h3>
+    <div class="sub" style="margin-bottom:var(--s2)">
+      澳洲之所以「只有一条渠道能排名」,不是澳洲只有一个选择,是另外两条被数据缺口吃掉了。
+    </div>
+    <div class="scroll"><table id="tStarved">
+      <thead><tr>
+        <th>物流商</th><th>渠道</th><th>目的国</th>
+        <th class="n">票数</th><th class="n">能算天数</th><th class="n">还差</th>
+      </tr></thead><tbody></tbody>
+    </table></div>
+
+    <h3 style="font-size:var(--fs-h3);margin:var(--s5) 0 var(--s2)">
+      ② 已经在排名里、但时效证据薄 —— 表上的「票数」<b>撑不起</b>旁边那个时效数字
+    </h3>
+    <div class="scroll"><table id="tThin">
+      <thead><tr>
+        <th>物流商</th><th>渠道</th><th>目的国</th>
+        <th class="n">票数</th><th class="n">时效样本</th><th class="n">覆盖率</th>
+      </tr></thead><tbody></tbody>
+    </table></div>
+  </div>
+
+  <div class="panel">
+    <h2>各渠道的缺口</h2>
+    <div class="sub">
+      「上传能补」= 缺签收日期<b>且有运单号</b>的票。没有运单号的那部分靠上传单号补不了,
+      要按批次号补录 —— 单列出来,不混在待补里让人以为传个文件就能解决。
+    </div>
+    <div class="scroll"><table id="tGap">
+      <thead><tr>
+        <th>物流商</th><th>渠道</th>
+        <th class="n">总票数</th><th class="n">缺签收</th><th class="n">缺失率</th>
+        <th class="n">上传能补</th><th class="n">无单号·补不了</th>
+      </tr></thead><tbody></tbody>
+    </table></div>
+  </div>
+
+  <div class="panel" id="pConflict" hidden>
+    <h2>冲突 —— 库里已有签收日期,而上传的是另一个</h2>
+    <div class="sub">
+      <b>系统不替人选。</b>原值保持不动,列在这里由人判断哪个对。
+    </div>
+    <div class="scroll"><table id="tConflict">
+      <thead><tr>
+        <th>运单号</th><th>物流商</th><th>渠道</th>
+        <th>库里的</th><th>上传的</th><th>上传人</th><th>来源文件</th>
+      </tr></thead><tbody></tbody>
+    </table></div>
+  </div>
+
+  <div class="panel" id="pRejected" hidden>
+    <h2>补了签收日,但仍然算不出天数</h2>
+    <div class="sub">
+      这些票的签收日期<b>已经补上了</b>(签收登记率会涨),但发货日和签收日算出来的间隔
+      不合理(≤0 天或 ≥200 天),所以<b>进不了时效计算</b> —— 多半是上传时填错了年份或贴错了行。
+      <br>不把它们摆出来的话,就会出现「补了一百票、登记率涨了、排名纹丝不动」这种查不出原因的现象。
+    </div>
+    <div class="scroll"><table id="tRejected">
+      <thead><tr>
+        <th>运单号</th><th>物流商</th><th>渠道</th>
+        <th>发货日</th><th>补的签收日</th><th class="n">算出来</th><th>为什么不算数</th>
+      </tr></thead><tbody></tbody>
+    </table></div>
+  </div>
+</div>
+
+<script>
+const $ = (s,r)=> (r||document).querySelector(s);
+const esc = s => String(s??"").replace(/&/g,"&amp;").replace(/"/g,"&quot;")
+  .replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const markTipsNow = () => { try { window.UITips && window.UITips.mark(); } catch(e){} };
+async function api(p,o){ const r = await fetch(p,o); const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.detail || (p+" "+r.status)); return j; }
+
+const TIP_MISS = "缺签收日期|库里没有签收日期的票数。\n" +
+  "★ 它把「还没签收」和「签收了但没登记」混在一起,数据上分不开 ——\n" +
+  "所以时效和准时率的样本其实只有剩下那部分。";
+const TIP_FIX = "上传能补|缺签收日期**且有运单号**的票。\n" +
+  "上传的表按运单号匹配,所以只有这部分补得上。\n" +
+  "实测这批**全部有发货日期**,补完签收日就能算出天数、真的会变成时效样本 ——\n" +
+  "(只补签收日而缺发货日的话,签收率好看,时效样本一张不多。)";
+const TIP_DEAD = "无单号·补不了|缺签收日期、而且**连运单号都没有**的票。\n" +
+  "按单号匹配的上传对它们无效,要按批次号补录。\n" +
+  "单列出来是为了不让人以为传个文件就能把缺口清零。";
+const TIP_VERIFIED = "已人工校验|签收日期由仓库上传补上或确认过的票数。\n" +
+  "两类待办会显示在这里,都要人看一眼:\n" +
+  "· **冲突** —— 库里已有另一个签收日期,原值没动,由人判哪个对;\n" +
+  "· **算不出天数** —— 签收日补上了(登记率会涨),但和发货日的间隔不合理,\n" +
+  "  进不了时效计算。不标出来的话会出现「补了一百票、排名纹丝不动」查不出原因。";
+
+async function load(){
+  const d = await api("/api/product-lifecycle/verify/summary");
+  const g = d.gap;
+  $("#meta").textContent = `共 ${g.shipments} 票 · 缺签收 ${g.missing_sign} 票 · 已人工校验 ${g.verified} 票`;
+  $("#cards").innerHTML = [
+    ["总发货票数", g.shipments, "今年至今", ""],
+    ["缺签收日期", g.missing_sign, g.missing_pct + "% 的票", TIP_MISS],
+    ["上传能补", g.fixable_by_upload, "有运单号,按单号匹配", TIP_FIX],
+    ["无单号·补不了", g.missing_no_tracking, "要按批次号补录", TIP_DEAD],
+    ["已人工校验", g.verified,
+     [g.conflicts ? g.conflicts + " 条冲突待判" : "",
+      g.days_rejected ? g.days_rejected + " 条算不出天数" : ""
+     ].filter(Boolean).join(" · ") || "无待办", TIP_VERIFIED],
+  ].map(([k,v,s,tip])=>
+    `<div class="card"><div class="k"${tip?` data-tip="${esc(tip)}"`:""}>${k}</div>`
+    + `<div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+  markTipsNow();
+
+  $("#tStarved tbody").innerHTML = d.starved.map(s=>
+    `<tr><td>${s.carrier}</td><td>${s.channel}</td><td>${s.country||"—"}</td>
+     <td class="n">${s.shipments}</td><td class="n thin">${s.days_samples}</td>
+     <td class="n"><b>${s.need}</b></td></tr>`).join("")
+    || `<tr><td colspan="6" class="empty">没有这种渠道 —— 样本都够</td></tr>`;
+
+  $("#tThin tbody").innerHTML = d.thin.map(t=>
+    `<tr><td>${t.carrier}</td><td>${t.channel}</td><td>${t.country||"—"}</td>
+     <td class="n">${t.shipments}</td><td class="n thin">${t.days_samples}</td>
+     <td class="n">${t.coverage_pct}%</td></tr>`).join("")
+    || `<tr><td colspan="6" class="empty">没有这种渠道</td></tr>`;
+
+  $("#tGap tbody").innerHTML = g.channels.map(c=>
+    `<tr><td>${c.carrier}</td><td>${c.channel}</td>
+     <td class="n">${c.shipments}</td><td class="n">${c.missing}</td>
+     <td class="n">${c.missing_pct}%</td>
+     <td class="n">${c.fixable_by_upload}</td>
+     <td class="n">${c.missing_no_tracking ? '<span class="tag y">'+c.missing_no_tracking+'</span>' : "—"}</td>
+     </tr>`).join("") || `<tr><td colspan="7" class="empty">没有缺口</td></tr>`;
+
+  // await 不能省:上传完会 `await load()` 再给用户看结果,
+  // 不等的话「冲突 / 算不出天数」两块面板会晚一拍才出现,看起来像没生效。
+  await loadConflicts();
+}
+
+async function loadConflicts(){
+  const d = await api("/api/product-lifecycle/verify/conflicts");
+  $("#pConflict").hidden = !d.count;
+  $("#tConflict tbody").innerHTML = (d.conflicts||[]).map(c=>
+    `<tr><td>${c.tracking_no}</td><td>${c.carrier||"—"}</td><td>${c.channel||"—"}</td>
+     <td>${c.in_db}</td><td><span class="tag y">${c.uploaded}</span></td>
+     <td>${c.by||"—"}</td><td>${c.source_file||"—"}</td></tr>`).join("");
+
+  $("#pRejected").hidden = !d.rejected_count;
+  $("#tRejected tbody").innerHTML = (d.rejected||[]).map(r=>
+    `<tr><td>${r.tracking_no||"—"}</td><td>${r.carrier||"—"}</td><td>${r.channel||"—"}</td>
+     <td>${r.ship_date||"—"}</td><td>${r.sign_date}</td>
+     <td class="n">${r.days==null?"—":r.days}</td>
+     <td><span class="tag r">${esc(r.why)}</span></td></tr>`).join("");
+}
+
+// ── 上传 ──────────────────────────────────────────────────────
+const upl = $("#upl");
+["dragenter","dragover"].forEach(e=> upl.addEventListener(e, ev=>{
+  ev.preventDefault(); upl.classList.add("hot"); }));
+["dragleave","drop"].forEach(e=> upl.addEventListener(e, ()=> upl.classList.remove("hot")));
+upl.addEventListener("drop", ev=>{
+  ev.preventDefault();
+  if(ev.dataTransfer.files.length){ $("#file").files = ev.dataTransfer.files; }
+});
+
+$("#go").onclick = async ()=>{
+  const f = $("#file").files[0];
+  if(!f){ $("#res").innerHTML = '<div class="ln" style="color:var(--bad)">先选一个文件</div>'; return; }
+  $("#go").disabled = true; $("#go").textContent = "上传中…";
+  $("#res").innerHTML = "";
+  try{
+    const fd = new FormData(); fd.append("file", f);
+    const r = await api("/api/product-lifecycle/verify/import", {method:"POST", body:fd});
+    const lines = [
+      ["文件里解析出的运单", r.parsed],
+      ["跟发货记录对上的", r.matched],
+      ["新写入", r.created],
+      ["更新已有", r.updated],
+      ["★ 冲突(库里已有另一个日期,原值未动)", r.conflicts],
+    ].map(([k,v])=> `<div class="ln"><span>${k}</span><b>${v}</b></div>`).join("");
+    // ★ 对不上的必须摆出来 —— 悄悄丢掉的话,上传的人以为补上了而数字一动没动
+    const unk = (r.unknown||[]).length
+      ? `<div class="ln" style="color:var(--bad);align-items:flex-start">
+           <span>★ 这些单号在发货记录里找不到,<b>没有入库</b>(${r.unknown.length} 个,大概率是贴错了批次):</span>
+         </div><div style="color:var(--ink-2);font-family:var(--mono);font-size:var(--fs-cap);
+           word-break:break-all;padding-left:var(--s2)">${esc(r.unknown.slice(0,60).join("、"))}${r.unknown.length>60?" …":""}</div>`
+      : "";
+    const nod = (r.no_date||[]).length
+      ? `<div class="ln" style="color:var(--warn)"><span>这些行没有签收日期,跳过了</span><b>${r.no_date.length}</b></div>`
+      : "";
+    $("#res").innerHTML = lines + nod + unk;
+    await load();
+  }catch(e){
+    $("#res").innerHTML = `<div class="ln" style="color:var(--bad)">${esc(e.message)}</div>`;
+  }finally{
+    $("#go").disabled = false; $("#go").textContent = "上传并校验";
+  }
+};
+
+load().catch(e=> document.body.insertAdjacentHTML("afterbegin",
+  `<div class="err">加载失败:${e.message}</div>`));
+</script>
+</body>
+</html>

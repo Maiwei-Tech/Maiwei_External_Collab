@@ -1,0 +1,1024 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>批量建 Listing - 运营工作台</title>
+  <link rel="stylesheet" href="/listing-app/styles.css?v=20260728">
+  <style>
+    /* ── 液态玻璃(Liquid Glass)──
+       三层叠出玻璃感,缺一层就会显得"贴了张半透明纸":
+         ① backdrop-filter 折射背后的东西(blur + saturate,饱和度是关键,只 blur 会发灰)
+         ② 表面渐变 —— 上亮下暗,模拟光打在弧面玻璃上
+         ③ inset 高光描边 + 外部柔影 —— 玻璃的"厚度"全靠这条 1px 内高光
+       背后必须有东西可折射,所以铺了一层会缓慢流动的彩色光斑;
+       纯白底上做玻璃 = 看不出效果。 */
+    :root {
+      --glass-blur: 30px;
+      --r-lg: 22px;   --r-md: 16px;   --r-sm: 11px;
+      --ink: #1a1a1f;  --ink-2: #55555f;  --ink-3: #8b8b96;
+      --accent: #0a84ff;
+      --surface: rgba(255,255,255,.62);
+      --surface-2: rgba(255,255,255,.44);
+      --hairline: rgba(255,255,255,.55);
+      --edge: rgba(9,9,20,.07);
+      --shadow: 0 12px 40px -12px rgba(20,20,45,.28), 0 2px 8px -2px rgba(20,20,45,.10);
+      --ok:#0f9d58; --run:#0a84ff; --wait:#7c7c88; --warn:#c77700; --bad:#d63b30;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ink:#f2f2f7; --ink-2:#b8b8c4; --ink-3:#7e7e8c;
+        --surface: rgba(38,38,48,.58); --surface-2: rgba(52,52,64,.42);
+        --hairline: rgba(255,255,255,.14); --edge: rgba(0,0,0,.4);
+        --shadow: 0 14px 44px -12px rgba(0,0,0,.62), 0 2px 8px -2px rgba(0,0,0,.4);
+        --ok:#31d158; --run:#0a84ff; --wait:#98989f; --warn:#ffb340; --bad:#ff6961;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI',
+                   'PingFang SC', 'Microsoft YaHei', sans-serif;
+      font-size: 14px; color: var(--ink); margin: 0; min-height: 100vh;
+      -webkit-font-smoothing: antialiased; background: #eceaf3;
+    }
+    @media (prefers-color-scheme: dark) { body { background: #0e0e13; } }
+
+    /* 玻璃背后的光源:没有它,毛玻璃就只是一块灰板 */
+    .aurora { position: fixed; inset: -20vh -20vw; z-index: -1; overflow: hidden; filter: blur(70px); }
+    .aurora i {
+      position: absolute; display: block; border-radius: 50%; opacity: .5;
+      animation: drift 26s ease-in-out infinite alternate;
+    }
+    .aurora i:nth-child(1){ width:46vw; height:46vw; left:-6vw;  top:-8vh;  background:#7aa8ff; }
+    .aurora i:nth-child(2){ width:40vw; height:40vw; right:-4vw; top:6vh;   background:#ff9ec4; animation-delay:-8s; }
+    .aurora i:nth-child(3){ width:44vw; height:44vw; left:24vw;  bottom:-14vh; background:#8ce0d0; animation-delay:-16s; }
+    .aurora i:nth-child(4){ width:30vw; height:30vw; right:12vw; bottom:-6vh;  background:#c9a6ff; animation-delay:-4s; }
+    @media (prefers-color-scheme: dark) { .aurora i { opacity: .30; } }
+    @keyframes drift {
+      from { transform: translate3d(0,0,0) scale(1); }
+      to   { transform: translate3d(4vw,5vh,0) scale(1.18); }
+    }
+    @media (prefers-reduced-motion: reduce) { .aurora i { animation: none; } }
+
+    /* 玻璃基元 */
+    .glass {
+      position: relative;
+      background: linear-gradient(160deg, rgba(255,255,255,.20), rgba(255,255,255,0) 46%), var(--surface);
+      backdrop-filter: blur(var(--glass-blur)) saturate(185%);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(185%);
+      border: 1px solid var(--edge);
+      box-shadow: var(--shadow), inset 0 1px 0 var(--hairline);
+    }
+
+    /* 顶栏 —— 覆盖 styles.css 的默认外观 */
+    header.app-header {
+      position: sticky; top: 0; z-index: 50; padding: 11px 24px; border: 0;
+      border-bottom: 1px solid var(--edge); border-radius: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,.10)), var(--surface-2);
+      backdrop-filter: blur(24px) saturate(190%);
+      -webkit-backdrop-filter: blur(24px) saturate(190%);
+      box-shadow: inset 0 -1px 0 var(--hairline);
+    }
+    header.app-header .brand strong { color: var(--ink); font-size: 15px; letter-spacing: -.01em; }
+    header.app-header .sub { font-size: 12.5px; color: var(--ink-3); }
+    .role-switch { display: flex; gap: 2px; padding: 3px; border-radius: 999px;
+      background: var(--surface-2); box-shadow: inset 0 1px 0 var(--hairline), inset 0 0 0 1px var(--edge); }
+    .role-switch a {
+      padding: 6px 15px; border-radius: 999px; font-size: 13px; color: var(--ink-2);
+      text-decoration: none; transition: .22s cubic-bezier(.4,0,.2,1); white-space: nowrap;
+    }
+    .role-switch a:hover { color: var(--ink); background: rgba(255,255,255,.42); }
+    .role-switch a.active {
+      color: #fff; font-weight: 600;
+      background: linear-gradient(180deg, #3d9bff, var(--accent));
+      box-shadow: 0 4px 12px -3px rgba(10,132,255,.6), inset 0 1px 0 rgba(255,255,255,.45);
+    }
+
+    .wrap { padding: 22px 24px 72px; max-width: 1560px; margin: 0 auto; }
+
+    .card { border-radius: var(--r-lg); padding: 20px 22px; margin-bottom: 16px; }
+    .card h3 { margin: 0 0 5px; font-size: 15.5px; font-weight: 650; letter-spacing: -.01em; }
+    .card .hint { font-size: 12.5px; color: var(--ink-2); margin-bottom: 15px; line-height: 1.65; }
+
+    /* 按钮:玻璃药丸 + 顶部高光,按下去有回弹 */
+    .btn {
+      padding: 9px 19px; border-radius: var(--r-sm); border: 1px solid transparent;
+      font-size: 13.5px; font-weight: 550; cursor: pointer; color: #fff;
+      background: linear-gradient(180deg, #3d9bff, var(--accent));
+      box-shadow: 0 6px 18px -6px rgba(10,132,255,.65), inset 0 1px 0 rgba(255,255,255,.42);
+      transition: transform .16s cubic-bezier(.34,1.56,.64,1), box-shadow .2s, filter .2s;
+    }
+    .btn:hover  { transform: translateY(-1.5px); box-shadow: 0 10px 24px -6px rgba(10,132,255,.7), inset 0 1px 0 rgba(255,255,255,.5); }
+    .btn:active { transform: translateY(0) scale(.975); }
+    .btn.ghost {
+      color: var(--ink); background: var(--surface);
+      backdrop-filter: blur(14px) saturate(170%); -webkit-backdrop-filter: blur(14px) saturate(170%);
+      border-color: var(--edge);
+      box-shadow: 0 4px 14px -6px rgba(20,20,45,.24), inset 0 1px 0 var(--hairline);
+    }
+    .btn.ghost:hover { box-shadow: 0 8px 20px -6px rgba(20,20,45,.3), inset 0 1px 0 var(--hairline); }
+    .btn:disabled { opacity: .42; cursor: not-allowed; transform: none; }
+
+    .row { display: flex; gap: 11px; align-items: center; flex-wrap: wrap; }
+
+    /* 拖放区:悬停时玻璃"亮起来" */
+    .drop {
+      border: 1.5px dashed rgba(120,120,150,.4); border-radius: var(--r-md);
+      padding: 30px; text-align: center; color: var(--ink-2); cursor: pointer;
+      background: var(--surface-2);
+      transition: .26s cubic-bezier(.4,0,.2,1);
+    }
+    .drop:hover, .drop.on {
+      border-color: var(--accent); color: var(--ink);
+      background: linear-gradient(180deg, rgba(10,132,255,.10), rgba(10,132,255,.03));
+      box-shadow: 0 0 0 4px rgba(10,132,255,.12), inset 0 1px 0 var(--hairline);
+      transform: translateY(-1px);
+    }
+    .drop.on { transform: scale(1.008); }
+    .drop .big { font-size: 15.5px; font-weight: 550; margin-bottom: 6px; color: var(--ink); }
+
+    input[type=number], input[type=text] {
+      padding: 7px 11px; border: 1px solid var(--edge); border-radius: 9px;
+      background: var(--surface); color: var(--ink); font-size: 13px; font-family: inherit;
+      box-shadow: inset 0 1px 3px rgba(20,20,45,.06);
+    }
+    input[type=number]:focus, input[type=text]:focus {
+      outline: none; border-color: var(--accent); box-shadow: 0 0 0 3.5px rgba(10,132,255,.16);
+    }
+    input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+
+    /* 统计:玻璃小块,数字压住视觉重心 */
+    .stat { display: flex; gap: 10px; margin: 14px 0 4px; flex-wrap: wrap; }
+    .stat > div {
+      flex: 1 1 92px; padding: 11px 14px; border-radius: var(--r-md);
+      background: var(--surface-2); border: 1px solid var(--edge);
+      box-shadow: inset 0 1px 0 var(--hairline);
+    }
+    .stat b { font-size: 25px; font-weight: 640; display: block; line-height: 1.15; letter-spacing: -.02em; }
+    .stat span { font-size: 11.5px; color: var(--ink-3); }
+
+    .tablewrap { border-radius: var(--r-md); overflow: auto hidden; border: 1px solid var(--edge);
+      background: var(--surface-2); box-shadow: inset 0 1px 0 var(--hairline); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 880px; table-layout: fixed; }
+    th, td { padding: 11px 14px; text-align: left; vertical-align: top; }
+    thead th {
+      position: sticky; top: 0; font-size: 11px; letter-spacing: .05em;
+      color: var(--ink-3); font-weight: 640; background: var(--surface);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--edge);
+    }
+    tbody tr { border-bottom: 1px solid var(--edge); transition: background .18s; }
+    tbody tr:last-child { border-bottom: 0; }
+    tbody tr:hover { background: rgba(255,255,255,.34); }
+    @media (prefers-color-scheme: dark) { tbody tr:hover { background: rgba(255,255,255,.05); } }
+    /* 状态左侧色条比整行染色克制,行多了不刺眼 */
+    tbody tr.blocked { box-shadow: inset 3px 0 0 var(--bad); }
+    tbody tr.failed  { box-shadow: inset 3px 0 0 var(--warn); }
+    tbody tr.need_image { box-shadow: inset 3px 0 0 var(--warn); }
+    tbody tr.done    { box-shadow: inset 3px 0 0 var(--ok); }
+    tbody tr.running { box-shadow: inset 3px 0 0 var(--run); }
+
+    /* 商品单元格:源SKU 主、MSKU 次 —— 两个 SKU 各占一列会把表撑散 */
+    td .sku  { font-weight: 600; letter-spacing: -.01em; font-size: 13.5px; }
+    td .msku { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+               font-size: 11.5px; color: var(--ink-3); margin-top: 2px; word-break: break-all; }
+    td .vtag { display: inline-block; margin-top: 5px; font-size: 11px; color: var(--run);
+               background: rgba(10,132,255,.12); padding: 1.5px 8px; border-radius: 999px; }
+    td .sub  { font-size: 11.5px; color: var(--ink-3); margin-top: 3px; }
+    .chip {
+      display: inline-block; font-size: 11px; padding: 2.5px 9px; border-radius: 7px;
+      background: rgba(120,120,150,.13); color: var(--ink-2); letter-spacing: .01em;
+      word-break: break-all; line-height: 1.45;
+    }
+
+    /* 报错:代码做徽章、正文分行 —— 原来 11 条堆成一面红墙,读不下去 */
+    .e, .w {
+      display: flex; gap: 7px; align-items: flex-start; font-size: 12px; line-height: 1.55;
+      padding: 5px 9px; border-radius: 8px; margin-bottom: 4px;
+    }
+    .e { background: rgba(214,59,48,.09); color: var(--bad); }
+    .w { background: rgba(199,119,0,.11); color: var(--warn); }
+    /* ★ 徽章底色**不能**用 currentColor:同一条规则里又写了 color:#fff,
+       currentColor 会跟着解析成白色 → 白底白字,徽章变成一个空白方块(实拍确认)。
+       所以底色必须显式给死。 */
+    .e > b, .w > b {
+      flex: none; font-size: 10.5px; font-weight: 700; padding: 1.5px 6px; border-radius: 5px;
+      color: #fff; letter-spacing: .02em; margin-top: 1px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .e > b { background: var(--bad); }
+    .w > b { background: var(--warn); }
+    details.more { margin-top: 2px; }
+    details.more > summary {
+      cursor: pointer; font-size: 11.5px; color: var(--ink-3); padding: 3px 2px;
+      list-style: none; user-select: none;
+    }
+    details.more > summary::-webkit-details-marker { display: none; }
+    details.more > summary::before { content: '▸ '; }
+    details.more[open] > summary::before { content: '▾ '; }
+    details.more > summary:hover { color: var(--ink); }
+
+    /* 历史按行排列，批次名、状态和下一步可同时扫读。 */
+    .batches { display: grid; }
+    .bcard {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, .5fr) minmax(230px, .6fr);
+      align-items: center; gap: 16px;
+      color: var(--ink);
+      border-radius: 0; padding: 14px 8px; cursor: pointer;
+      background: transparent; border: 0; border-bottom: 1px solid var(--edge);
+      box-shadow: none;
+    }
+    button.bcard { width: 100%; min-width: 0; text-align: left; font: inherit; }
+    .history-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+      gap: 10px; margin-top: 16px; font-size: 13.5px; color: var(--ink-2); }
+    .history-pager label { display: inline-flex; align-items: center; gap: 6px; }
+    .history-page-nav, .history-jump-controls { display: inline-flex; align-items: center;
+      flex-wrap: nowrap; gap: 10px; white-space: nowrap; }
+    .history-pager input { width: 70px; }
+    .history-pager input, .history-pager select { min-height: 36px; font: inherit; }
+    .history-pager select { padding: 6px 8px; color: var(--ink); background: var(--surface);
+      border: 1px solid var(--edge); border-radius: var(--r-sm); }
+    @media (prefers-color-scheme: dark) { .history-pager select { color-scheme: dark; } }
+    .history-pager .page-arrow { min-width: 36px; padding: 6px 10px; font-size: 18px; }
+    .history-status { min-height: 22px; margin-top: 8px; font-size: 13.5px; color: var(--ink-2); }
+    .history-status.bad { color: var(--bad); }
+    #batchesArea[aria-busy="true"] { opacity: .6; }
+    .bcard:hover { background: var(--surface-2); }
+    .bcard .bhead { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+    .bcard .bid { font-size: 12px; font-weight: 700; color: var(--ink-3); flex: none; }
+    .bcard .bname {
+      font-size: 13.5px; font-weight: 560; flex: 1; min-width: 0;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .bcard .bmeta, .bcard .bnums { font-size: 14px; color: var(--ink-2); }
+    .bcard .bnums b { font-weight: 650; color: var(--ink); }
+    .bcard .bnums b.bad { color: var(--warn); }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 8px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 620; border: 1px solid var(--edge);
+      box-shadow: inset 0 1px 0 var(--hairline);
+    }
+    .pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .p-pending { background: rgba(124,124,136,.14); color: var(--wait); }
+    .p-running { background: rgba(10,132,255,.15);  color: var(--run); }
+    .p-done    { background: rgba(15,157,88,.15);   color: var(--ok); }
+    .p-failed  { background: rgba(199,119,0,.16);   color: var(--warn); }
+    .p-blocked { background: rgba(214,59,48,.15);   color: var(--bad); }
+    .p-need_image { background: rgba(199,119,0,.16); color: var(--warn); }
+    /* 试跑·未提交与「已完成」的绿色分开,不把预检通过当作提交成功。 */
+    .p-previewed { background: color-mix(in srgb, var(--run) 12%, transparent); color: var(--run); }
+    .p-queued { background: color-mix(in srgb, var(--run) 12%, transparent); color: var(--run); }
+    .p-checking, .p-accepted, .p-paused {
+      background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn);
+    }
+    .batch-feedback { margin: 8px 0; color: var(--ink-2); line-height: 1.6; overflow-wrap: anywhere; }
+    .batch-feedback.bad { color: var(--bad); }
+    .batch-feedback, .stat span, .pill, td .sub, .e, .w, details.more > summary { font-size: 14px; }
+    .row > label { flex-wrap: wrap; }
+    .row .btn { max-width: 100%; white-space: normal; }
+    .pill.p-running::before { animation: pulse 1.3s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: .25; } }
+
+    .err  { color: var(--bad);  font-size: 12px; line-height: 1.6; }
+    .warn { color: var(--warn); font-size: 12px; line-height: 1.6; }
+    .muted{ color: var(--ink-3); }
+
+    .toast-box { position: fixed; right: 22px; bottom: 22px; z-index: 999; display: flex; flex-direction: column; align-items: flex-end; }
+    .toast {
+      color: var(--ink); padding: 11px 17px; border-radius: 13px; margin-top: 9px; font-size: 13px;
+      background: var(--surface); border: 1px solid var(--edge);
+      backdrop-filter: blur(26px) saturate(190%); -webkit-backdrop-filter: blur(26px) saturate(190%);
+      box-shadow: var(--shadow), inset 0 1px 0 var(--hairline);
+      animation: toastIn .32s cubic-bezier(.34,1.56,.64,1);
+    }
+    .toast.bad { color: var(--bad); border-color: rgba(214,59,48,.34); background: linear-gradient(180deg, rgba(214,59,48,.14), rgba(214,59,48,.06)), var(--surface); }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(14px) scale(.94); } }
+
+    .banner {
+      border-radius: var(--r-md); padding: 12px 16px; font-size: 12.5px; line-height: 1.7;
+      margin-bottom: 16px; color: var(--ink);
+      background: linear-gradient(135deg, rgba(255,190,60,.20), rgba(255,150,80,.10)), var(--surface-2);
+      border: 1px solid rgba(200,140,20,.24);
+      backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+      box-shadow: inset 0 1px 0 var(--hairline);
+    }
+
+    /* 跑批进度条 */
+    .prog { height: 5px; border-radius: 999px; background: rgba(120,120,150,.18); overflow: hidden; margin: 12px 0 2px; }
+    .prog > i { display: block; height: 100%; border-radius: 999px; transition: width .5s cubic-bezier(.4,0,.2,1);
+      background: linear-gradient(90deg, #3d9bff, #0a84ff); box-shadow: 0 0 12px rgba(10,132,255,.6); }
+
+    .upload-tools { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; }
+    .upload-tools .drop { padding: 16px; margin: 0; }
+    .banner, .hint, .upload-tools .muted, .row > label, .row > span, th, td { font-size: 14px !important; }
+    .btn, .row select, .history-pager button, .history-pager input, .history-pager select { min-height: 44px; }
+    .btn:focus-visible, .bcard:focus-visible, .drop:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .retry-tools { border-top: 1px solid var(--edge); padding-top: 16px; margin: 16px 0; }
+    .retry-tools .row { margin: 10px 0; }
+    .retry-tools select { font: inherit; color: var(--ink); background: var(--surface);
+      border: 1px solid var(--edge); border-radius: var(--r-sm); padding: 8px; max-width: 100%; }
+    .retry-summary, .retry-advice { font-size: 14px; line-height: 1.7; color: var(--ink-2); }
+    .retry-advice strong { display: block; color: var(--ink); }
+    .row-choice { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+    th:first-child { white-space: nowrap; }
+    .retry-history { margin-top: 8px; color: var(--ink-2); font-size: 14px; }
+    .retry-history summary { cursor: pointer; }
+    .empty-rows { padding: 24px 0; color: var(--ink-2); }
+    @media (max-width: 900px) {
+      header.app-header > div { flex-wrap: wrap; gap: 10px !important; min-width: 0; max-width: 100%; }
+      .role-switch { max-width: 100%; min-width: 0; overflow-x: auto; }
+      .wrap { padding: 16px 14px 60px; }
+      .card { padding: 16px; }
+      .bcard { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    }
+    @media (max-width: 640px) {
+      .stat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .upload-tools { grid-template-columns: minmax(0, 1fr); }
+      .bcard .bhead { flex-wrap: wrap; }
+    }
+  </style>
+  <link rel="stylesheet" href="/listing-app/listing-create.css?v=20261020">
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+  <header class="app-header">
+    <div style="display:flex; align-items:center; gap:18px;">
+      <a class="brand brand-home-link" href="/#/welcome" title="返回门户首页">
+        <span class="brand-mark" aria-label="迈为科技"></span>
+        <div><strong>运营工作台</strong></div>
+      </a>
+      <div class="role-switch">
+        <a href="/listing-app/products.html">产品列表</a>
+        <a href="/listing-app/index.html" class="active">Listing 创建</a>
+        <a href="/listing-app/ai-selection.html">AI选品</a>
+        <a href="/listing-app/store-listings.html">在线Listing</a>
+      </div>
+      <span class="sub">上传表格 → 补属性与预检 → 确认提交 → 核验结果</span>
+    </div>
+  </header>
+
+  <nav class="creation-modes" aria-label="Listing 创建方式">
+    <a href="/listing-app/index.html">单个创建</a>
+    <a href="/listing-app/bulk.html" aria-current="page">批量创建</a>
+    <span>单个逐项编辑，批量上传表格；均需预检通过后提交。</span>
+  </nav>
+
+
+  <div class="wrap">
+    <div class="banner glass">
+      <b>跑之前先看一眼:</b>默认是<b>试跑</b>(只做预检、不提交到 Amazon),确认没问题再勾「真提交」。
+      预检没过的行一律不会提交 —— 系统不会硬发。你填的售价原样使用,任何环节都不会改价。
+    </div>
+
+    <div class="card glass">
+      <h3>① 下载模板 → 填好 → 上传</h3>
+      <div class="hint">
+        只有 3 个必填列:<b>源SKU、店铺、售价</b>。MSKU 留空系统会按该店命名习惯自动生成并查重。
+        组合品填法跟普通品一样。变体同族填同一个「变体族」标识,父体不用填、系统自动建。
+      </div>
+      <div class="upload-tools">
+        <button class="btn ghost" id="tplBtn">下载填写模板</button>
+        <div class="drop" id="drop" role="button" tabindex="0" aria-label="选择或拖入批量创建表格">
+          <div class="big">选择或拖入 .xlsx 表格</div>
+          <div class="muted">单批最多 2000 行 · 店铺范围以模板为准</div>
+          <input type="file" id="fileInput" accept=".xlsx" style="display:none;">
+        </div>
+      </div>
+    </div>
+
+    <div class="card glass" id="batchCard" style="display:none;">
+      <h3>② 校验结果 <span class="muted" id="batchTitle" style="font-weight:400;"></span></h3>
+      <div class="stat" id="stat"></div>
+      <div class="prog" id="prog" style="display:none;"><i style="width:0"></i></div>
+      <div class="batch-feedback" id="refreshStatus" role="status" aria-live="polite"></div>
+      <div class="batch-feedback" id="batchNote" role="status" aria-live="polite"></div>
+      <div class="batch-feedback" id="actionNote" role="status" aria-live="polite"></div>
+      <div class="row" style="margin:15px 0;">
+        <label style="font-size:13px; display:flex; align-items:center; gap:7px;">
+          <input type="checkbox" id="submitChk"> <b>真提交到 Amazon</b><span class="muted">(不勾=只试跑预检)</span>
+        </label>
+        <span class="muted" style="font-size:12.5px;"
+              title="真提交时允许缺图;Amazon 接受请求不代表上架完成,补图后仍需核验。">
+          真提交可缺图,已接受与已验证分开统计
+        </span>
+        <label style="font-size:13px; display:flex; align-items:center; gap:7px;">
+          只跑前 <input type="number" id="limitInp" value="0" min="0" max="500" style="width:74px;"> 行<span class="muted">(0=全跑)</span>
+        </label>
+        <button class="btn" id="runBtn">▶ 开始跑</button>
+        <button class="btn ghost" id="refreshBtn">刷新进度</button>
+      </div>
+      <section class="retry-tools" aria-label="失败处理与重试">
+        <div id="retrySummary" class="retry-summary" role="status" aria-live="polite"></div>
+        <div class="row">
+          <label for="rowFilter">显示
+            <select id="rowFilter">
+              <option value="all">全部行</option>
+              <option value="attention">需处理与待核验</option>
+              <option value="automatic">可自动处理</option>
+              <option value="manual">需补资料或授权</option>
+              <option value="checking">待核验回执</option>
+              <option value="need_image">待补图</option>
+            </select>
+          </label>
+          <label><input id="selectVisible" type="checkbox"> 全选当前可重试行</label>
+          <span id="selectedCount" class="muted">已选 0 行</span>
+          <button class="btn ghost" id="retryBtn">准备重试可自动处理项</button>
+          <button class="btn ghost" id="retryImgBtn">重试选中行</button>
+        </div>
+        <p class="retry-summary">重试会重新读取资料并清除旧预检结果。准备完成后点击“开始试跑”；真提交仍需单独确认。已接受或回执不明的行只核验，不重复创建。</p>
+      </section>
+      <div id="rowsArea"></div>
+    </div>
+
+    <div class="card glass">
+      <h3 id="historyTitle">历史批次</h3>
+      <div id="batchesArea" class="muted" style="margin-top:10px;">加载中…</div>
+      <div id="historyStatus" class="history-status" role="status" aria-live="polite"></div>
+      <nav class="history-pager" aria-label="历史批次分页">
+        <span id="historyTotal">共 0 批</span>
+        <label>每页 <select id="historyLimit" aria-label="每页批次数">
+          <option value="20">20</option><option value="50">50</option><option value="100">100</option>
+        </select> 批</label>
+        <span class="history-page-nav">
+          <button type="button" class="btn ghost page-arrow" id="historyPrev" title="上一页" aria-label="上一页" disabled>&lsaquo;</button>
+          <span id="historyPage" aria-live="polite">第 1 / 1 页</span>
+          <button type="button" class="btn ghost page-arrow" id="historyNext" title="下一页" aria-label="下一页" disabled>&rsaquo;</button>
+        </span>
+        <span class="history-jump-controls">
+          <label>跳至 <input id="historyJump" type="number" min="1" max="1" value="1" aria-label="跳转页码"> 页</label>
+          <button type="button" class="btn ghost" id="historyGo">跳转</button>
+        </span>
+        <button type="button" class="btn ghost" id="historyRefresh">刷新</button>
+      </nav>
+    </div>
+  </div>
+
+  <div class="toast-box" id="toastBox"></div>
+
+<script>
+  // ── JWT 桥接(与 products.html / store-listings.html 同款)──
+  function _jwt() {
+    try {
+      const c = document.cookie.split('; ').find(x => x.startsWith('authorized-token='));
+      if (!c) return null;
+      return JSON.parse(decodeURIComponent(c.split('=').slice(1).join('=')))?.accessToken || null;
+    } catch { return null; }
+  }
+  async function api(path, opts) {
+    const o = Object.assign({ headers: {} }, opts || {});
+    const tk = _jwt();
+    if (tk) o.headers['Authorization'] = `Bearer ${tk}`;
+    const controller = new AbortController(), signal = o.signal;
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    if (signal?.aborted) abort();
+    // 上传仍是同步逐行校验,不能套用进度读取/队列请求的短超时。
+    const timeout = path === '/upload' ? null : setTimeout(abort, 30000);
+    try {
+      const res = await fetch(`/api/listing/bulk${path}`, { ...o, signal: controller.signal });
+      if (res.status === 401) { window.top.location.href = "/#/login"; throw new Error("未登录"); }
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        try { const j = await res.json(); msg = j.detail || j.message || msg; } catch {}
+        throw new Error(msg);
+      }
+      return await res.json();
+    } catch (e) {
+      if (controller.signal.aborted && !signal?.aborted) throw new Error('请求超时');
+      throw e;
+    } finally {
+      clearTimeout(timeout);
+      signal?.removeEventListener('abort', abort);
+    }
+  }
+  function toast(msg, bad) {
+    const d = document.createElement('div');
+    d.className = 'toast' + (bad ? ' bad' : '');
+    d.textContent = msg;
+    document.getElementById('toastBox').appendChild(d);
+    setTimeout(() => d.remove(), bad ? 6000 : 3200);
+  }
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const DROP_HTML = '<div class="big">选择或拖入 .xlsx 表格</div>'
+    + '<div class="muted">单批最多 2000 行 · 店铺范围以模板为准</div>';
+  const STATUS_CN = { pending:'待跑', queued:'排队中', running:'进行中', paused:'已暂停',
+                      done:'已验证', failed:'失败', checking:'待核验', accepted:'Amazon已接受·待核验',
+                      blocked:'校验拦下', draft:'草稿', need_image:'待补图', previewed:'试跑·未提交' };
+  const BATCH_STATUS_CN = { ...STATUS_CN, done:'本轮结束' };
+  function rowStatus(r) {
+    const status = r.effective_status || r.status;
+    // 历史试跑曾落成 done/need_image;未提交的证据优先于旧状态。
+    if (['done', 'need_image', 'previewed'].includes(status) && r.stage === 'preview' && r.result?.submitted === false) return 'previewed';
+    return status;
+  }
+  function rowCounts(rows) {
+    const counts = {};
+    for (const row of rows) { const status = rowStatus(row); counts[status] = (counts[status] || 0) + 1; }
+    return counts;
+  }
+  function visibleRows(rows) {
+    const filter = document.getElementById('rowFilter').value;
+    return rows.filter(r => {
+      if (filter === 'all') return true;
+      if (filter === 'attention') return ['failed', 'blocked', 'checking', 'accepted', 'need_image'].includes(rowStatus(r));
+      if (filter === 'automatic') return r.retry?.eligible && !r.retry.requires_confirmation;
+      if (filter === 'manual') return rowStatus(r) === 'failed' && r.retry?.requires_confirmation;
+      if (filter === 'checking') return r.retry?.category === 'checking' || ['checking', 'accepted'].includes(rowStatus(r));
+      return rowStatus(r) === filter;
+    });
+  }
+  function selectedRows(view) {
+    return (view?.data?.rows || []).filter(r => view.selected.has(r.id) && r.retry?.eligible);
+  }
+
+  // 报错/提醒块:开头的 [90220] 抽成徽章,超过 3 条折叠。
+  function noteBlock(list, kind, key, expanded) {
+    const items = (list || []).map(x => String(x)).filter(Boolean);
+    if (!items.length) return '';
+    const one = t => {
+      const m = t.match(/^\[([\w-]+)\]\s*([\s\S]*)$/);
+      return m ? `<div class="${kind}"><b>${esc(m[1])}</b><span>${esc(m[2].slice(0, 200))}</span></div>`
+               : `<div class="${kind}"><span>${esc(t.slice(0, 220))}</span></div>`;
+    };
+    const head = items.slice(0, 3).map(one).join('');
+    const rest = items.slice(3);
+    return head + (rest.length
+      ? `<details class="more" data-note-key="${esc(key)}"${expanded.has(key) ? ' open' : ''}><summary>还有 ${rest.length} 条</summary>${rest.map(one).join('')}</details>`
+      : '');
+  }
+
+  let currentView = null, pageHidden = false;
+  const pendingActions = new Set();
+  const POLL_MS = 8000, MAX_BACKOFF_MS = 30000;
+  const isCurrent = view => view && view === currentView && !pageHidden;
+  const retryDelay = view => Math.min(MAX_BACKOFF_MS, POLL_MS * 2 ** Math.min(view.failures - 1, 3));
+  function disposeView(view) {
+    if (!view) return;
+    clearTimeout(view.timer);
+    view.controller?.abort();
+  }
+  function selectBatch(id) {
+    disposeView(currentView);
+    const view = { id, data: null, timer: null, inFlight: null, controller: null, selected: new Set(),
+                   failures: 0, lastUpdate: null, awaitingStatus: false };
+    currentView = view;
+    document.getElementById('batchCard').style.display = '';
+    document.getElementById('batchTitle').textContent = `#${id}`;
+    for (const id of ['rowsArea', 'stat', 'batchNote', 'actionNote', 'refreshStatus', 'retrySummary']) document.getElementById(id).textContent = '';
+    document.getElementById('prog').style.display = 'none';
+    document.getElementById('submitChk').checked = false;
+    document.getElementById('rowFilter').value = 'all';
+    updateControls(view);
+    return view;
+  }
+  function isLegacyRunning(batch) {
+    return batch?.status === 'running' && !batch.run_requested_at && !batch.run_token && !batch.lease_expires_at;
+  }
+  function locked(view, allowLegacyRun = false) {
+    return !isCurrent(view) || !view.data || view.data.can_write === false || !!view.inFlight || view.failures > 0 || view.awaitingStatus ||
+      pendingActions.has(view.id) || (['queued', 'running'].includes(view.data.batch.status) &&
+        !(allowLegacyRun && isLegacyRunning(view.data.batch)));
+  }
+  function updateControls(view) {
+    if (!isCurrent(view)) return;
+    const counts = rowCounts(view.data?.rows || []), submit = document.getElementById('submitChk').checked;
+    const disabled = locked(view), runDisabled = locked(view, true), run = document.getElementById('runBtn');
+    const legacy = isLegacyRunning(view.data?.batch);
+    const resumeCheck = view.data?.batch.status === 'paused' && (counts.checking || counts.accepted);
+    run.disabled = runDisabled || !(legacy || counts.pending || (submit && counts.previewed) || resumeCheck);
+    run.textContent = pendingActions.has(view.id) ? '请求处理中…'
+      : view.data?.can_write === false ? '只读'
+      : view.data?.batch.status === 'queued' ? '已排队'
+      : legacy ? '继续处理历史批次'
+      : view.data?.batch.status === 'running' ? '正在执行'
+      : submit && counts.previewed ? (counts.pending ? '提交试跑及待跑行' : '提交试跑通过行')
+      : resumeCheck && !counts.pending ? '继续核验（不重复提交）'
+      : view.data?.batch.status === 'paused' ? (submit ? '继续提交待跑行' : '继续试跑待跑行')
+      : submit ? '提交待跑行' : '开始试跑';
+    const rows = view.data?.rows || [], selected = selectedRows(view);
+    const automatic = rows.filter(r => r.retry?.eligible && !r.retry.requires_confirmation);
+    document.getElementById('retryBtn').disabled = disabled || !automatic.length;
+    document.getElementById('retryBtn').textContent = `准备重试可自动处理项（${automatic.length}）`;
+    document.getElementById('retryImgBtn').disabled = disabled || !selected.length;
+    document.getElementById('retryImgBtn').textContent = selected.some(r => r.retry.requires_confirmation)
+      ? '已处理问题，准备重试选中行' : '准备重试选中行';
+    document.getElementById('selectedCount').textContent = `已选 ${selected.length} 行`;
+    const eligible = visibleRows(rows).filter(r => r.retry?.eligible);
+    const checked = eligible.filter(r => view.selected.has(r.id)).length;
+    const selectAll = document.getElementById('selectVisible');
+    selectAll.checked = eligible.length > 0 && checked === eligible.length;
+    selectAll.indeterminate = checked > 0 && checked < eligible.length;
+    selectAll.disabled = disabled || !eligible.length;
+    document.querySelectorAll('[data-retry-row]').forEach(el => { el.disabled = disabled; });
+    document.getElementById('submitChk').disabled = runDisabled;
+    document.getElementById('limitInp').disabled = runDisabled;
+    document.getElementById('refreshBtn').disabled = !!view.inFlight || pendingActions.has(view.id);
+  }
+  function needsPoll(view) {
+    return ['queued', 'running', 'checking'].includes(view.data?.batch.status) ||
+      (view.data?.rows || []).some(row => ['running', 'accepted', 'checking'].includes(rowStatus(row)));
+  }
+  function schedulePoll(view, delay) {
+    if (!isCurrent(view)) return;
+    clearTimeout(view.timer);
+    view.timer = setTimeout(() => { view.timer = null; refresh(view); }, delay);
+  }
+  function refreshFeedback(view, message, failed = false) {
+    const el = document.getElementById('refreshStatus');
+    el.className = 'batch-feedback' + (failed ? ' bad' : '');
+    el.textContent = `${message} · 上次更新: ${view.lastUpdate ? view.lastUpdate.toLocaleTimeString() : '尚未成功'}`;
+  }
+  window.addEventListener('pagehide', () => {
+    pageHidden = true;
+    disposeView(currentView);
+    historyState.request++;
+    historyState.controller?.abort();
+  });
+  window.addEventListener('pageshow', () => {
+    if (!pageHidden) return;
+    pageHidden = false;
+    loadBatches();
+    if (currentView) {
+      currentView = { ...currentView, inFlight: null, controller: null, timer: null };
+      refresh(currentView);
+    }
+  });
+
+  document.getElementById('tplBtn').onclick = async () => {
+    const tk = _jwt();
+    const res = await fetch('/api/listing/bulk/template', { headers: tk ? { Authorization: `Bearer ${tk}` } : {} });
+    if (!res.ok) return toast('模板下载失败:HTTP ' + res.status, true);
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '批量建Listing_模板.xlsx';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const drop = document.getElementById('drop'), fileInput = document.getElementById('fileInput');
+  let uploadInFlight = false;
+  drop.onclick = () => { if (!uploadInFlight) fileInput.click(); };
+  drop.onkeydown = event => { if (event.target === drop && ['Enter', ' '].includes(event.key)) { event.preventDefault(); if (!uploadInFlight) fileInput.click(); } };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('on'); };
+  drop.ondragleave = () => drop.classList.remove('on');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('on'); if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); };
+  fileInput.onchange = () => { if (fileInput.files[0]) upload(fileInput.files[0]); };
+
+  async function upload(file) {
+    if (uploadInFlight) return toast('正在上传，请等待当前文件处理完成后再上传下一份', true);
+    if (!/\.xlsx$/i.test(file.name)) return toast('只支持 .xlsx', true);
+    uploadInFlight = true;
+    fileInput.disabled = true;
+    drop.setAttribute('aria-busy', 'true');
+    const startedView = currentView;
+    drop.innerHTML = '<div class="muted">正在解析并逐行校验…</div>';
+    drop.appendChild(fileInput);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const r = await api('/upload', { method: 'POST', body: fd });
+      loadBatches(1);
+      if (pageHidden || currentView !== startedView) return;
+      toast(`已解析 ${r.total} 行,可建 ${r.okRows} 行`);
+      const view = selectBatch(r.batchId);
+      view.data = { batch: { id: r.batchId, file_name: file.name, status: 'draft',
+                            total_rows: r.total, ok_rows: r.okRows }, rows: r.rows };
+      view.lastUpdate = new Date();
+      renderBatch(view.data);
+      refreshFeedback(view, '已更新');
+      updateControls(view);
+    } catch (e) {
+      toast(e.message, true);
+    } finally {
+      uploadInFlight = false;
+      fileInput.disabled = false;
+      fileInput.value = '';
+      drop.removeAttribute('aria-busy');
+      drop.innerHTML = DROP_HTML;
+      drop.appendChild(fileInput);
+    }
+  }
+
+  function renderBatch(d) {
+    const b = d.batch, rows = d.rows || [];
+    document.getElementById('batchCard').style.display = '';
+    document.getElementById('batchTitle').textContent = `#${b.id} ${b.file_name || ''} · ${BATCH_STATUS_CN[b.status] || b.status}`;
+    const counts = rowCounts(rows), by = s => counts[s] || 0;
+    document.getElementById('stat').innerHTML = `
+      <div><b>${rows.length}</b><span>总行数</span></div>
+      <div><b style="color:var(--run)">${by('previewed')}</b><span>试跑通过·未提交</span></div>
+      <div><b style="color:var(--ok)">${by('done')}</b><span>已验证</span></div>
+      <div><b style="color:var(--warn)">${by('accepted')}</b><span>Amazon已接受·待核验</span></div>
+      <div><b style="color:var(--warn)">${by('checking')}</b><span>待核验</span></div>
+      <div><b style="color:var(--warn)">${by('need_image')}</b><span>待补图</span></div>
+      <div><b style="color:var(--run)">${by('running')}</b><span>进行中</span></div>
+      <div><b style="color:var(--wait)">${by('pending')}</b><span>待跑</span></div>
+      <div><b style="color:var(--warn)">${by('failed')}</b><span>失败</span></div>
+      <div><b style="color:var(--bad)">${by('blocked')}</b><span>校验拦下</span></div>`;
+
+    // 表示行处理进度,不是上架成功率;预检通过与核验中不能合并成成功。
+    const settled = by('previewed') + by('done') + by('need_image') + by('failed') + by('blocked');
+    const prog = document.getElementById('prog');
+    prog.title = `行处理进度 ${settled}/${rows.length},不代表上架成功率`;
+    if (rows.length && settled < rows.length) {
+      prog.style.display = '';
+      prog.firstElementChild.style.width = (settled / rows.length * 100).toFixed(1) + '%';
+    } else { prog.style.display = 'none'; }
+
+    const notes = [];
+    if (b.status === 'queued') notes.push('已排队,等待后台调度;离开页面不会取消任务。');
+    if (isLegacyRunning(b)) notes.push('历史批次未接入自动恢复。请核对预检/真提交选项后点继续，服务端会检查是否仍在执行；不确定的提交只回查。');
+    else if (b.status === 'running') notes.push('后台执行中;执行中断后由后台恢复,无需重复启动。');
+    if (b.status === 'paused') {
+      const progress = b.run_processed != null ? `本轮已处理 ${b.run_processed} 行${b.run_limit ? `（上限 ${b.run_limit} 行）` : ''}。` : '';
+      notes.push(`本轮已暂停。${progress}${by('pending') ? `尚有 ${by('pending')} 行待跑。` : ''}`);
+    }
+    if (by('previewed')) notes.push(`${by('previewed')} 行仅试跑通过,尚未提交到 Amazon。`);
+    if (by('checking') || by('accepted') || b.status === 'checking') {
+      notes.push(`${b.status === 'paused' ? '继续运行后,待核验行只查询 Amazon 确认结果' : '待核验行由后台查询 Amazon 确认结果'};提交结果未知不等于失败,请勿重复提交。Amazon 已接受也不代表上架完成。`);
+    }
+    if (by('need_image')) {
+      notes.push('待补图行不计入已验证。补图后可显式重置并选择真提交更新，再等待核验。');
+      if (rows.some(r => rowStatus(r) === 'need_image' && r.result?.submitted !== true)) {
+        notes.push('部分历史待补图记录缺少提交凭据，请先核对卖家后台；页面不会自动提交或安排回查。');
+      }
+    }
+    if (b.note) notes.push(String(b.note));
+    document.getElementById('batchNote').textContent = notes.join(' ');
+    currentView.selected = new Set(selectedRows(currentView).map(r => r.id));
+    const summary = d.retry_summary;
+    document.getElementById('retrySummary').textContent = summary
+      ? `可自动处理 ${summary.retryable} 行 · 需补资料或授权 ${summary.manual} 行 · 待核验回执 ${summary.checking} 行 · 待补图 ${summary.need_image} 行`
+        + (summary.groups?.length ? `。${summary.groups.map(g => `${g.label} ${g.count} 行`).join('；')}` : '')
+      : '重试分类暂未取得，请刷新后处理。';
+
+    const area = document.getElementById('rowsArea');
+    const scrollLeft = area.querySelector('.tablewrap')?.scrollLeft || 0;
+    const expanded = new Set([...area.querySelectorAll('details[open][data-note-key]')].map(el => el.dataset.noteKey));
+    area.innerHTML = `
+      <div class="tablewrap"><table>
+      <colgroup><col style="width:52px"><col style="width:46px"><col style="width:20%"><col style="width:118px">
+        <col style="width:15%"><col style="width:160px"><col></colgroup>
+      <thead><tr>
+        <th>选择</th><th>行</th><th>商品</th><th>店铺 · 售价</th><th>类目</th><th>状态</th><th>原因与下一步</th>
+      </tr></thead><tbody>${visibleRows(rows).map(r => {
+        const status = rowStatus(r), key = String(r.id ?? r.excel_row);
+        const v = [r.variation_group, r.variation_theme, r.variation_value].filter(Boolean).join(' / ');
+        // 全部说明先归一成纯文本,再统一渲染 —— 免得转义口径散在四处
+        const errs = []
+          .concat(r.errors || [])
+          .concat((r.issues || []).map(x => `[${x.code}] ${x.message}`))
+          .concat(r.note ? [String(r.note)] : []);
+        const warns = r.warns || [];
+        return `<tr class="${esc(status)}">
+          <td>${r.retry?.eligible ? `<label class="row-choice"><input type="checkbox" data-retry-row="${Number(r.id)}" aria-label="选择第 ${esc(r.excel_row)} 行 ${esc(r.source_sku)}"${currentView.selected.has(r.id) ? ' checked' : ''}></label>` : '<span class="muted">—</span>'}</td>
+          <td class="muted">${esc(r.excel_row)}</td>
+          <td>
+            <div class="sku">${esc(r.source_sku)}</div>
+            <div class="msku">${esc(r.msku || '—')}${r.msku_source === 'generated' ? ' ·自动' : ''}</div>
+            ${v ? `<div class="vtag">变体 ${esc(v)}</div>` : ''}
+          </td>
+          <td>${esc(r.shop_name)}<div class="sub">${esc(r.price)} ${esc(r.currency || '')}</div></td>
+          <td>${r.product_type ? `<span class="chip">${esc(r.product_type)}</span>` : '<span class="muted">—</span>'}</td>
+          <td>
+            <span class="pill p-${esc(status)}">${status === 'need_image' && r.result?.submitted === true ? '已提交·待补图' : STATUS_CN[status] || esc(status)}</span>
+            ${status !== 'done' && r.stage ? `<div class="sub">${esc(r.stage)}</div>` : ''}
+          </td>
+          <td>${r.retry?.reason && r.retry.category !== 'other' ? `<div class="retry-advice"><strong>${esc(r.retry.label)}</strong>${esc(r.retry.reason)}${r.retry.action && r.retry.action !== r.retry.reason ? `<div>下一步：${esc(r.retry.action)}</div>` : ''}</div>` : ''}
+            ${noteBlock(errs, 'e', `${key}:e`, expanded)}${noteBlock(warns, 'w', `${key}:w`, expanded)}
+            ${r.result?.supplierFacts ? `<div class="sub">采购参数：${Object.keys(r.result.supplierFacts.facts || {}).length} 项资料${r.result.supplierFacts.errors?.length ? ' · 有待核对项' : ''}</div>
+              <a href="index.html?sku=${encodeURIComponent(r.source_sku)}&amp;shopId=${Number(r.shop_id)}" target="_blank" rel="noopener noreferrer">核对采购资料 ↗</a>` : ''}
+            ${r.result?.retryHistory?.length ? `<details class="retry-history" data-note-key="${key}:history"${expanded.has(`${key}:history`) ? ' open' : ''}>
+              <summary>重试记录 · ${r.result.retryHistory.length} 次</summary>
+              ${r.result.retryHistory.map(h => `<div>${esc(h.at || h.retried_at || '时间未记录')} · ${esc(h.note || h.stage || h.status || '重新读取资料并预检')}</div>`).join('')}
+            </details>` : ''}
+          </td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="7" class="empty-rows">当前筛选没有记录。</td></tr>'}</tbody></table></div>`;
+    area.querySelector('.tablewrap').scrollLeft = scrollLeft;
+  }
+
+  function refresh(view = currentView) {
+    if (!isCurrent(view)) return;
+    if (pendingActions.has(view.id)) return;
+    if (view.inFlight) return view.inFlight;
+    clearTimeout(view.timer);
+    view.timer = null;
+    view.controller = new AbortController();
+    refreshFeedback(view, view.failures ? '正在重连' : '刷新中');
+    view.inFlight = (async () => {
+      try {
+        const d = await api(`/batch/${view.id}`, { signal: view.controller.signal });
+        if (!isCurrent(view)) return;
+        if (String(d.batch?.id) !== String(view.id)) throw new Error('批次响应不匹配');
+        view.data = d;
+        view.failures = 0;
+        view.awaitingStatus = false;
+        view.lastUpdate = new Date();
+        document.getElementById('actionNote').textContent = '';
+        renderBatch(d);
+        refreshFeedback(view, '已更新');
+      } catch (e) {
+        if (!isCurrent(view)) return;
+        view.failures++;
+        refreshFeedback(view, `刷新失败: ${e.message} · ${retryDelay(view) / 1000} 秒后重连`, true);
+      } finally {
+        view.inFlight = null;
+        view.controller = null;
+        if (isCurrent(view)) {
+          updateControls(view);
+          if (view.failures || needsPoll(view)) schedulePoll(view, view.failures ? retryDelay(view) : POLL_MS);
+        }
+      }
+    })();
+    updateControls(view);
+    return view.inFlight;
+  }
+  document.getElementById('refreshBtn').onclick = () => refresh();
+  document.getElementById('submitChk').onchange = () => updateControls(currentView);
+  document.getElementById('rowFilter').onchange = () => {
+    if (!currentView?.data) return;
+    renderBatch(currentView.data);
+    updateControls(currentView);
+  };
+  document.getElementById('rowsArea').onchange = event => {
+    const el = event.target.closest('[data-retry-row]'), view = currentView;
+    if (!el || locked(view)) return;
+    const id = Number(el.dataset.retryRow);
+    if (el.checked) view.selected.add(id); else view.selected.delete(id);
+    updateControls(view);
+  };
+  document.getElementById('selectVisible').onchange = event => {
+    const view = currentView;
+    if (locked(view)) return;
+    for (const r of visibleRows(view.data.rows).filter(r => r.retry?.eligible)) {
+      if (event.target.checked) view.selected.add(r.id); else view.selected.delete(r.id);
+    }
+    renderBatch(view.data);
+    updateControls(view);
+  };
+
+  document.getElementById('runBtn').onclick = async () => {
+    const view = currentView;
+    if (locked(view, true) || document.getElementById('runBtn').disabled) return;
+    const submit = document.getElementById('submitChk').checked;
+    const limit = Number(document.getElementById('limitInp').value || '0');
+    if (!Number.isInteger(limit) || limit < 0 || limit > 500) return toast('行数必须是 0 到 500 的整数', true);
+    if (submit && !confirm('真提交到 Amazon,建成的 listing 无法一键撤销。确认继续?')) return;
+    await mutateBatch(view, `/run?submit=${submit}&limit=${limit}`, true);
+  };
+
+  document.getElementById('retryBtn').onclick = async () => {
+    const view = currentView;
+    if (locked(view) || document.getElementById('retryBtn').disabled) return;
+    await mutateBatch(view, '/retry-failed', false);
+  };
+
+  document.getElementById('retryImgBtn').onclick = async () => {
+    const view = currentView;
+    if (locked(view) || document.getElementById('retryImgBtn').disabled) return;
+    const selected = selectedRows(view), manual = selected.some(r => r.retry.requires_confirmation);
+    if (manual && !confirm(`已按每行提示补齐资料、处理授权或补图？本次重置选中的 ${selected.length} 行，重新预检后仍需单独确认真提交。`)) return;
+    const images = selected.some(r => rowStatus(r) === 'need_image');
+    await mutateBatch(view, `/retry-failed${images ? '?includeNeedImage=true' : ''}`, false,
+      { row_ids: selected.map(r => r.id), acknowledge_manual: manual });
+  };
+
+  async function mutateBatch(view, path, run, body) {
+    pendingActions.add(view.id);
+    clearTimeout(view.timer);
+    document.getElementById('actionNote').textContent = '请求处理中…';
+    updateControls(view);
+    let queued = false;
+    try {
+      const r = await api(`/batch/${view.id}${path}`, { method: 'POST',
+        ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+      if (!isCurrent(view)) return;
+      if (run) {
+        queued = true;
+        view.data.batch.status = 'queued';
+        renderBatch(view.data);
+      } else {
+        view.awaitingStatus = true;
+        view.selected.clear();
+        document.getElementById('submitChk').checked = false;
+      }
+      const message = run ? '已排队,等待后台调度。' : `已重置 ${r.reset} 行为待跑,尚未提交;刷新后可选择试跑或真提交。`;
+      document.getElementById('actionNote').textContent = message;
+      toast(message);
+    } catch (e) {
+      if (!isCurrent(view)) return;
+      view.awaitingStatus = true;
+      document.getElementById('actionNote').textContent = `请求未确认: ${e.message}。正在刷新批次确认状态,请勿重复提交。`;
+      toast(e.message, true);
+    } finally {
+      pendingActions.delete(view.id);
+      if (isCurrent(view)) {
+        updateControls(view);
+        if (queued) schedulePoll(view, 1500); else refresh(view);
+      } else if (isCurrent(currentView) && currentView.id === view.id) refresh(currentView);
+    }
+  }
+
+  const historyState = { page: 1, limit: 20, total: 0, loaded: false, loading: false,
+                         request: 0, controller: null };
+  function updateHistoryControls() {
+    const h = historyState, pages = Math.max(1, Math.ceil(h.total / h.limit));
+    document.getElementById('historyTotal').textContent = `共 ${h.total} 批`;
+    document.getElementById('historyPage').textContent = `第 ${h.page} / ${pages} 页`;
+    document.getElementById('historyPrev').disabled = h.loading || h.page <= 1;
+    document.getElementById('historyNext').disabled = h.loading || h.page >= pages;
+    document.getElementById('historyLimit').value = String(h.limit);
+    const jump = document.getElementById('historyJump');
+    jump.max = String(pages);
+    jump.value = String(h.page);
+    for (const id of ['historyLimit', 'historyJump', 'historyGo', 'historyRefresh']) {
+      document.getElementById(id).disabled = h.loading;
+    }
+    const area = document.getElementById('batchesArea');
+    area.inert = h.loading;
+    area.setAttribute('aria-busy', String(h.loading));
+  }
+  async function loadBatches(page = historyState.page, limit = historyState.limit) {
+    if (pageHidden) return;
+    const h = historyState, request = ++h.request;
+    h.controller?.abort();
+    h.controller = new AbortController();
+    h.loading = true;
+    updateHistoryControls();
+    const status = document.getElementById('historyStatus');
+    status.className = 'history-status';
+    status.textContent = h.loaded ? `正在加载第 ${page} 页，当前显示第 ${h.page} 页` : '正在加载历史批次…';
+    try {
+      const r = await api(`/batches?limit=${limit}&page=${page}`, { signal: h.controller.signal });
+      if (pageHidden || request !== h.request) return;
+      h.page = r.page ?? page;
+      h.limit = r.limit ?? limit;
+      h.total = r.total ?? r.batches.length;
+      h.loaded = true;
+      status.textContent = '';
+      const viewAll = r.scope === 'all';
+      document.getElementById('historyTitle').textContent = viewAll ? '全部历史批次' : '我的历史批次';
+      const el = document.getElementById('batchesArea');
+      if (!r.batches.length) { el.innerHTML = `<span class="muted">${viewAll ? '还没有历史批次' : '还没有我的批次'}</span>`; return; }
+      // 单列历史列表，保留完整批次名的悬停提示和键盘按钮。
+      el.innerHTML = `<div class="batches">${r.batches.map(b => {
+        const total = b.total_rows || 0;
+        const cls = Object.hasOwn(BATCH_STATUS_CN, b.status) ? b.status : 'pending';
+        const when = String(b.created_at || '').replace('T', ' ').slice(0, 16);
+        return `<button type="button" class="bcard" onclick="openBatch(${Number(b.id)})" title="${esc(b.file_name || '未命名')} · 查看明细与处理失败">
+          <div class="bhead">
+            <span class="bid">#${b.id}</span>
+            <span class="bname">${esc(b.file_name || '未命名')}</span>
+            <span class="pill p-${cls}">${BATCH_STATUS_CN[b.status] || esc(b.status)}</span>
+          </div>
+          <div class="bmeta">${esc(b.uploader || '—')} · ${esc(when)}</div>
+          <div class="bnums">共 <b>${esc(total)}</b> 行${
+            b.failed_rows ? ` · 失败 <b class="bad">${b.failed_rows}</b>` : ''}${
+            b.status === 'previewed' ? '<br><span class="muted">试跑通过行尚未提交到 Amazon</span>' : ' · 结果以逐行状态为准'}</div>
+        </button>`;
+      }).join('')}</div>`;
+    } catch (e) {
+      if (pageHidden || request !== h.request) return;
+      status.className = 'history-status bad';
+      status.textContent = `第 ${page} 页加载失败: ${e.message}` + (h.loaded ? `；仍显示第 ${h.page} 页` : '');
+      if (!h.loaded) document.getElementById('batchesArea').textContent = '';
+    } finally {
+      if (!pageHidden && request === h.request) {
+        h.loading = false;
+        h.controller = null;
+        updateHistoryControls();
+      }
+    }
+  }
+  document.getElementById('historyPrev').onclick = () => loadBatches(historyState.page - 1);
+  document.getElementById('historyNext').onclick = () => loadBatches(historyState.page + 1);
+  document.getElementById('historyLimit').onchange = e => loadBatches(1, Number(e.target.value));
+  document.getElementById('historyRefresh').onclick = () => loadBatches();
+  document.getElementById('historyGo').onclick = () => {
+    const page = Number(document.getElementById('historyJump').value);
+    const pages = Math.max(1, Math.ceil(historyState.total / historyState.limit));
+    if (!Number.isInteger(page) || page < 1 || page > pages) return toast(`页码必须是 1 到 ${pages} 的整数`, true);
+    loadBatches(page);
+  };
+  document.getElementById('historyJump').onkeydown = e => {
+    if (e.key === 'Enter') { e.preventDefault(); document.getElementById('historyGo').click(); }
+  };
+  window.openBatch = async (id) => {
+    if (pageHidden) return;
+    const view = selectBatch(id);
+    await refresh(view);
+    if (!isCurrent(view)) return;
+    document.getElementById('batchCard').scrollIntoView({ behavior: 'smooth' });
+  };
+
+  loadBatches();
+</script>
+</body>
+</html>

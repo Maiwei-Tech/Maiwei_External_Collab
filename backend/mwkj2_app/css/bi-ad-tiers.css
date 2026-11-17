@@ -1,0 +1,24 @@
+/* Keep the migrated BI palette; a tier change has no good/bad direction. */
+.bi-ad-header { flex-wrap: wrap; gap: 10px; }
+.bi-ad-header button { white-space: nowrap; }
+.bi-ad-context { margin-bottom: 12px; color: var(--bi-ink-3); font-size: inherit; }
+.bi-ad-snapshot { margin: 0 0 8px; line-height: 1.6; overflow-wrap: anywhere; }
+.bi-ad-snapshot:empty { display: none; }
+.bi-ad-help summary { width: fit-content; cursor: pointer; color: var(--bi-ink-2); font-weight: 600; }
+.bi-ad-help summary:focus-visible,
+.bi-ad-tier-cell .bi-status:focus-visible { outline: 2px solid var(--bi-ink-3); outline-offset: 3px; }
+.bi-ad-help dl { margin: 12px 0; border-top: 1px solid var(--bi-line); }
+.bi-ad-help dl > div { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--bi-line); }
+.bi-ad-help dt { color: var(--bi-ink-2); font-weight: 600; }
+.bi-ad-help dd { margin: 0; line-height: 1.6; }
+.bi-ad-help p { margin: 8px 0; line-height: 1.6; }
+.bi-ad-tier-cell { min-width: 12em; }
+.bi-ad-tier-change { margin-top: 6px; color: var(--bi-ink); font-weight: 600; line-height: 1.5; }
+.bi-ad-tier-uncompared { margin-top: 6px; color: var(--bi-ink-3); line-height: 1.5; }
+.person-ad-products-section .bi-ad-empty,
+.merch-ad-products-section .bi-ad-empty { text-align: center; color: var(--bi-ink-3); padding: 30px; }
+.bi-ad-table-scroll { width: 100%; overflow-x: auto; }
+.bi-ad-rule-details { margin: 12px 0; }
+@media (max-width: 600px) {
+    .bi-ad-help dl > div { grid-template-columns: 1fr; gap: 4px; }
+}

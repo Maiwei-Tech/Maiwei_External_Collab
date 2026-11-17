@@ -1,0 +1,637 @@
+@use "theme";
+@use "transition";
+@use "motion";
+@use "element-plus";
+@use "sidebar";
+@use "dark";
+@use "admin-studio";
+
+/* 品牌 display 字体:得意黑 Smiley Sans (Oblique) */
+@font-face {
+  font-family: "Smiley Sans";
+  src:
+    url("/fonts/SmileySans-Oblique.otf.woff2") format("woff2"),
+    url("/fonts/SmileySans-Oblique.ttf.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ==========================================================
+ * 迈为科技内网 VI · 质感光影(方案 B,2026-09-24 部门投票定;规范见 STYLE.md,
+ * 组件与活样例见 /ui-kit/index)
+ * Brand: #024EBA · Body: Inter + 系统中文 · Mono: JetBrains Mono
+ * ========================================================== */
+
+:root {
+  /* -- Pure Admin legacy(动画/边框) -- */
+  --pure-transition-duration: 0.3s;
+  --pure-border-color: rgb(10 14 20 / 6%);
+  --pure-switch-off-color: #b8bec9;
+
+  --pure-theme-sub-menu-active-text: initial;
+  --pure-theme-menu-bg: none;
+  --pure-theme-menu-hover: none;
+  --pure-theme-sub-menu-bg: transparent;
+  --pure-theme-menu-text: initial;
+  --pure-theme-sidebar-logo: none;
+  --pure-theme-menu-title-hover: initial;
+  --pure-theme-menu-active-before: transparent;
+
+  /* -- Brand(品牌蓝 · 来自 logo) -- */
+  --brand-50: #f4f7fc;
+  --brand-100: #e6eef9;
+  --brand-200: #c9ddf3;
+  --brand-300: #9cbce8;
+  --brand-400: #5e90db;
+  --brand-500: #2e6ecc;
+  --brand-600: #024eba;
+  --brand-700: #013e95;
+  --brand-800: #012d6e;
+
+  /* -- Ink(冷调中性) -- */
+  --ink-0: #ffffff;
+  --ink-50: #f8f9fb;
+  --ink-100: #f1f3f6;
+  --ink-200: #e5e8ed;
+  --ink-300: #d5d9e0;
+  --ink-400: #b8bec9;
+  --ink-500: #8b93a3;
+  --ink-600: #5e6472;
+  --ink-700: #3a4152;
+  --ink-800: #1f2430;
+  --ink-900: #14181f;
+  --ink-1000: #0a0e14;
+
+  /* -- 语义 --
+   * 同一个状态分三种用法,别混:
+   *   --success / --warning / --danger  点色:圆点、图标、描边、实心填充。
+   *                                     当字用不达标(亮色下 warning 只有 2.1:1)
+   *   --*-ink                           文字色:白底 / 浅底上的状态字,≥ 4.5:1
+   *   --*-bg                            浅底:状态条、徽章底
+   * 文字色与浅底和仓库 H5 的 portal-tokens.css 同源(2026-09-24 定)。 */
+  --success: #0f9d58;
+  --warning: #e8a93b;
+  --danger: #e0433c;
+  --success-ink: #1a6b33;
+  --warning-ink: #854f0b;
+  --danger-ink: #a32d2d;
+  --success-bg: #e6f4ea;
+  --warning-bg: #faeeda;
+  --danger-bg: #fbe6e6;
+  --brand-ink: var(--brand-600); /* 品牌色文字(链接、选中字);深色下换亮一档 */
+
+  /* -- BI 指标固定色(2026-09-24 定):销售额蓝 / 利润红 / 销量绿,只给图表系列与图例用,不染 KPI 大数字 -- */
+  --bi-sales: #3b82f6;
+  --bi-profit: #ef4444;
+  --bi-units: #10b981;
+
+  /* 开品统计系列:源记录青绿 / 原计划紫,仅用于图表和图例。 */
+  --bi-opening-records: #168b85;
+  --bi-opening-target: #8b6bc4;
+
+  /* -- 头程运输方式固定色(2026-09-30 定,物流数据分析页):空派蓝 / 卡航青 / 铁路紫 / 海派铜。
+   *    只给图表系列、图例圆点和时效区间条,不染文字 -- */
+  --bi-mode-air: #2e6ecc;
+  --bi-mode-truck: #15877c;
+  --bi-mode-rail: #7a55c7;
+  --bi-mode-sea: #b0701f;
+
+  /* -- 产品诊断五个动作固定色(2026-09-24 定,与 mwkj2 产品诊断页 --act-* 同色系):
+   *    强制清仓深红 / 止损清仓琥珀 / 优化广告靛紫 / 观察石板灰 / 加码绿。文字档,浅底 ≥4.5:1 -- */
+  --act-force: #b91c1c;
+  --act-stop: #b45309;
+  --act-ad: #4338ca;
+  --act-watch: #64748b;
+  --act-push: #15803d;
+
+  /* -- 表面(主题映射) -- */
+  --surface-base: var(--ink-50);
+  --surface-panel: var(--ink-0);
+  --surface-sunken: var(--ink-100);
+  --surface-inset: var(--ink-200);
+  --ink-strong: var(--ink-900);
+  --ink-body: var(--ink-700);
+  --ink-muted: var(--ink-600);
+  --ink-faint: var(--ink-500);
+  --ink-ghost: var(--ink-400);
+  --line: var(--ink-200);
+  --line-strong: var(--ink-300);
+
+  /* -- 字体(对齐内部 VI 系统,实测调整) -- */
+  /* 正文:Inter(英文) → 系统中文 → Noto Sans SC 兜底
+   * 把 Inter 提到前面解决英文字符显示太纤细问题。
+   * ⚠️ 不要把 "PingFang SC" 加回来。苹方是苹果系统字体:
+   *   - Windows 上**根本不存在**(2026-09-21 用字形宽度实测,delta=0),
+   *     而员工机全是 Windows —— 写了等于没写,只会让读这份栈的人以为生效了;
+   *   - Mac 上它排在 -apple-system 后面,而系统字体本来就用苹方兜中文,冗余。
+   * 两边都是死条目。同理 "Hiragino Sans GB" 也是 Mac 专有,这里一并不再列。 */
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Microsoft YaHei",
+    "Noto Sans SC", "Segoe UI", "Helvetica Neue", sans-serif;
+  /* Display:得意黑 Smiley Sans Oblique,中英共用,头条 / 大数字 / hero 用 */
+  --font-display: "Smiley Sans", "Inter", "Noto Sans SC", sans-serif;
+  /* 等宽:数字 / 代码 */
+  --font-mono:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* -- 字号阶梯 -- */
+  --text-xs: 12px; /* 只给 mono 机器角标(时间戳、短码),不放中文 */
+  --text-sm: 13px; /* 按钮、字段标签、徽章的下限 */
+  --text-reading: 13.5px; /* 阅读下限:说明、表格正文、列表项 */
+  --text-base: 14px; /* 正文默认 */
+  --text-md: 16px; /* 卡片标题 */
+  --text-lg: 18px; /* 页头标题(PageHeader) */
+  --text-xl: 24px; /* 指标数字 */
+  --text-2xl: 32px; /* 大数字,少用 */
+  --text-3xl: 48px; /* 只给娱乐页 / 展示页 */
+  --text-4xl: 72px; /* 只给娱乐页 / 展示页 */
+
+  /* -- 圆角 --
+   * 语义档(2026-09-24 定,新代码只用这四个)。 */
+  --radius-control: 8px; /* 按钮、输入框、下拉、分段控件 */
+  --radius-card: 12px; /* 卡片、指标卡、列表容器 */
+  --radius-panel: 16px; /* 页头壳、面板、抽屉、弹窗 */
+  --radius-pill: 999px; /* 胶囊标签、开关 */
+
+  /* 旧档:存量页面在用(约 670 处),值不动;新代码别再用 calc 拼大圆角 */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+
+  /* -- 阴影 -- */
+  --shadow-1: 0 1px 0 rgb(10 14 20 / 0.04);
+  --shadow-2: 0 2px 8px rgb(10 14 20 / 0.06);
+  --shadow-3: 0 12px 32px rgb(10 14 20 / 0.1);
+
+  /* -- 动效(2026-09-24 定,STYLE.md §3.4;动效件见 style/motion.scss) --
+   * 时长:fast 悬停 / 按下 / 颜色;base 落定、内容切换、列表;slow 浮动面板;number 数字过渡。
+   * 曲线:out 进场「快出慢停」;in 退场「慢起快走」;in-out 补位换位;spring 松手回弹(冲过头 8%)。 */
+  --motion-fast: 140ms;
+  --motion-base: 240ms;
+  --motion-slow: 360ms;
+  --motion-number: 600ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+
+  /* 位移幅度:系统开了「减少动态效果」时归零(见下方媒体查询),动画只剩淡入淡出 */
+  --m-rise: 6px;
+  --m-lift: -2px;
+  --m-press: 0.96;
+  --m-panel-shift: 24px;
+  --m-pop: 0.4;
+
+  /* -- 兼容旧变量名(过渡期) -- */
+  --portal-base: var(--surface-base);
+  --portal-paper: var(--surface-panel);
+  --portal-ink: var(--ink-strong);
+  --portal-ink-soft: var(--ink-muted);
+  --portal-ink-faint: var(--ink-faint);
+  --portal-divider: var(--line);
+  --portal-accent: var(--brand-600);
+  --portal-font-display: var(--font-sans);
+  --portal-font-body: var(--font-sans);
+}
+
+/* ---- 深色模式 ---- */
+html.dark {
+  --surface-base: var(--ink-1000);
+  --surface-panel: var(--ink-900);
+  --surface-sunken: var(--ink-800);
+  --surface-inset: var(--ink-700);
+  --ink-strong: var(--ink-50);
+  --ink-body: var(--ink-200);
+  --ink-muted: var(--ink-400);
+  --ink-faint: var(--ink-500);
+  --ink-ghost: var(--ink-600);
+  --line: rgb(255 255 255 / 0.08);
+  --line-strong: rgb(255 255 255 / 0.14);
+  --brand-600: #3877d6; /* 深底上的主蓝(提亮) */
+  --bi-sales: #60a5fa;
+  --bi-profit: #f87171;
+  --bi-units: #34d399;
+  --bi-opening-records: #40c6b9;
+  --bi-opening-target: #b69ae8;
+  --bi-mode-air: #6b9ce6;
+  --bi-mode-truck: #3fbfae;
+  --bi-mode-rail: #a98ae8;
+  --bi-mode-sea: #dca25a;
+  --act-force: #f87171;
+  --act-stop: #fbbf24;
+  --act-ad: #a5b4fc;
+  --act-watch: #94a3b8;
+  --act-push: #4ade80;
+
+  /* #3877d6 在面板上当字只有 4.0:1,文字改用 brand-400(5.5:1) */
+  --brand-ink: var(--brand-400);
+  --success-ink: #5cc98a;
+  --warning-ink: #e8a93b;
+  --danger-ink: #ff7b73; /* 仓库 H5 那套没有深色红,取 BI 提案值(7:1) */
+  --success-bg: rgb(92 201 138 / 16%);
+  --warning-bg: rgb(232 169 59 / 16%);
+  --danger-bg: rgb(224 67 60 / 18%);
+}
+
+/* 弹簧曲线:支持 linear() 的浏览器用真弹簧(阻尼 0.62,冲过头 8%),其余退回 cubic-bezier 近似 */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0,
+      0.028 2.5%,
+      0.102 5%,
+      0.204 7.5%,
+      0.322 10%,
+      0.444 12.5%,
+      0.564 15%,
+      0.676 17.5%,
+      0.775 20%,
+      0.859 22.5%,
+      0.929 25%,
+      0.984 27.5%,
+      1.025 30%,
+      1.072 35%,
+      1.084 40%,
+      1.075 45%,
+      1.056 50%,
+      1.018 60%,
+      0.998 70%,
+      0.994 85%,
+      1
+    );
+  }
+}
+
+/* 减少动态效果:全站兜底,每页不用自己写。只归零位移和缩放,淡入淡出保留 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --m-rise: 0px;
+    --m-lift: 0px;
+    --m-press: 1;
+    --m-panel-shift: 0px;
+    --m-pop: 1;
+  }
+}
+
+/* ---- 全局 ---- */
+html,
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 400; /* Regular —— Windows YaHei Light 装机率不稳,300 容易糊 */
+  line-height: 1.6;
+  background: var(--surface-base);
+  color: var(--ink-strong);
+  font-feature-settings:
+    "kern" 1,
+    "liga" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 数字全局 tabular */
+.num,
+.mono,
+code,
+kbd,
+pre {
+  font-family: var(--font-mono);
+  font-feature-settings:
+    "tnum" 1,
+    "zero" 1;
+}
+
+/* 辅助标签(全大写 tracked) */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+/* 括号端点分隔 ├─ LABEL ─┤ */
+.bracket-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+
+  &::before,
+  &::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+}
+
+/* 活性心跳点 */
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(2 78 186 / 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgb(2 78 186 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(2 78 186 / 0);
+  }
+}
+.live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand-600);
+  animation: live-pulse 1.6s ease-out infinite;
+}
+
+/* 灰色模式 */
+.html-grey {
+  filter: grayscale(100%);
+}
+.html-weakness {
+  filter: invert(80%);
+}
+
+/* ============================================================
+ * Reusable page primitives — 跨页面共享的视觉骨架
+ * 这些规则不能放在 <style scoped> 里,需要全局 class 命中。
+ * ============================================================ */
+
+/* ---- .page-head — sticky 顶部页头 ----
+ * 用法:在每个页面顶部放
+ *   <div class="page-head">
+ *     <h2>页面标题</h2>
+ *   </div>
+ *
+ * 假设父容器有 `padding: 0 48px` 横向边距 — 用 -48px 负边距撑出全宽。
+ * 单页若 padding 不同(如 24px / 16px),在 scoped scss 里覆盖 margin。
+ */
+.page-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0 -48px 20px;
+  padding: 18px 48px 14px;
+  background: var(--surface-base);
+  border-bottom: 1px solid var(--line);
+
+  overflow: hidden;
+
+  /* STYLE.md §2.1 退役「32px 大标题 + 3px 蓝竖条」横幅,收敛为 §2.2 紧凑页头(14-18px sans、无竖条、无大背景) */
+  h1,
+  h2 {
+    font-family: var(--font-sans);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink-strong);
+    margin: 0;
+  }
+}
+
+/* ============================================================
+ * 全局移动端覆盖 (≤ 640px)
+ * 集中处理:页头 / KPI / 过滤条 / 列表卡 / 表格 /
+ *           Drawer / Dialog / 表单 / 分页 / 输入字号
+ * 单页若有特殊布局,可在自己的 scoped scss 里再覆盖
+ * ============================================================ */
+@media (max-width: 640px) {
+  /* 主内容区放宽内距,横向 14px 即可 */
+  .app-main,
+  .pure-main,
+  .main-container {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  /* 通用页头模式(.page-head + 大标题 + 工具条) */
+  .page-head {
+    flex-wrap: wrap !important;
+    row-gap: 10px;
+    padding: 14px 14px !important;
+    h1,
+    h2 {
+      font-size: 17px !important;
+      letter-spacing: -0.005em !important;
+    }
+    .head-count,
+    .page-count,
+    .head-num {
+      font-size: 22px !important;
+    }
+    .toolbar,
+    .head-actions {
+      width: 100%;
+      justify-content: flex-start !important;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  }
+  .page-hint,
+  .page-sub {
+    font-size: var(--text-reading) !important;
+    padding: 0 14px 12px !important;
+  }
+
+  /* KPI 横条 — 网格 2 列 */
+  .kpi-strip,
+  .kpis,
+  .stat-strip {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+    padding: 0 14px !important;
+    .kpi,
+    .kpi-cell {
+      padding: 12px !important;
+    }
+    .kpi-num,
+    .kpi-value,
+    .stat-num {
+      font-size: 24px !important;
+    }
+    .kpi-lab,
+    .kpi-label,
+    .stat-lab {
+      font-size: var(--text-sm) !important;
+    }
+  }
+
+  /* 过滤条 — 单列堆叠 */
+  .filters,
+  .filter-strip,
+  .toolbar-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 0 14px 12px !important;
+    > * {
+      width: 100%;
+    }
+    .el-input,
+    .el-select {
+      width: 100% !important;
+    }
+  }
+
+  /* 列表卡 / 内容卡片 — 横向边到边 */
+  .list-card,
+  .content-card,
+  .panel-card {
+    border-radius: 0 !important;
+    border-left: none !important;
+    border-right: none !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
+  /* Element Plus 表格 — 横向滚动 + 收紧 padding */
+  .el-table {
+    font-size: 13.5px;
+    th,
+    td {
+      padding: 8px 6px !important;
+    }
+    .cell {
+      padding: 0 6px !important;
+      line-height: 1.4 !important;
+    }
+  }
+  /* 表格容器允许横向滚动 */
+  .el-table__body-wrapper,
+  .el-table__header-wrapper,
+  .el-table__inner-wrapper {
+    overflow-x: auto;
+  }
+
+  /* Drawer 在小屏宽度撑满 */
+  .el-drawer.rtl,
+  .el-drawer.ltr {
+    width: 100% !important;
+    max-width: 100vw !important;
+  }
+  .el-drawer__header {
+    padding: 14px 14px 8px !important;
+    margin-bottom: 8px !important;
+  }
+  .el-drawer__body {
+    padding: 12px 14px !important;
+  }
+  .el-drawer__footer {
+    padding: 10px 14px !important;
+  }
+
+  /* Dialog 同上 */
+  .el-dialog,
+  .el-overlay-dialog .el-dialog {
+    width: calc(100vw - 24px) !important;
+    max-width: 100vw !important;
+    margin: 12px auto !important;
+  }
+  .el-dialog__header {
+    padding: 14px 14px 8px !important;
+  }
+  .el-dialog__body {
+    padding: 12px 14px !important;
+  }
+  .el-dialog__footer {
+    padding: 10px 14px !important;
+  }
+
+  /* Form item — label 上下排,避免左侧 label 把内容挤窄 */
+  .el-form:not(.el-form--inline) {
+    .el-form-item {
+      margin-bottom: 14px !important;
+      .el-form-item__label {
+        line-height: 1.4 !important;
+        padding: 0 0 4px !important;
+        text-align: left !important;
+        float: none !important;
+        width: 100% !important;
+      }
+      .el-form-item__content {
+        margin-left: 0 !important;
+      }
+    }
+  }
+
+  /* 输入字号 ≥ 16px 防 iOS 聚焦自动放大 */
+  .el-input__inner,
+  .el-textarea__inner,
+  input[type="text"],
+  input[type="password"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="email"],
+  input[type="search"],
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* 分页 — 居中,小号 */
+  .el-pagination {
+    flex-wrap: wrap;
+    justify-content: center !important;
+    gap: 4px;
+    .el-pager li,
+    .btn-prev,
+    .btn-next {
+      min-width: 28px !important;
+      height: 28px !important;
+      line-height: 28px !important;
+    }
+    .el-pagination__sizes,
+    .el-pagination__jump {
+      display: none !important;
+    }
+  }
+
+  /* Tabs — 横向滚动而不换行(避免 tab 多了挤花) */
+  .el-tabs__nav-wrap {
+    overflow-x: auto;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+  .el-tabs__nav {
+    white-space: nowrap;
+  }
+
+  /* MessageBox */
+  .el-message-box {
+    width: calc(100vw - 28px) !important;
+    max-width: 100vw !important;
+  }
+
+  /* 顶栏 breadcrumb 隐藏(节省横向空间) */
+  .navbar .breadcrumb-container,
+  .pure-navbar .breadcrumb-container {
+    display: none !important;
+  }
+}
+
+/* 极窄屏 ≤ 360 */
+@media (max-width: 360px) {
+  .page-head h1,
+  .page-head h2 {
+    font-size: 16px !important;
+  }
+  .kpi-strip,
+  .kpis,
+  .stat-strip {
+    grid-template-columns: 1fr 1fr !important;
+    .kpi-num,
+    .kpi-value,
+    .stat-num {
+      font-size: 22px !important;
+    }
+  }
+}

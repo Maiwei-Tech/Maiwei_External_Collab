@@ -1,0 +1,285 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>周度预估填报</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--line:#e6e8eb;--txt:#1f2329;--sub:#8f959e;--pri:#3370ff;--ok:#00a870;--warn:#ff8800;--err:#f54a45}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .title{font-size:18px;font-weight:600}
+  .sub{color:var(--sub);font-size:12.5px;margin-top:2px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:14px}
+  .card-h{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:#fafbfc}
+  .tag{font-size:12px;padding:2px 8px;border-radius:10px;background:#eef3ff;color:var(--pri)}
+  .tag.gray{background:#f2f3f5;color:var(--sub)}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;font-size:13px}
+  th{background:#fafbfc;font-weight:500;color:var(--sub)}
+  th.wk{color:var(--txt);font-weight:600}
+  th .wk-sub{display:block;color:var(--sub);font-weight:400;font-size:11.5px}
+  td.lab,th.lab{text-align:left;color:var(--sub);width:110px;white-space:nowrap}
+  input[type=number]{width:100%;max-width:130px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;text-align:right;font-size:13px;font-family:inherit;background:#fff}
+  input[type=number]:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 2px rgba(51,112,255,.12)}
+  input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-left:6px;vertical-align:middle;background:transparent}
+  .dot.saving{background:var(--warn)}.dot.saved{background:var(--ok)}.dot.error{background:var(--err)}
+  .actual{color:var(--sub);font-size:11.5px;margin-top:3px;min-height:16px}
+  .empty{padding:40px 16px;text-align:center;color:var(--sub)}
+  #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#1f2329;color:#fff;padding:9px 16px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:.22s}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .lock{color:var(--sub);font-size:12px}
+  .acts{display:flex;align-items:center;gap:10px}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--txt);padding:7px 14px;border-radius:7px;cursor:pointer;font:inherit;font-size:13px;text-decoration:none;display:inline-block}
+  .btn.primary{background:var(--pri);border-color:var(--pri);color:#fff}
+  .btn.ghost{color:var(--sub)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .mask{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:50}
+  .mask.show{display:flex}
+  .modal{background:#fff;border-radius:12px;width:min(920px,94vw);max-height:88vh;display:flex;flex-direction:column;overflow:hidden}
+  .modal-h{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);font-size:15px}
+  .modal-h .x{cursor:pointer;color:var(--sub);font-size:16px}
+  .modal-b{padding:14px 18px;overflow:auto}
+  .modal-f{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--line)}
+  .modal-f .sum{font-size:12.5px;color:var(--sub)}
+  .pv{width:100%;border-collapse:collapse;font-size:12.5px}
+  .pv th,.pv td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  .pv th{color:var(--sub);font-weight:500;background:#fafbfc;position:sticky;top:0}
+  .pv .chg{color:var(--warn)}.pv .old{color:var(--sub);text-decoration:line-through;margin-right:4px}
+  .pv .new{color:var(--ok);font-weight:600}
+  .pv tr.new-row td:first-child::before{content:"新";color:var(--pri);font-size:10px;border:1px solid var(--pri);border-radius:3px;padding:0 3px;margin-right:4px}
+  .warnbox{background:#fff4e6;border:1px solid #ffd591;border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:12.5px;color:#ad6800}
+  .warnbox b{color:var(--err)}
+  .warnbox ul{margin:4px 0 0;padding-left:18px}
+  .drop{border:2px dashed var(--line);border-radius:10px;padding:26px;text-align:center;color:var(--sub);font-size:13px;cursor:pointer}
+  .drop.over{border-color:var(--pri);background:#f5f9ff}
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="title">周度预估填报</div>
+      <div class="sub" id="sub">加载中…</div>
+    </div>
+    <div class="acts">
+      <button class="btn primary" id="uploadBtn">⬆ 上传表格合并</button>
+      <a class="btn ghost" id="tplBtn">↓ 下载模板</a>
+      <span class="lock">下方也可逐格手改</span>
+    </div>
+  </div>
+  <input type="file" id="fileInput" accept=".xlsx" style="display:none">
+  <div id="body"><div class="card"><div class="empty">加载中…</div></div></div>
+</div>
+<div id="toast"></div>
+
+<!-- 上传预览弹层 -->
+<div id="mask" class="mask"><div class="modal">
+  <div class="modal-h"><b id="mTitle">上传预览</b><span class="x" id="mClose">✕</span></div>
+  <div class="modal-b" id="mBody"></div>
+  <div class="modal-f">
+    <span id="mSummary" class="sum"></span>
+    <span style="flex:1"></span>
+    <button class="btn ghost" id="mCancel">取消</button>
+    <button class="btn primary" id="mConfirm">确认写入</button>
+  </div>
+</div></div>
+
+<script>
+// ---- 与 shipping/artwork 同款:门户 cookie 里取 JWT;401 用 window.top 跳,否则登录页会套在 iframe 里 ----
+function getToken(){
+  try{
+    const c=document.cookie.split('; ').find(x=>x.startsWith('authorized-token='));
+    if(!c) return '';
+    return JSON.parse(decodeURIComponent(c.split('=').slice(1).join('=')))?.accessToken||'';
+  }catch(e){ return ''; }
+}
+async function api(method,path,body){
+  const init={method,headers:{}};
+  const tk=getToken(); if(tk) init.headers['Authorization']='Bearer '+tk;
+  if(body){ init.headers['Content-Type']='application/json'; init.body=JSON.stringify(body); }
+  const r=await fetch('/api/weekly-forecast'+path,init);
+  if(r.status===401){ window.top.location.href='/#/login'; throw new Error('未登录'); }
+  if(!r.ok){ let d={}; try{ d=await r.json(); }catch(e){} throw new Error(d.detail||('HTTP '+r.status)); }
+  return r.json();
+}
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
+function fmt(n){ return n==null?'':Number(n).toLocaleString('zh-CN'); }
+
+let DATA=null;
+const ROWS=[
+  {key:'amount',      label:'采购金额', int:false, actual:'actualAmount'},
+  {key:'purchaseQty', label:'采购数量', int:true,  actual:'actualPurchaseQty'},
+  {key:'shipQty',     label:'发货数量', int:true,  actual:null},
+];
+
+async function load(){
+  try{
+    DATA=await api('GET','/my-cells?weeksCount=4');
+    render();
+  }catch(e){
+    document.getElementById('body').innerHTML='<div class="card"><div class="empty">加载失败:'+esc(e.message)+'</div></div>';
+  }
+}
+
+function render(){
+  const me=DATA.me||{};
+  document.getElementById('sub').textContent =
+    (me.fullName?me.fullName+' · ':'') + '共 '+(DATA.units||[]).length+' 个填报单元 · 填写当周及未来 3 周';
+
+  if(!DATA.units||!DATA.units.length){
+    document.getElementById('body').innerHTML='<div class="card"><div class="empty">'+esc(DATA.hint||'暂无可填报的单元')+'</div></div>';
+    return;
+  }
+  const wk=DATA.weeks;
+  document.getElementById('body').innerHTML = DATA.units.map(u=>{
+    const head='<tr><th class="lab">项目</th>'+wk.map(w=>
+      '<th class="wk">'+esc(w.label.split('(')[0])+'<span class="wk-sub">'+esc(w.label.replace(/^[^(]*\(/,'').replace(/\)$/,''))+'</span></th>').join('')+'</tr>';
+    const rows=ROWS.map(r=>'<tr><td class="lab">'+r.label+'</td>'+wk.map((w,i)=>{
+      const c=u.cells[i]||{};
+      const av=r.actual?c[r.actual]:null;
+      return '<td>'
+        +'<input type="number" min="0" step="'+(r.int?'1':'0.01')+'" value="'+(c[r.key]==null?'':c[r.key])+'"'
+        +' data-unit="'+u.unitId+'" data-week="'+esc(w.weekStart)+'" data-field="'+r.key+'">'
+        +'<span class="dot" data-dot="'+u.unitId+'|'+esc(w.weekStart)+'"></span>'
+        +'<div class="actual">'+(av==null?'':'实际 '+fmt(av))+'</div>'
+        +'</td>';
+    }).join('')+'</tr>').join('');
+    const who=u.ownerName?('<span class="tag gray">'+esc(u.ownerName)+'</span>'):'';
+    const note=u.note?('<span class="tag gray" title="'+esc(u.note)+'">ⓘ</span>'):'';
+    return '<div class="card"><div class="card-h"><span class="tag">'+esc(u.platform)+'</span>'
+      +'<b>'+esc(u.groupName)+'</b>'+who+note+'</div>'
+      +'<table>'+head+rows+'</table></div>';
+  }).join('');
+
+  document.getElementById('body').addEventListener('input', onInput);
+}
+
+// ---- 防抖保存:同一个格子 600ms 内连续输入只发一次(抄 restock-workbench 的 scheduleRowSave) ----
+const timers={}, pending={};
+function onInput(e){
+  const el=e.target; if(el.tagName!=='INPUT') return;
+  const unit=el.dataset.unit, week=el.dataset.week, key=el.dataset.field;
+  if(!unit||!week||!key) return;
+  const k=unit+'|'+week;
+  pending[k]=pending[k]||{unitId:Number(unit),weekStart:week};
+  pending[k][key]= el.value===''?null:Number(el.value);
+  setDot(k,'saving');
+  clearTimeout(timers[k]);
+  timers[k]=setTimeout(()=>flush(k),600);
+}
+function setDot(k,cls){
+  const d=document.querySelector('[data-dot="'+k.replace(/"/g,'')+'"]');
+  if(d) d.className='dot'+(cls?' '+cls:'');
+}
+async function flush(k){
+  const item=pending[k]; if(!item) return;
+  delete pending[k];
+  try{
+    const r=await api('PUT','/cells',{items:[item]});
+    if(r.written>0){ setDot(k,'saved'); }
+    else{ setDot(k,'error'); toast('未保存:'+((r.skipped&&r.skipped[0]&&r.skipped[0].why)||'无权限')); }
+  }catch(e){ setDot(k,'error'); toast('保存失败:'+e.message); }
+}
+
+// ================= 上传合并 =================
+let PREVIEW=null;
+async function uploadFile(f){
+  if(!f) return;
+  if(!/\.xlsx$/i.test(f.name)){ toast('请上传 .xlsx 文件'); return; }
+  const fd=new FormData(); fd.append('file',f);
+  const tk=getToken();
+  openModal('正在解析…', '<div class="empty">解析中,请稍候</div>', true);
+  try{
+    const r=await fetch('/api/weekly-forecast/upload/preview',{
+      method:'POST', headers: tk?{'Authorization':'Bearer '+tk}:{}, body:fd});
+    if(r.status===401){ window.top.location.href='/#/login'; return; }
+    const d=await r.json();
+    if(!r.ok){ throw new Error(d.detail||('HTTP '+r.status)); }
+    PREVIEW=d; renderPreview(d);
+  }catch(e){ openModal('解析失败','<div class="empty">'+esc(e.message)+'</div>',false); }
+}
+
+function renderPreview(d){
+  const s=d.summary;
+  const changed=d.preview.filter(p=>p.changes&&p.changes.length);
+  let warn='';
+  const probs=[];
+  if(d.unmatched.length) probs.push('<b>'+d.unmatched.length+'</b> 行的「平台/组名」在系统里找不到(拼错或新组没建):<br>'+d.unmatched.slice(0,8).map(u=>esc(u.platform+'/'+u.group)+'(第'+u.row+'行)').join('、'));
+  if(d.unauthorized.length) probs.push('<b>'+d.unauthorized.length+'</b> 行不属于你,已跳过(每人只能传自己那部分):<br>'+d.unauthorized.slice(0,8).map(u=>esc(u.platform+'/'+u.group)).join('、'));
+  if(d.errors.length) probs.push('<b>'+d.errors.length+'</b> 行没解析成功:<br>'+d.errors.slice(0,6).map(e=>'第'+e.row+'行 '+esc(e.why)).join('<br>'));
+  if(probs.length) warn='<div class="warnbox">'+probs.join('<hr style="border:0;border-top:1px solid #ffd591;margin:6px 0">')+'</div>';
+
+  let table='';
+  if(changed.length){
+    table='<table class="pv"><tr><th>周次</th><th>单元</th><th>采购额</th><th>采购量</th><th>出货量</th></tr>'
+      + changed.map(p=>{
+        const cell=(label)=>{
+          const c=(p.changes||[]).find(x=>x.field===label);
+          if(!c) return '<td style="color:#c9cdd4">—</td>';
+          return '<td class="chg">'+(c.old==null?'':'<span class="old">'+fmt(c.old)+'</span>')+'<span class="new">'+fmt(c.new)+'</span></td>';
+        };
+        return '<tr'+(p.isNew?' class="new-row"':'')+'><td>'+esc(p.weekLabel.split('(')[0])+'</td>'
+          +'<td>'+esc(p.platform+' / '+p.groupName)+'</td>'
+          +cell('采购额')+cell('采购量')+cell('出货量')+'</tr>';
+      }).join('') + '</table>';
+  }else{
+    table='<div class="empty">没有需要改动的格子(上传的值和现有值一致)。</div>';
+  }
+  openModal('上传预览', warn+table, false);
+  document.getElementById('mSummary').textContent =
+    '解析 '+s.rowsParsed+' 行 · 将改 '+s.willChange+' 格 · 未变 '+s.unchanged
+    +(s.unmatched?' · 找不到组 '+s.unmatched:'')+(s.unauthorized?' · 越权 '+s.unauthorized:'')
+    +(s.errors?' · 报错 '+s.errors:'');
+  const cbtn=document.getElementById('mConfirm');
+  cbtn.style.display = changed.length ? '' : 'none';
+  cbtn.textContent = '确认写入 '+changed.length+' 格';
+}
+
+async function commitPreview(){
+  if(!PREVIEW) return;
+  const items=PREVIEW.preview.filter(p=>p.changes&&p.changes.length).map(p=>({
+    unitId:p.unitId, weekStart:p.weekStart, amount:p.amount, purchaseQty:p.purchaseQty, shipQty:p.shipQty}));
+  if(!items.length){ closeModal(); return; }
+  const cbtn=document.getElementById('mConfirm'); cbtn.disabled=true; cbtn.textContent='写入中…';
+  try{
+    const r=await api('POST','/upload/commit',{items});
+    closeModal(); toast('已写入 '+r.written+' 格'+(r.skipped&&r.skipped.length?'(跳过 '+r.skipped.length+')':''));
+    PREVIEW=null; await load();
+  }catch(e){ toast('写入失败:'+e.message); cbtn.disabled=false; cbtn.textContent='确认写入'; }
+}
+
+function openModal(title,html,busy){
+  document.getElementById('mTitle').textContent=title;
+  document.getElementById('mBody').innerHTML=html;
+  document.getElementById('mConfirm').style.display = busy?'none':'';
+  document.getElementById('mConfirm').disabled=false;
+  document.getElementById('mask').classList.add('show');
+}
+function closeModal(){ document.getElementById('mask').classList.remove('show'); }
+
+// 模板:表头 + 我名下单元 + 未来4周,预填空,运营下下来填数直接传回
+async function downloadTemplate(){
+  try{
+    const g=await api('GET','/my-cells?weeksCount=4');
+    const wk=(g.weeks||[]).map(w=>w.label);
+    const rows=[['周次','平台','组名','采购额预估','采购量预估','出货量预估','备注']];
+    (g.units||[]).forEach(u=>wk.forEach(w=>rows.push([w,u.platform,u.groupName,'','','',''])));
+    const csv='﻿'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+    a.download='周度预估_模板_'+(g.me&&g.me.fullName||'')+'.csv'; a.click();
+    toast('模板已下载,用 Excel 打开填数后另存为 .xlsx 再上传');
+  }catch(e){ toast('模板下载失败:'+e.message); }
+}
+
+document.getElementById('uploadBtn').addEventListener('click',()=>document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change',e=>{ uploadFile(e.target.files[0]); e.target.value=''; });
+document.getElementById('tplBtn').addEventListener('click',downloadTemplate);
+document.getElementById('mClose').addEventListener('click',closeModal);
+document.getElementById('mCancel').addEventListener('click',closeModal);
+document.getElementById('mConfirm').addEventListener('click',commitPreview);
+document.getElementById('mask').addEventListener('click',e=>{ if(e.target.id==='mask') closeModal(); });
+
+load();
+</script>

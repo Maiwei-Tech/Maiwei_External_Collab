@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<meta name="theme-color" content="#024eba" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>出库</title>
+<!-- 门户 token 映射(与 receiving.html / qc.html 共用一份)。必须在下面的样式块之前。 -->
+<link rel="stylesheet" href="./portal-tokens.css?v=5" />
+<!-- 内嵌进门户 iframe 时打标:标题与导航由外壳负责,本页不再画自己的头。 -->
+<script>if(window.self!==window.top)document.documentElement.classList.add('embedded');</script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px;line-height:1.5}
+  .hd{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;background:var(--brand);color:#fff}
+  .hd h1{margin:0;font-size:17px;font-weight:600}
+  .hd .x{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;
+    margin:-10px -14px -10px 0;font-size:22px;opacity:.9;cursor:pointer}
+  .wrap{padding:14px 14px 110px;max-width:520px;margin:0 auto}
+  .card{background:var(--card);border:.5px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+  .muted{color:var(--ink2)} .small{font-size:13.5px}
+  .lbl{font-size:13.5px;color:var(--ink2);margin:0 0 6px}
+  .hidden{display:none!important}
+  .req{color:var(--danger);font-weight:600}
+
+  /* 步骤条 —— 出库两步:扫面单看余量 + 扫货架填数,一次提交做完 */
+  .steps{display:flex;align-items:center;gap:6px;padding:10px 14px;background:var(--card);
+    border-bottom:.5px solid var(--line);position:sticky;top:0;z-index:4;font-size:13.5px}
+  .steps .s{display:flex;align-items:center;gap:6px;color:var(--ink3)}
+  .steps .s.on{color:var(--brand-d);font-weight:600}
+  .steps .s.done{color:var(--ink2)}
+  .steps .n{display:flex;align-items:center;justify-content:center;width:20px;height:20px;flex:none;
+    border-radius:50%;background:var(--fill);color:var(--ink3);font-size:12px}
+  .steps .s.on .n{background:var(--brand);color:#fff}
+  .steps .s.done .n{background:var(--info-bg);color:var(--brand-d)}
+  .steps .arrow{color:var(--ink3);flex:none}
+
+  /* 扫码大按钮 */
+  .shoot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    width:100%;min-height:150px;border-radius:12px;border:1px solid var(--brand);background:var(--card);
+    color:var(--brand-d);font-size:16px;font-weight:600;padding:16px;text-align:center}
+  .shoot.mini{min-height:96px;font-size:15px;gap:6px}
+  .shoot .ico{font-size:40px;line-height:1}
+  .shoot.mini .ico{font-size:30px}
+  .shoot .sub{font-size:13.5px;font-weight:400;color:var(--ink2)}
+
+  .or{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--ink3);font-size:13.5px}
+  .or::before,.or::after{content:'';flex:1;height:.5px;background:var(--line)}
+
+  input[type=text],input[type=number]{width:100%;height:48px;border:.5px solid var(--line);
+    border-radius:10px;padding:0 12px;font-size:16px;background:var(--card);color:var(--ink);
+    font-family:inherit}                       /* 16px:iOS 聚焦不缩放 */
+  .row{display:flex;gap:10px}
+  .btn{height:48px;border:none;border-radius:10px;font-size:15px;font-weight:600}
+  .btn:disabled{opacity:.5}
+  .btn-brand{background:var(--brand);color:#fff;padding:0 16px}
+  .btn-ghost{background:var(--card);border:.5px solid var(--line);color:var(--ink);padding:0 14px}
+
+  .working{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13.5px;color:var(--ink2)}
+  .working::before{content:'';width:16px;height:16px;flex:none;border:2px solid var(--line);
+    border-top-color:var(--brand);border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .redo{margin-top:12px;padding:10px 12px;border-radius:10px;background:#fdeaea;
+    color:var(--danger);font-size:13.5px}
+
+  /* 单号条 —— 扫出来的那件货 */
+  .nobar{background:var(--info-bg);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+  .nobar .no{font-family:ui-monospace,Menlo,monospace;font-weight:600;font-size:17px;
+    color:var(--brand-d);word-break:break-all;line-height:1.3}
+  .nobar .src{font-size:13.5px;color:var(--ink2);margin-top:3px}
+
+  /* 扫/输货架后的回显。命中给别名,没命中给一句提醒 —— 都比让人盯着一串数字强 */
+  .shelfhit{margin-top:8px;font-size:14px;line-height:1.4}
+  .shelfhit.ok{color:var(--ink)}
+  .shelfhit.ok b{font-size:15px}
+  .shelfhit.miss{color:#854f0b}
+
+  /* 键值行 */
+  .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:14px;
+    border-top:.5px solid var(--line)}
+  .kv:first-of-type{border-top:0}
+  .kv .k{color:var(--ink2);flex:none}
+  .kv .v{text-align:right;word-break:break-all}
+  .kv .v.mono{font-family:ui-monospace,Menlo,monospace}
+
+  /* 已出库列表 */
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg .c{display:flex;align-items:center;min-height:44px;font-size:14px;padding:0 16px;
+    border-radius:10px;border:.5px solid var(--line);background:var(--card);color:var(--ink2)}
+  .seg .c.on{background:var(--info-bg);border-color:var(--brand);color:var(--brand-d);font-weight:600}
+  /* 可出库存 —— 扫完面单先给现场看「哪个架子还剩多少」。
+     整块用 info 底色:它是**参考信息**不是可点的控件,不能长得像按钮。 */
+  .stock{background:var(--info-bg);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+  .stock .t{font-size:13.5px;color:var(--brand-d);font-weight:600}
+  .stock .row2{display:flex;align-items:baseline;justify-content:space-between;
+    gap:10px;padding:6px 0 0;font-size:14px}
+  .stock .row2 + .row2{border-top:.5px solid rgba(0,0,0,.06)}
+  .stock .nm{color:var(--ink);word-break:break-all}
+  /* 余量数字用等宽 —— 一列数上下对齐才扫得快 */
+  .stock .qt{font-family:ui-monospace,Menlo,monospace;font-weight:600;flex:none}
+  .stock .qt.zero{color:var(--ink3);font-weight:400}
+  .stock .empty{font-size:13.5px;color:var(--ink2);padding-top:4px}
+  .listbar{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    flex-wrap:wrap;margin:20px 0 10px}
+  .listcount{font-size:13.5px;color:var(--ink2);white-space:nowrap}
+  .listfoot{padding:10px 0 4px;text-align:center;font-size:13.5px;color:var(--ink3)}
+  .listempty{padding:26px 14px;text-align:center;font-size:13.5px;color:var(--ink3);
+    background:var(--card);border:.5px solid var(--line);border-radius:12px}
+  .rec{position:relative;background:var(--card);border:.5px solid var(--line);border-radius:12px;
+    padding:10px 12px 10px 15px;margin-bottom:8px;overflow:hidden}
+  .rec::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:#2e9e5b}
+  .rec .time{font-size:12px;color:var(--ink3);font-family:ui-monospace,Menlo,monospace;
+    float:right;margin-left:8px}
+  .rec .no{font-family:ui-monospace,Menlo,monospace;font-size:14px;font-weight:600;word-break:break-all}
+  .rec .meta{font-size:13.5px;color:var(--ink2);margin-top:2px}
+
+  .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);
+    background:var(--card);border-top:.5px solid var(--line);display:flex;gap:10px}
+  .bar .btn{flex:1}
+  .toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:rgba(20,20,20,.92);
+    color:#fff;padding:14px 22px;border-radius:12px;font-size:15px;z-index:60;text-align:center;max-width:82%}
+
+  /* ---- 全屏扫描层(与 receiving.html 同一套) ---- */
+  #scanner{position:fixed;inset:0;z-index:50;background:#000;overflow:hidden}
+  #scanVideo{width:100%;height:100%;object-fit:cover}
+  .scan-frame{position:absolute;inset:22% 10%;pointer-events:none}
+  .scan-frame .corner{position:absolute;width:28px;height:28px;border-color:var(--scan)}
+  .scan-frame .c1{top:0;left:0;border-top:3px solid;border-left:3px solid}
+  .scan-frame .c2{top:0;right:0;border-top:3px solid;border-right:3px solid}
+  .scan-frame .c3{bottom:0;left:0;border-bottom:3px solid;border-left:3px solid}
+  .scan-frame .c4{bottom:0;right:0;border-bottom:3px solid;border-right:3px solid}
+  .laser{position:absolute;left:6px;right:6px;height:2px;background:var(--scan);
+    box-shadow:0 0 8px var(--scan);animation:sweep 2.2s linear infinite}
+  @keyframes sweep{0%{top:4%}50%{top:96%}100%{top:4%}}
+  .scan-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;
+    justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;
+    color:#fff;font-size:14px;background:linear-gradient(rgba(0,0,0,.55),transparent)}
+  .scan-close{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;
+    margin:-10px -12px -10px 0;font-size:26px;opacity:.9}
+  .scan-bottom{position:absolute;left:0;right:0;bottom:0;
+    padding:14px 14px calc(env(safe-area-inset-bottom) + 14px);
+    background:linear-gradient(transparent,rgba(0,0,0,.75) 30%)}
+  .hit{margin-bottom:12px;text-align:center;color:#fff}
+  .hit-lbl{font-size:13.5px;opacity:.8}
+  .hit-no{font-family:ui-monospace,Menlo,monospace;font-size:20px;font-weight:600;
+    word-break:break-all;margin-top:2px}
+  .scan-acts{display:flex;gap:10px}
+</style>
+</head>
+<body>
+  <div class="hd"><h1>出库</h1><span class="x" onclick="history.back()">&times;</span></div>
+
+  <div class="steps">
+    <span class="s on" id="st1"><span class="n">1</span>面单</span>
+    <span class="arrow">›</span>
+    <span class="s" id="st2"><span class="n">2</span>出库</span>
+  </div>
+
+  <!-- ================= 屏 1 · 扫面单 ================= -->
+  <section id="view-scan">
+    <div class="wrap">
+      <div class="card">
+        <button class="shoot" onclick="openScanner('item')">
+          <span class="ico">📷</span>
+          <span>扫 SKU 面单</span>
+          <span class="sub">对准条码,识别后核对再确认</span>
+        </button>
+
+        <div class="redo hidden" id="scanRedo"></div>
+
+        <div class="or">或</div>
+
+        <p class="lbl">手动录入面单号</p>
+        <div class="row">
+          <input type="text" id="manualNo" placeholder="面单上那串号"
+                 autocomplete="off" style="flex:1" />
+          <button class="btn btn-brand" style="flex:0 0 84px" onclick="onManual()">取数</button>
+        </div>
+
+        <div class="working hidden" id="scanWorking">查询中…</div>
+      </div>
+
+      <div class="listbar">
+        <div class="seg" id="segRange">
+          <span class="c on" data-s="today">今日</span>
+          <span class="c" data-s="yesterday">昨日</span>
+          <span class="c" data-s="last7">近 7 天</span>
+        </div>
+        <span class="listcount" id="listCount">—</span>
+      </div>
+      <div id="doneList"></div>
+      <div id="listFoot" class="listfoot"></div>
+    </div>
+  </section>
+
+  <!-- ================= 屏 2 · 上架(扫货架 + 填数 → 一次提交) ================= -->
+  <section id="view-put" class="hidden">
+    <div class="wrap">
+      <div class="nobar">
+        <div class="no" id="putSku">—</div>
+        <div class="src" id="putMeta"></div>
+      </div>
+
+      <!-- 扫完面单先摆出「哪个架子还剩多少」—— 现场据此决定去哪拿、能拿多少。
+           🔴 余量是**按货架分**的:同一个 SKU 可能分放好几个架子,
+              只给总数的话人不知道该去哪个架子,也不知道那个架子够不够。 -->
+      <div class="stock" id="putStock"></div>
+
+      <div class="card">
+        <p class="lbl">货架<span class="req"> · 必填</span></p>
+        <button class="shoot mini" onclick="openScanner('shelf')">
+          <span class="ico">📷</span>
+          <span>扫货架码</span>
+        </button>
+        <div class="or">或</div>
+        <input type="text" id="shelfCode" placeholder="或手动输入货架名称,如 A-01-1"
+               autocomplete="off" oninput="onShelfInput()" />
+        <!-- 扫到 / 输入之后回显这是哪个架子 —— 扫出来的是一串数字,
+             不回显的话人无法确认自己扫对了没有 -->
+        <div class="shelfhit hidden" id="shelfHit"></div>
+      </div>
+
+      <div class="card">
+        <p class="lbl" style="margin-top:0">出库数量<span class="req"> · 必填</span></p>
+        <input type="number" id="goodNum" inputmode="numeric" min="1" placeholder="从这个货架拿走的件数" />
+        <!-- 🔴 **没有不良数**:不良是入库时点出来的,出库只是把货拿走。
+             也**没有领星** —— 下架在别处做(2026-08-27 用户明确)。 -->
+        <p class="small muted" style="margin:8px 0 0" id="putHint">
+          出库不会同步领星,下架请在原来那个地方操作。
+        </p>
+        <p class="small muted hidden" id="putCombo" style="margin:6px 0 0">
+          这是<b>组合品</b>:填**成套件数**,与入库时填的是同一个口径。
+        </p>
+      </div>
+
+      <div class="redo hidden" id="putRedo"></div>
+      <div class="working hidden" id="putWorking">提交中…</div>
+    </div>
+
+    <div class="bar">
+      <button class="btn btn-ghost" style="flex:0 0 96px" onclick="backToScan()">返回</button>
+      <button class="btn btn-brand" id="btnSubmit" onclick="onSubmit()">确认出库</button>
+    </div>
+  </section>
+
+  <!-- ================= 全屏扫描层 ================= -->
+  <div id="scanner" class="hidden">
+    <video id="scanVideo" muted playsinline></video>
+    <div class="scan-frame">
+      <span class="corner c1"></span><span class="corner c2"></span>
+      <span class="corner c3"></span><span class="corner c4"></span>
+      <span class="laser" id="scanLaser"></span>
+    </div>
+    <div class="scan-top">
+      <span id="scanHint">正在启动摄像头…</span>
+      <span class="scan-close" onclick="closeScanner()">&times;</span>
+    </div>
+    <div class="scan-bottom">
+      <div class="hit hidden" id="scanHit">
+        <div class="hit-lbl" id="scanHitLbl">识别到</div>
+        <div class="hit-no" id="scanNo"></div>
+      </div>
+      <div class="scan-acts hidden" id="scanActs">
+        <button class="btn btn-ghost" style="flex:1" onclick="resumeScan()">重扫</button>
+        <button class="btn btn-brand" style="flex:2" onclick="acceptScan()">就是它</button>
+      </div>
+    </div>
+  </div>
+
+<script src="/js/auth-helper.js"></script>
+<script src="./lib/scan-decoder.js"></script>
+<script>
+// 出库 —— **登录态**页面(与入库同一拨人、同一把菜单钥匙 warehouse_inbound),
+// 所以引 auth-helper.js:它重写全局 fetch 给 /api/ 塞 Bearer,401 会自动跳登录。
+//
+// 一次提交做完两件事(用户 2026-08-15 定):
+//   ① 上领星可用量  ② 绑货架号
+// 现场不用「先上架、再回来绑货架」。一个 SKU 放两个架子 = 走两遍,各是独立一笔。
+const API   = '/api/purchase-warehouse/outbound';
+const QC_API = '/api/purchase-warehouse/qc';
+/* 货架名录归**入库**模块(出库没有也不该再开一份)。门禁同为 warehouse_inbound,
+   出库员调得通。⚠️ 从 inbound.html 改造过来时这里最容易漏:只换了上面那个 API 常量、
+   忘了这条路径的话,请求 404 → 被 loadShelves 的 catch 静默吞成空数组 →
+   扫到再合法的货架也一律红字「名录里没有这个货架」,而提交又能成功(后端自己解析),
+   现场看到的是「屏幕说没有,按下去又成了」这种自相矛盾的状态。 */
+const SHELF_API = '/api/purchase-warehouse/inbound/shelves';
+
+let cur = null;            // 扫出来的那件货(质检记录快照)
+let curStock = null;       // 这件货的可出库存(按货架分),扫完面单连着取
+let busy = false;
+let range = 'today';
+
+// 扫码层状态
+let scanTarget = null;     // 'item'(面单) | 'shelf'(货架)
+let scanning = false, camStream = null;
+let lastTick = 0, scanHitNo = null;
+
+function $(id){return document.getElementById(id);}
+function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;
+  document.body.appendChild(el);setTimeout(()=>el.remove(),2000);}
+function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)();
+  const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);
+  o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(()=>{o.stop();c.close();},90);}catch(e){}}
+
+function setStep(n){
+  $('st1').className = 's' + (n === 1 ? ' on' : ' done');
+  $('st2').className = 's' + (n === 2 ? ' on' : '');
+}
+
+/* 后端 400 的 detail 是写给现场看的中文,原样显示;
+   422 是 pydantic 的结构化报错,给一句人话兜底。 */
+function detailOf(d){
+  const t = d && d.detail;
+  if(typeof t === 'string' && t) return t;
+  if(Array.isArray(t) && t.length) return '填的内容不对,请检查货架号和数量';
+  return '这一步没成功,请再试一次';
+}
+
+// ---------------------------------------------------------------------------
+// 货架名录 —— 现场扫到的是**条形码**(系统发的一串数字),人认的是**别名**。
+// 一次拉全量在本地匹配:名录就几十上百行,每次输入都打一次接口既慢又费流量。
+// 拉不到不影响提交(后端提交时会自己解析),只是没有回显。
+// ---------------------------------------------------------------------------
+let shelves = [];
+
+async function loadShelves(){
+  try{
+    shelves = (await call('GET', SHELF_API)) || [];
+  }catch(e){
+    shelves = [];      // 静默:回显是锦上添花,拉不到不该挡住入库
+  }
+}
+
+/** 扫到/输入的东西对应哪个货架。条形码与别名都认(与后端 resolve_shelf_code 同口径) */
+function matchShelf(v){
+  const raw = (v || '').trim();
+  if(!raw) return null;
+  return shelves.find(s => s.code === raw) || shelves.find(s => s.name === raw) || null;
+}
+
+function renderShelfHit(){
+  const el = $('shelfHit');
+  const raw = ($('shelfCode').value || '').trim();
+  if(!raw){ el.classList.add('hidden'); return; }
+
+  const hit = matchShelf(raw);
+  el.classList.remove('hidden');
+  if(hit){
+    // 输的是别名时就不用再把别名重复一遍了,那种情况给条形码更有用
+    const sub = (hit.name === raw) ? hit.code : hit.name;
+    el.className = 'shelfhit ok';
+    el.innerHTML = '货架 <b>' + esc(sub) + '</b>';
+  }else{
+    el.className = 'shelfhit miss';
+    el.textContent = '名录里没有这个货架 —— 请核对,或先在后台「货架档案」里添加';
+  }
+}
+
+function onShelfInput(){ renderShelfHit(); }
+
+function esc(t){
+  return String(t).replace(/[&<>"']/g, c => (
+    {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]
+  ));
+}
+
+async function call(method, url, body){
+  let r;
+  try{
+    r = await fetch(url, {
+      method,
+      headers: {'Content-Type': 'application/json'},
+      body: body ? JSON.stringify(body) : undefined
+    });
+  }catch(e){
+    throw new Error('连不上服务器,请检查手机网络后重试');
+  }
+  const d = await r.json().catch(() => ({}));
+  if(!r.ok) throw new Error(detailOf(d));
+  return d;
+}
+
+// ---------------------------------------------------------------- 扫码
+
+function scanFail(msg){
+  closeScanner();
+  showErr('scanRedo', msg);
+  toast(msg);
+}
+
+async function openScanner(target){
+  if(busy) return;
+  scanTarget = target;
+  hide('scanRedo'); hide('putRedo');
+  scanHitNo = null;
+  $('scanHit').classList.add('hidden');
+  $('scanActs').classList.add('hidden');
+  $('scanLaser').style.display = 'block';
+  $('scanHitLbl').textContent = target === 'item' ? '识别到面单号' : '识别到货架码';
+  $('scanHint').textContent = '正在启动摄像头…';
+  $('scanner').classList.remove('hidden');
+
+  if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)){
+    scanFail(window.isSecureContext
+      ? '这个浏览器打不开摄像头,请用手动输入。'
+      : '当前是 HTTP 访问,浏览器禁用了摄像头。请用 HTTPS 地址,或用手动输入。');
+    return;
+  }
+
+  const video = $('scanVideo');
+  try{
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: {facingMode: 'environment', width: {ideal: 1280}}
+    });
+    video.setAttribute('playsinline', '');
+    video.srcObject = camStream;
+    await video.play();
+  }catch(e){
+    scanFail('摄像头打开失败(' + ((e && e.name) || '') + '),请用手动输入。');
+    return;
+  }
+
+  $('scanHint').textContent = hintOf(scanTarget);
+  scanning = true;
+
+  // 必须 await:页面加载时那次 warmup 可能还没落地,不等就恒为「可用」,
+  // 引擎真挂了会变成「镜头亮着但永远没反应」,人只能干等。
+  await MWScan.warmup();
+  if(MWScan.unavailable()){
+    scanFail('扫码库没加载,请用手动输入。');
+    return;
+  }
+  scanLoop(video);
+}
+
+/* 解码引擎在 lib/scan-decoder.js(MWScan)—— 原生 BarcodeDetector 探针 + zxing-wasm 兜底,
+   5 个现场页共用同一份。这里只管循环取帧和 UI,不关心用的是哪条路径。 */
+MWScan.warmup();   // 页面加载就探原生 + 预拉 wasm(1MB),别等到点扫码才开始下
+
+function hintOf(t){ return t === 'item' ? '对准面单上的条码' : '对准货架上的条码'; }
+
+/* 两条解码路径共用这一个循环 —— 都是「拿当前帧问一次 MWScan」。
+   ⚠️ 不再像原来 ZXing 那样另开一条 getUserMedia:同一台机上开两条流,
+      iOS 上会互相抢摄像头。现在从头到尾只有上面那一条。
+   📌 旧版这里记着「面单竖着放必然读不到(0°✅ 90°❌ 180°✅ 270°❌)」——
+      那是纯 JS ZXing 只沿水平线扫描的毛病。zxing-wasm 默认 tryRotate,
+      竖码已实测能解出,该限制随本次换引擎一起消失。 */
+async function scanLoop(video){
+  if(!scanning) return;
+  const now = Date.now();
+  if(now - lastTick >= 180){
+    lastTick = now;
+    const v = await MWScan.decode(video);     // 解不出返回 null,不抛
+    if(v && scanning){ onScanned(v); return; }
+  }
+  requestAnimationFrame(() => scanLoop(video));
+}
+
+/* 识别到就**暂停**,把号显给人看 —— 不自动往下走。
+   现场要能核对「屏幕上这个号是不是手里那张」,自动跳走就没机会核对了。 */
+function onScanned(no){
+  if(!scanning) return;
+  scanning = false;
+  beep(); navigator.vibrate && navigator.vibrate(60);
+  scanHitNo = no;
+  $('scanNo').textContent = no;
+  $('scanHit').classList.remove('hidden');
+  $('scanActs').classList.remove('hidden');
+  $('scanLaser').style.display = 'none';
+  $('scanHint').textContent = '核对后确认';
+}
+
+function resumeScan(){
+  scanHitNo = null;
+  $('scanHit').classList.add('hidden');
+  $('scanActs').classList.add('hidden');
+  $('scanLaser').style.display = 'block';
+  $('scanHint').textContent = hintOf(scanTarget);
+  scanning = true;
+  if(camStream) scanLoop($('scanVideo'));   // 两条路径同一个循环,重开即可
+}
+
+function stopStream(){
+  if(camStream){ camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+}
+
+function closeScanner(){
+  scanning = false;
+  stopStream();
+  const v = $('scanVideo');
+  if(v.srcObject) v.srcObject = null;
+  $('scanner').classList.add('hidden');
+}
+
+function acceptScan(){
+  const no = scanHitNo;
+  closeScanner();
+  if(!no) return;
+  // 扫到的是**条形码**(系统发的纯数字);手输那条走别名。后端两个都认,
+  // 统一解析成条形码再落库 —— 记录里存的永远是码,不是名字。
+  if(scanTarget === 'shelf'){
+    $('shelfCode').value = no;
+    renderShelfHit();                  // 扫出来是一串数字,回显别名让人确认扫对了
+    const hit = matchShelf(no);
+    toast(hit ? ('货架 ' + hit.name) : ('货架 ' + no));
+    return;
+  }
+  loadItem(no);
+}
+
+// ---------------------------------------------------------------- 取数
+
+function onManual(){
+  const v = ($('manualNo').value || '').trim();
+  if(!v){ toast('先输入面单号'); $('manualNo').focus(); return; }
+  loadItem(v);
+}
+
+/* 扫出来的号 → 换成这件货的信息(PO / SKU / 数量…)。
+   ⚠️ 取数**只走这一个函数**,别把请求散到调用点上去。 */
+async function loadItem(no){
+  if(busy) return;
+  hide('scanRedo');
+  setBusy(true, 'scanWorking');
+  try{
+    /* 10×10 面单条码编的是**质检单元** id(warehouse_qc_units.id),不是点数明细行的
+       id —— 2026-08-15 质检(047)升级成「单元」粒度之后就是这条契约。
+       端点是演示人员014专为 049 预留的,门禁已经带了 warehouse_inbound,**qc 那边一行都不用改**。
+       返回里入库要用的几项:target_sku(交付 SKU,注意不叫 sku)/ kind(single|combo)/
+       order_sns(**列表**)/ sets_available(可做套数)/ ptp_sn / board_no。 */
+    const unit = await call('GET', QC_API + '/units/' + encodeURIComponent(no));
+    /* 🔴 单元资料和**库存余量**一起取,取不到库存就**不进第二屏**。
+       没入过库的货、已经出空的货,让人先扫货架再填数最后被后端拒,
+       等于白走一趟;错误留在这一屏,顺手就能重扫下一件。 */
+    const stock = await call('GET', API + '/stock/' + encodeURIComponent(unit.id));
+    cur = unit;
+    curStock = stock;
+    toPut(unit, stock);
+  }catch(e){
+    showErr('scanRedo', e.message);
+  }finally{
+    setBusy(false, 'scanWorking');
+  }
+}
+
+function toPut(unit, stock){
+  $('putSku').textContent = unit.target_sku || '(无 SKU)';
+  const combo = unit.kind === 'combo';
+  const bits = [];
+  if(combo) bits.push('组合品');
+  const sns = unit.order_sns || [];
+  if(sns.length === 1) bits.push('采购单 ' + sns[0]);
+  else if(sns.length > 1) bits.push('采购单 ' + sns.length + ' 张');
+  if(unit.board_no) bits.push('板 ' + unit.board_no);
+  $('putMeta').textContent = bits.join(' · ');
+
+  $('putCombo').classList.toggle('hidden', !combo);
+  renderStock(stock);
+
+  $('shelfCode').value = '';
+  renderShelfHit();                    // 清空输入的同时把回显也收掉
+  /* 🔴 数量**不预填**。入库那边预填的是质检实收(那是「应该入多少」的自然默认),
+     出库没有这种默认值 —— 拿多少是现场当下的决定。预填一个余量,手一滑就整架清空。 */
+  $('goodNum').value = '';
+  hide('putRedo');
+
+  $('view-scan').classList.add('hidden');
+  $('view-put').classList.remove('hidden');
+  setStep(2);
+  window.scrollTo(0, 0);
+}
+
+/* 「哪个架子还剩多少」。有货的排前面(后端已排好),出空的压成灰色留着 ——
+   删掉的话现场会以为自己记错了架子,留着才看得出「这个架子确实出完了」。 */
+function renderStock(stock){
+  const box = $('putStock');
+  const list = (stock && stock.shelves) || [];
+  if(!list.length){
+    box.innerHTML = '<div class="t">可出库存</div><div class="empty">查不到库存</div>';
+    return;
+  }
+  box.innerHTML = '<div class="t">可出库存 · 共 ' + (stock.available_qty || 0) + ' 件</div>'
+    + list.map(sh => {
+        // 货架显示**别名**,条形码只是回落 —— 别名给人看,条形码给扫码枪看
+        const nm = esc(sh.shelf_name || sh.shelf_code || '(未记货架)');
+        const q = sh.available_qty || 0;
+        return '<div class="row2"><span class="nm">' + nm + '</span>'
+          + '<span class="qt' + (q ? '' : ' zero') + '">' + q + ' 件</span></div>';
+      }).join('');
+}
+
+/** 现场填的货架 → 它在库存里还剩几件。填了个不在列表里的架子返回 null。 */
+function availOf(shelfInput){
+  const list = (curStock && curStock.shelves) || [];
+  const v = (shelfInput || '').trim();
+  if(!v) return null;
+  const hit = list.find(sh =>
+    (sh.shelf_code || '') === v || (sh.shelf_name || '') === v);
+  return hit ? (hit.available_qty || 0) : null;
+}
+
+function backToScan(){
+  cur = null;
+  curStock = null;
+  $('view-put').classList.add('hidden');
+  $('view-scan').classList.remove('hidden');
+  setStep(1);
+  $('manualNo').value = '';
+  loadList();
+}
+
+// ---------------------------------------------------------------- 提交
+
+async function onSubmit(){
+  if(busy || !cur) return;
+  const shelf = ($('shelfCode').value || '').trim();
+  const qty   = parseInt($('goodNum').value, 10);
+
+  // 前端先挡一道 —— 后端缺 shelf_code 返回的是 422(pydantic),文案不如这句直白
+  if(!shelf){ toast('请先扫货架条码或填货架名称'); $('shelfCode').focus(); return; }
+  if(isNaN(qty) || qty <= 0){ toast('请填出库数量'); $('goodNum').focus(); return; }
+
+  /* 🔴 超余量 → **前端就拦死,不给 confirm 放行**。
+     与入库那条「超质检实收只软提示」正相反,理由是两件事性质不同:
+     入库超出有一堆正当原因(分箱到货、补录、让步接收后补入),而出库超出
+     只有一种可能 —— **架子上根本没那么多货**。放过去账面就是负的,
+     事后再也分不清是「多出了」还是「少入了」。
+     后端同样有这道闸(service.submit_outbound),这里挡只是为了不让人白走一趟。 */
+  const avail = availOf(shelf);
+  if(avail != null && qty > avail){
+    toast('超出库存:这个货架只剩 ' + avail + ' 件');
+    $('goodNum').focus();
+    return;
+  }
+
+  hide('putRedo');
+  setBusy(true, 'putWorking');
+  try{
+    const r = await call('POST', API + '/records', {
+      unit_id: cur.id, shelf_code: shelf, quantity: qty
+    });
+    // 出库是一次纯本地写库 —— 不报领星,没有「同步中」这种中间态,回来就是准的
+    toast('已出库 ' + r.quantity + ' 件 · ' + (r.shelf_name || shelf));
+    backToScan();
+  }catch(e){
+    showErr('putRedo', e.message);
+  }finally{
+    setBusy(false, 'putWorking');
+  }
+}
+
+// ---------------------------------------------------------------- 已出库列表
+
+function rangeBounds(r){
+  const d = new Date(); d.setHours(0,0,0,0);
+  const fmt = x => x.getFullYear() + '-' +
+    String(x.getMonth()+1).padStart(2,'0') + '-' + String(x.getDate()).padStart(2,'0');
+  if(r === 'yesterday'){ const y = new Date(d); y.setDate(y.getDate()-1); return [fmt(y), fmt(y)]; }
+  if(r === 'last7'){ const s = new Date(d); s.setDate(s.getDate()-6); return [fmt(s), fmt(d)]; }
+  return [fmt(d), fmt(d)];
+}
+
+async function loadList(){
+  const [from, to] = rangeBounds(range);
+  $('listCount').textContent = '…';
+  $('listFoot').textContent = '';
+  try{
+    const rows = await call('GET',
+      API + '/records?limit=50&date_from=' + from + '&date_to=' + to);
+    renderList(rows || []);
+  }catch(e){
+    $('doneList').innerHTML = '';
+    $('listCount').textContent = '—';
+    $('listFoot').textContent = '列表加载失败';
+  }
+}
+
+function renderList(rows){
+  $('listCount').textContent = rows.length ? (rows.length + ' 条') : '—';
+  if(!rows.length){
+    $('doneList').innerHTML = '<div class="listempty">这段时间还没有出库记录</div>';
+    return;
+  }
+  $('doneList').innerHTML = rows.map(r => {
+    const t = (r.created_at || '').replace('T', ' ').slice(5, 16);
+    const bits = [];
+    if(r.kind === 'combo') bits.push('组合品');
+    // 🔴 货架显示**别名**,条形码只是回落:别名是给人看的,条形码是给扫码枪看的
+    //    (用户 2026-08-19)。列一串「2061552201」,人认不出那是哪个架子。
+    //    shelf_name 是后端反查出来的(不落库),所以改了别名这里自动跟着变。
+    if(r.shelf_name || r.shelf_code)
+      bits.push('货架 ' + esc(r.shelf_name || r.shelf_code));
+    bits.push('出库 ' + r.quantity);
+    if(r.order_sn) bits.push(esc(r.order_sn));
+    // 出库没有「同步中」这种状态,列表里也就没有那条黄标
+    return '<div class="rec">' +
+      '<span class="time">' + t + '</span>' +
+      '<div class="no">' + esc(r.sku || '(无 SKU)') + '</div>' +
+      '<div class="meta">' + bits.join(' · ') + '</div>' +
+      '</div>';
+  }).join('');
+}
+
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"]/g,
+    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+// ---------------------------------------------------------------- 杂项
+
+function hide(id){ $(id).classList.add('hidden'); }
+function showErr(id, msg){ $(id).textContent = msg; $(id).classList.remove('hidden'); }
+
+function setBusy(on, workingId){
+  busy = on;
+  $(workingId).classList.toggle('hidden', !on);
+  const b = $('btnSubmit'); if(b) b.disabled = on;
+}
+
+$('segRange').addEventListener('click', e => {
+  const c = e.target.closest('.c'); if(!c) return;
+  [...$('segRange').children].forEach(x => x.classList.toggle('on', x === c));
+  range = c.dataset.s;
+  loadList();
+});
+
+$('manualNo').addEventListener('keydown', e => { if(e.key === 'Enter') onManual(); });
+
+loadList();
+// 货架名录进页面就拉一次(几十上百行),之后扫码/输入都在本地匹配,不再打接口
+loadShelves();
+</script>
+</body>
+</html>

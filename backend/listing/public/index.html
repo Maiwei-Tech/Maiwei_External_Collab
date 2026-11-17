@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Amazon Listing 工作台</title>
+  <link rel="stylesheet" href="/listing-app/styles.css?v=20260624">
+  <link rel="stylesheet" href="/listing-app/dynamic-form.css?v=20260608-ptfix21">
+  <!-- .role-switch 已统一到 styles.css(三页共用),此处不再内联 -->
+  <link rel="stylesheet" href="/listing-app/listing-create.css?v=20261020">
+  <link rel="stylesheet" href="/listing-app/supplier-facts.css?v=20261030">
+</head>
+<body>
+  <header class="app-header">
+    <div style="display:flex; align-items:center; gap:18px;">
+      <a class="brand brand-home-link" href="/#/welcome" aria-label="返回门户首页" title="返回门户首页">
+        <span class="brand-mark" aria-label="迈为科技"></span>
+        <div><strong>运营工作台</strong></div>
+      </a>
+      <div class="role-switch">
+        <a href="/listing-app/products.html">产品列表</a>
+        <a href="/listing-app/artwork-overview.html" title="组长可查看本组成员提交作图的SKU汇总">作图需求汇总</a>
+        <a href="/listing-app/copy-workbench.html">文案工作台</a>
+        <a href="/listing-app/index.html" class="active">Listing 创建</a>
+        <a href="/listing-app/ai-selection.html">AI选品</a>
+        <a href="/listing-app/store-listings.html">在线Listing</a>
+      </div>
+    </div>
+    <div class="header-actions">
+      <a href="#" id="lookupSkuBtn" class="product-list-link">历史记录</a>
+    </div>
+  </header>
+
+  <nav class="creation-modes" aria-label="Listing 创建方式">
+    <a href="/listing-app/index.html" aria-current="page">单个创建</a>
+    <a href="/listing-app/bulk.html">批量创建</a>
+    <span>单个逐项编辑，批量上传表格；均需预检通过后提交。</span>
+  </nav>
+
+
+  <div class="wizard-nav" id="wizardNav">
+    <div class="wizard-step is-active" data-stage="pick"><span class="ws-num">1</span><span class="ws-label">选店铺 + SKU</span></div>
+    <div class="wizard-divider"></div>
+    <div class="wizard-step" data-stage="pt"><span class="ws-num">2</span><span class="ws-label">选 Product Type</span></div>
+    <div class="wizard-divider"></div>
+    <div class="wizard-step" data-stage="form"><span class="ws-num">3</span><span class="ws-label">填写表单</span></div>
+    <div class="wizard-divider"></div>
+    <div class="wizard-step" data-stage="validate"><span class="ws-num">4</span><span class="ws-label">校验 & 提交</span></div>
+  </div>
+
+  <main class="workspace">
+    <aside class="source-panel">
+      <section class="panel-section">
+        <label for="merchSelect">运营</label>
+        <select id="merchSelect" class="shop-select"><option value="">加载中...</option></select>
+        <div class="shop-target-card" id="shopTargetCard" style="display:none;">
+          <div class="shop-target-row" id="shopTargetSummary"></div>
+          <div class="shop-target-list" id="shopTargetList"></div>
+        </div>
+      </section>
+
+      <section class="panel-section">
+        <label for="skuSearch">SKU / SPU / 品名</label>
+        <div class="search-row">
+          <input id="skuSearch" type="search" autocomplete="off" placeholder="输入至少 2 个字符">
+          <button id="searchButton" type="button">搜索</button>
+        </div>
+        <div id="productResults" class="result-list"></div>
+      </section>
+
+      <section class="panel-section product-context-card" id="productContextCard" style="display:none;">
+        <div class="context-header">
+          <h3>商品信息</h3>
+          <div class="data-source-badges">
+            <span class="source-badge mysql" id="badgeMysql">MySQL —</span>
+            <span class="source-badge feishu" id="badgeFeishu">文案库 —</span>
+          </div>
+        </div>
+        <div class="context-image-container">
+          <img id="contextImage" alt="" />
+          <div id="contextImageEmpty" class="image-placeholder">无图片</div>
+        </div>
+        <div class="context-info">
+          <div class="info-row"><span class="info-label">来源 SKU</span><span id="contextSku" class="info-value"></span></div>
+          <div class="info-row seller-sku-row">
+            <label class="info-label" for="sellerSkuInput">提交 SKU</label>
+            <input id="sellerSkuInput" class="seller-sku-input" type="text" autocomplete="off" placeholder="提交到 Amazon 的 Seller SKU">
+          </div>
+          <div class="info-row"><span class="info-label">SPU</span><span id="contextSpu" class="info-value"></span></div>
+          <div class="info-row"><span class="info-label">品名</span><span id="contextProductName" class="info-value"></span></div>
+          <div class="info-row"><span class="info-label">类目</span><span id="contextCategory" class="info-value"></span></div>
+          <div class="info-row"><span class="info-label">成本价</span><span id="contextCost" class="info-value"></span></div>
+          <div class="info-row" id="contextHighlightsRow" style="display:none;"><span class="info-label">商品亮点</span><span id="contextHighlights" class="info-value"></span></div>
+        </div>
+      </section>
+
+      <section class="panel-section" id="competitorPanelSection" style="display:none;">
+        <label>竞品参考</label>
+        <div class="competitor-mini">
+          <input id="competitorInput" type="text" placeholder="粘贴 Amazon 链接或 ASIN">
+          <button type="button" id="competitorFetchBtn" class="mini-btn">📥 抓取</button>
+        </div>
+        <div class="competitor-country-row" id="competitorCountryRow"></div>
+        <div id="competitorStatus" class="competitor-status"></div>
+      </section>
+    </aside>
+
+    <section class="editor">
+      <div class="stage stage-pick" id="stagePick">
+        <div class="stage-empty">
+          <h2>欢迎使用 Amazon Listing 工作台</h2>
+          <p>请先在左侧选择运营,然后挑选目标店铺与 SKU,即可进入「选择商品类型」环节。</p>
+          <div class="quick-tip">
+            <strong>提示:</strong>每个站点 + 商品类型对应不同的 SP-API schema,本系统会自动缓存 24 小时;首次拉取较慢,后续秒级返回。
+          </div>
+        </div>
+      </div>
+
+      <div class="stage stage-pt" id="stagePt" hidden>
+        <div class="pt-stage-head">
+          <div>
+            <h2>选择商品类型</h2>
+            <div class="pt-context">
+              <span>SKU <strong id="ptCtxSku"></strong></span>
+              <span>店铺 <strong id="ptCtxShop"></strong></span>
+              <span>站点 <strong id="ptCtxMarketplace"></strong></span>
+              <span id="ptListStatus" class="pt-list-status"></span>
+            </div>
+          </div>
+          <button id="ptRefreshBtn" class="mini-btn" type="button" title="强制刷新 Product Type 列表">⟳ 刷新</button>
+        </div>
+
+        <section class="pt-section pt-ai-section">
+          <div class="pt-section-header">
+            <h3 id="ptRecommendTitle"><span class="ai-spark">✨</span> Product Type 推荐</h3>
+            <button id="ptAiRecommendBtn" type="button" class="mini-btn">↻ 重新推荐</button>
+          </div>
+          <div id="ptAiRecommendList" class="pt-ai-list">
+            <div class="pt-ai-loading">分析商品信息中...</div>
+          </div>
+        </section>
+
+        <section class="pt-section">
+          <div class="pt-section-header">
+            <h3>收藏夹 <span class="pt-section-help" title="点击 ★ 收藏常用商品类型">?</span></h3>
+          </div>
+          <div id="ptFavorites" class="pt-favorites"></div>
+        </section>
+
+        <section class="pt-section">
+          <div class="pt-section-header">
+            <h3>🔎 亚马逊目录搜类目(同后台建法)</h3>
+            <span class="pt-section-help" title="像亚马逊后台「添加商品」一样:搜在售商品,点选后类目和商品类型自动带出">?</span>
+          </div>
+          <div class="pt-search-bar">
+            <input id="ptCatalogKeyword" type="search" placeholder="输入英文品名/关键词 或直接贴竞品 ASIN,带出类目和商品类型(与该商品完全一致)">
+            <button id="ptCatalogSearchBtn" class="mini-btn" type="button">搜目录</button>
+          </div>
+          <div id="ptCatalogResults" class="pt-search-results" hidden></div>
+        </section>
+
+        <section class="pt-section">
+          <div class="pt-section-header">
+            <h3>搜索</h3>
+            <a href="#" class="pt-help-link" title="商品类型决定后续表单的字段集合">什么是商品类型?</a>
+          </div>
+          <div class="pt-search-bar">
+            <input id="ptKeyword" type="search" placeholder="搜索分类(如 SHIRT、APRON、WIRELESS_HEADPHONES)">
+          </div>
+          <div id="ptSearchResults" class="pt-search-results" hidden></div>
+        </section>
+
+        <section class="pt-section pt-browse-section">
+          <div class="pt-section-header">
+            <h3>浏览</h3>
+            <a href="#" class="pt-help-link">什么是商品类型?</a>
+          </div>
+          <div id="ptBrowseTree" class="pt-browse-tree"></div>
+        </section>
+      </div>
+
+      <div class="stage stage-form" id="stageForm" hidden>
+        <!-- 草稿条:发现同一(店铺,SKU)的未提交草稿时出现,由 renderDraftBar() 填充 -->
+        <div class="draft-bar" id="draftBar" hidden></div>
+        <div class="form-tabs" id="formTabs"></div>
+        <div class="form-layout">
+          <aside class="form-filter">
+            <div class="form-filter-section">
+              <div class="form-filter-title">属性 <span class="help-icon" title="必填 = SP-API 技术最小集(仅这些就能 PUT 成功)。推荐 = Amazon Seller Central UI 的完整 listing 标准。所有属性 = 该 PT 的全部字段。">?</span></div>
+              <label class="attr-radio" title="Amazon Seller Central 红 * 必填集 — SP-API 真硬需求 + Amazon UI 业务必填"><input type="radio" name="attrFilter" value="required" checked> 必填 <span class="attr-radio-count" id="attrCountRequired"></span></label>
+              <label class="attr-radio" title="必填 + Amazon 在推荐 filter 下额外建议的字段(搜索关键词、附图、变种等)"><input type="radio" name="attrFilter" value="recommended"> 推荐 <span class="attr-radio-count" id="attrCountRecommended"></span></label>
+              <label class="attr-radio" title="schema 中所有字段(包含罕用 / 高级选项)"><input type="radio" name="attrFilter" value="all"> 所有属性 <span class="attr-radio-count" id="attrCountAll"></span></label>
+            </div>
+            <div class="form-filter-section">
+              <a href="#" id="copyFromExistingLink" class="copy-from-link"><span>📋</span> 从现有商品复制</a>
+            </div>
+            <div class="form-filter-section">
+              <div class="form-filter-title">当前 Product Type</div>
+              <div class="form-pt-info">
+                <div class="pt-info-name" id="formPtName"></div>
+                <div class="pt-info-meta" id="formPtMeta"></div>
+                <button id="changePtBtn" class="mini-btn" type="button">更换</button>
+              </div>
+            </div>
+            <div class="form-filter-section">
+              <div class="form-filter-title">完成度</div>
+              <div class="form-progress" id="formProgress">必填 0 / 0</div>
+              <!-- 自动存草稿的轻提示,存一次闪一下,不打断填写 -->
+              <span class="draft-saved-chip" id="draftSavedChip"></span>
+            </div>
+          </aside>
+          <div class="form-main">
+            <div class="ai-banner">
+              <div class="ai-banner-text">
+                <div class="ai-banner-title"><span class="ai-spark">✨</span> 生成商品信息内容</div>
+                <div class="ai-banner-sub">使用 AI 根据 SKU、文案库已有内容和竞品资料自动补全字段</div>
+              </div>
+              <button id="aiFillSchemaBtn" class="ai-banner-btn" type="button">✨ 立即体验</button>
+              <button id="aiCopyRewriteBtn" class="ai-banner-btn" type="button" title="核对本品事实、生成和对比 A/B 草稿，采用后按站点保存">编写 / 选用文案</button>
+            </div>
+            <section id="supplierFactsPanel" class="supplier-facts" aria-label="采购商品资料" hidden></section>
+            <div class="submit-sku-card">
+              <div>
+                <label for="sellerSkuFormInput">提交到 Amazon 的 Seller SKU</label>
+                <div class="submit-sku-hint">这里可以手动改 SKU；左侧选择的来源 SKU 只用于拉取商品资料。</div>
+              </div>
+              <input id="sellerSkuFormInput" class="submit-sku-input" type="text" autocomplete="off" placeholder="例如 PHN26S0082-DE">
+            </div>
+            <div id="gtinPreWarn" hidden></div>
+            <div class="form-body" id="formBody"></div>
+            <div class="form-actions">
+              <button id="cancelEditBtn" class="ghost-button" type="button">取消</button>
+              <div class="form-actions-right">
+                <button id="saveDraftBtn" class="ghost-button" type="button">保存为草稿</button>
+                <button id="nextStepBtn" class="primary-button" type="button">下一步</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage stage-validate" id="stageValidate" hidden>
+        <h2>第四步:预校验与提交</h2>
+        <div class="validate-card">
+          <button id="runValidateBtn" class="primary-button" type="button">🔍 运行 VALIDATION_PREVIEW</button>
+          <button id="runSubmitBtn" class="primary-button danger" type="button" disabled>🚀 真实提交到亚马逊</button>
+          <label id="skipMainImageWrap" style="display:block;margin-top:8px;font-size:13px;color:#555;cursor:pointer;">
+            <input type="checkbox" id="skipMainImageChk"> 先建链接·不带主图(建被压制空壳,避免不合规主图被 Amazon 拒;之后美工补合规图再转正)
+          </label>
+          <div id="validateStatus" class="validate-status"></div>
+        </div>
+        <div id="validateResult" class="validate-result"></div>
+      </div>
+    </section>
+
+    <aside class="suggestion-panel" id="suggestionPanel" hidden>
+      <h3>当前字段的建议来源</h3>
+      <div id="suggestionContent" class="suggestion-content">
+        <p class="suggestion-empty">点击表单中的字段以查看建议</p>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toastContainer" class="toast-container"></div>
+  <div id="modalRoot"></div>
+
+  <!-- SKU lookup modal -->
+  <div id="lookupModal" class="lookup-modal" hidden>
+    <div class="lookup-modal-backdrop"></div>
+    <div class="lookup-modal-panel" role="dialog" aria-modal="true" aria-labelledby="lookupModalTitle">
+      <div class="lookup-modal-header">
+        <h3 id="lookupModalTitle">Listing 历史记录</h3>
+        <button class="lookup-modal-close" id="lookupModalClose" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="lookup-modal-body">
+        <div class="lookup-form">
+          <div class="lookup-form-row lookup-form-row-flex">
+            <div class="lookup-form-field" style="flex:1;">
+              <label for="lookupSkuInput">SKU</label>
+              <input type="text" id="lookupSkuInput" placeholder="输入 SKU,如 PHN26G0035" autocomplete="off">
+            </div>
+            <div class="lookup-form-field" style="flex:1;">
+              <label for="lookupShopSelect">店铺</label>
+              <select id="lookupShopSelect"><option value="">选择店铺</option></select>
+            </div>
+            <button id="lookupRecordsBtn" type="button" class="primary-button">查历史</button>
+            <button id="lookupQueryBtn" type="button" class="ghost-button">查 Amazon 实时状态</button>
+          </div>
+        </div>
+        <div class="lookup-result" id="lookupResult">
+          <div class="lookup-result-empty">「查历史」支持三种方式:只选店铺 / 只输 SKU / 店铺+SKU 一起。「查 Amazon 实时状态」按 SKU+店铺查线上当前状态。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/listing-app/local-image.js?v=20261103-cos"></script>
+  <script src="/listing-app/supplier-facts.js?v=20261030"></script>
+  <script src="/listing-app/app.js?v=20261103-cos"></script>
+</body>
+</html>

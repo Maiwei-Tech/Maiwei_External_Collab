@@ -1,0 +1,230 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>周度预估汇总</title>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--line:#e6e8eb;--txt:#1f2329;--sub:#8f959e;--pri:#3370ff;--ok:#00a870;--warn:#ff8800;--err:#f54a45}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1400px;margin:0 auto;padding:16px}
+  .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .title{font-size:18px;font-weight:600}
+  .sub{color:var(--sub);font-size:12.5px;margin-top:2px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:14px}
+  .card-h{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:#fafbfc;font-weight:600}
+  .card-h .hint{font-weight:400;color:var(--sub);font-size:12px}
+  .scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;min-width:900px}
+  th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;font-size:13px;white-space:nowrap}
+  th{background:#fafbfc;font-weight:500;color:var(--sub);text-align:right}
+  th.lab,td.lab{text-align:left;position:sticky;left:0;background:#fff;z-index:1}
+  th.lab{background:#fafbfc}
+  th.past{color:var(--txt)}
+  th .wk-sub{display:block;color:var(--sub);font-weight:400;font-size:11.5px}
+  tr.total td{font-weight:600;background:#f7f9ff}
+  tr.total td.lab{background:#f7f9ff}
+  .tag{font-size:11.5px;padding:1px 7px;border-radius:9px;background:#eef3ff;color:var(--pri);margin-left:6px}
+  .tag.gray{background:#f2f3f5;color:var(--sub)}
+  .tag.warn{background:#fff4e6;color:var(--warn)}
+  .tag.err{background:#ffecec;color:var(--err)}
+  .tag.ok{background:#e8f8f1;color:var(--ok)}
+  .act{color:var(--ok)}
+  .gap{font-size:11.5px;color:var(--sub)}
+  .gap.bad{color:var(--err)}
+  .muted td{color:var(--sub)}
+  .empty{padding:40px 16px;text-align:center;color:var(--sub)}
+  .tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:#fff;color:var(--txt);padding:5px 13px;border-radius:7px;cursor:pointer;font:inherit;font-size:13px}
+  .tabs button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+  .kv{display:flex;flex-wrap:wrap;gap:10px 24px;padding:12px 14px}
+  .kv div{font-size:13px}.kv b{display:block;font-size:16px}
+  .kv .warnv b{color:var(--err)}
+  ul.miss{margin:0;padding:10px 14px 14px 30px;font-size:13px;color:var(--sub)}
+  ul.miss li{margin:2px 0}
+  .btn{border:1px solid var(--line);background:#fff;padding:5px 12px;border-radius:7px;cursor:pointer;font:inherit;font-size:13px}
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="title">周度预估汇总</div>
+      <div class="sub" id="sub">加载中…</div>
+    </div>
+    <div><button class="btn" id="reload">刷新</button></div>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div id="body"><div class="card"><div class="empty">加载中…</div></div></div>
+</div>
+
+<script>
+function getToken(){
+  try{
+    const c=document.cookie.split('; ').find(x=>x.startsWith('authorized-token='));
+    if(!c) return '';
+    return JSON.parse(decodeURIComponent(c.split('=').slice(1).join('=')))?.accessToken||'';
+  }catch(e){ return ''; }
+}
+async function api(method,path,body){
+  const init={method,headers:{}};
+  const tk=getToken(); if(tk) init.headers['Authorization']='Bearer '+tk;
+  if(body){ init.headers['Content-Type']='application/json'; init.body=JSON.stringify(body); }
+  const r=await fetch('/api/weekly-forecast'+path,init);
+  if(r.status===401){ window.top.location.href='/#/login'; throw new Error('未登录'); }
+  if(!r.ok){ let d={}; try{ d=await r.json(); }catch(e){} throw new Error(d.detail||('HTTP '+r.status)); }
+  return r.json();
+}
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function money(n){ return n==null?'—':Number(n).toLocaleString('zh-CN',{maximumFractionDigits:0}); }
+function num(n){ return n==null?'—':Number(n).toLocaleString('zh-CN'); }
+
+let DATA=null, RECON=null, TAB='amount';
+const TABS=[
+  {k:'amount',      label:'采购金额', fc:'amount',      ac:'actualAmount',      tf:'forecastAmount',      ta:'actualAmount',      fmt:money},
+  {k:'purchaseQty', label:'采购数量', fc:'purchaseQty', ac:'actualPurchaseQty', tf:'forecastPurchaseQty', ta:'actualPurchaseQty', fmt:num},
+  {k:'shipQty',     label:'发货数量', fc:'shipQty',     ac:null,                tf:'forecastShipQty',     ta:null,                fmt:num},
+];
+
+async function load(){
+  try{
+    DATA=await api('GET','/summary?back=2&forward=3');
+    render();
+    // 对账面板是 admin 专属;不是 admin 就静默跳过(端点会 403)
+    if(DATA.viewer && DATA.viewer.isAdmin){
+      const past=(DATA.weeks||[]).filter(w=>w.isPast).slice(-1)[0];
+      if(past){
+        try{ RECON=await api('GET','/recalc/preview?weekStart='+past.weekStart); render(); }catch(e){}
+      }
+    }
+  }catch(e){
+    document.getElementById('body').innerHTML='<div class="card"><div class="empty">加载失败:'+esc(e.message)+'</div></div>';
+  }
+}
+
+function weekHead(){
+  return '<tr><th class="lab">单元</th>'+DATA.weeks.map(w=>
+    '<th class="'+(w.isPast?'past':'')+'">'+esc(w.label.split('(')[0])
+    +'<span class="wk-sub">'+esc(w.label.replace(/^[^(]*\(/,'').replace(/\)$/,''))
+    +(w.isPast?' 已过':'')+'</span></th>').join('')+'</tr>';
+}
+
+// 一个格子:预估 + (已过的周)实际与差额。
+// ★ 合计行传的是聚合桶,里面没数时值是 0 而不是 null —— 必须靠 has* 标志区分
+// 「那周没数」和「那周真的是 0」,否则一周没回算会被当成「零采购」读。
+function cellHTML(c, t, isPast){
+  const f=(c.hasForecast===false)?null:c[t.fc];
+  const a=(!t.ac||c.hasActual===false)?null:c[t.ac];
+  const dash='<span style="color:#c9cdd4">—</span>';
+  let s=(f==null?dash:t.fmt(f));
+  if(isPast && t.ac){
+    s+='<div class="gap'+(gapBad(f,a)?' bad':'')+'">实际 '
+      +(a==null?dash:'<span class="act">'+t.fmt(a)+'</span>'+gapText(f,a))+'</div>';
+  }
+  return '<td>'+s+'</td>';
+}
+// 聚合桶(合计/按仓库)→ 单元格同款结构。★ has* 标志必须一起带过去,
+// 否则「那周没数」会退化成 0,在看板上看着像「那周零采购」。
+function bucketCell(b,t){
+  const c={hasForecast:b.hasForecast,hasActual:b.hasActual};
+  c[t.fc]=b[t.tf]; if(t.ac) c[t.ac]=b[t.ta];
+  return c;
+}
+function gapText(f,a){
+  if(f==null||!Number(f)||a==null) return '';
+  const d=(Number(a)-Number(f))/Number(f)*100;
+  return ' ('+(d>=0?'+':'')+d.toFixed(0)+'%)';
+}
+function gapBad(f,a){
+  if(f==null||!Number(f)||a==null) return false;
+  return Math.abs((Number(a)-Number(f))/Number(f))>0.3;   // 偏离预估 30% 以上标红
+}
+
+function render(){
+  const t=TABS.find(x=>x.k===TAB);
+  document.getElementById('sub').textContent =
+    '共 '+(DATA.units||[]).length+' 个填报单元 · 前 2 周(有实际)+ 本周 + 后 3 周'
+    + (DATA.viewer&&DATA.viewer.fullName ? ' · '+DATA.viewer.fullName : '');
+  document.getElementById('tabs').innerHTML = TABS.map(x=>
+    '<button class="'+(x.k===TAB?'on':'')+'" data-tab="'+x.k+'">'+x.label+'</button>').join('');
+
+  let html='';
+
+  // ① 公司合计
+  html+='<div class="card"><div class="card-h">公司合计 · '+esc(t.label)
+    +'<span class="hint">只加「计入总额」的单元 —— 合计行/镜像行不重复计</span></div>'
+    +'<div class="scroll"><table>'+weekHead()
+    +'<tr class="total"><td class="lab">全公司</td>'+DATA.weeks.map((w,i)=>{
+        const tt=DATA.totals[i]||{};
+        const c=bucketCell(tt,t);
+        return cellHTML(c,t,w.isPast);
+      }).join('')+'</tr></table></div></div>';
+
+  // ② 按仓库(仓库排班用)
+  html+='<div class="card"><div class="card-h">按仓库 · '+esc(t.label)
+    +'<span class="hint">仓库据此提前排人;数量列比金额列更有用</span></div>'
+    +'<div class="scroll"><table>'+weekHead()
+    + DATA.byWarehouse.map(g=>'<tr><td class="lab">'+esc(g.warehouse)+'</td>'
+        +DATA.weeks.map((w,i)=>{
+          const c=bucketCell(g.cells[i]||{},t);
+          return cellHTML(c,t,w.isPast);
+        }).join('')+'</tr>').join('')
+    +'</table></div></div>';
+
+  // ③ 逐单元明细
+  html+='<div class="card"><div class="card-h">各组明细 · '+esc(t.label)+'</div>'
+    +'<div class="scroll"><table>'+weekHead()
+    + DATA.units.map(u=>{
+        const badge = !u.countInTotal ? '<span class="tag warn" title="'+esc(u.note||'')+'">不计入总额</span>'
+                    : (!u.autoActual ? '<span class="tag gray" title="'+esc(u.note||'')+'">实际值人工填</span>' : '');
+        return '<tr'+(u.countInTotal?'':' class="muted"')+'><td class="lab">'
+          +'<span class="tag gray">'+esc(u.platform)+'</span> '+esc(u.groupName)
+          // 组名本身就是人名时不再重复挂一个负责人标签(「演示业务组01/演示人员008 演示人员008」)
+          +(u.ownerName&&u.ownerName!==u.groupName?' <span class="tag gray">'+esc(u.ownerName)+'</span>':'')
+          +badge+'</td>'
+          +DATA.weeks.map((w,i)=>cellHTML(u.cells[i]||{},t,w.isPast)).join('')+'</tr>';
+      }).join('')
+    +'</table></div></div>';
+
+  // ④ 谁没交(只看本周及以后 —— 过去的周催也没用)
+  const futureIdx=DATA.weeks.map((w,i)=>w.isPast?-1:i).filter(i=>i>=0);
+  const missBlocks=futureIdx.map(i=>{
+    const list=DATA.pending[i]||[];
+    if(!list.length) return '<li><b>'+esc(DATA.weeks[i].label)+'</b> ✅ 全部交齐</li>';
+    return '<li><b>'+esc(DATA.weeks[i].label)+'</b> 还差 '+list.length+' 个:'
+      + list.map(p=>esc((p.ownerName||p.groupName))+'('+esc(p.platform)+'/'+esc(p.groupName)+')').join('、')+'</li>';
+  }).join('');
+  html+='<div class="card"><div class="card-h">谁还没交'
+    +'<span class="hint">三项预估全空 = 没交</span></div><ul class="miss">'+missBlocks+'</ul></div>';
+
+  // ⑤ 对账(admin)—— 把不准的地方摆出来,而不是给一个看着整齐的错数
+  if(RECON && RECON.reconcile){
+    const r=RECON.reconcile;
+    const resid=Number(r.closureResidual||0);
+    html+='<div class="card"><div class="card-h">对账 · '+esc(RECON.weekLabel)
+      +'<span class="hint">覆盖额 + 未归属 必须 = 真实总额</span></div>'
+      +'<div class="kv">'
+      +'<div>该周真实总额<b>'+money(r.weekTotalAmount)+'</b></div>'
+      +'<div>已归属(去重)<b>'+money(r.coveredAmount)+'</b></div>'
+      +'<div class="'+(Number(r.duplicatedAmount)?'warnv':'')+'">重复计数<b>'+money(r.duplicatedAmount)+'</b></div>'
+      +'<div class="'+(Number(r.unattributedAmount)?'warnv':'')+'">没人认领<b>'+money(r.unattributedAmount)+'</b></div>'
+      +'<div class="'+(Math.abs(resid)>=0.05?'warnv':'')+'">闭合残差<b>'+resid.toFixed(2)+'</b></div>'
+      +'</div>'
+      +(r.unattributedTop&&r.unattributedTop.length
+        ? '<ul class="miss"><li><b>没人认领的采购(该补填报单元)</b></li>'
+          + r.unattributedTop.slice(0,6).map(m=>'<li>'+esc(m.person||'(空)')+' · '+esc(m.warehouse||'(空)')
+            +' — '+money(m.amount)+' 元 / '+m.orders+' 单</li>').join('')+'</ul>' : '')
+      +(r.overlaps&&r.overlaps.length
+        ? '<ul class="miss"><li><b>单元之间还有重叠(同一批单会被算两次,需业务定归属)</b></li>'
+          + r.overlaps.map(o=>'<li>'+esc(o.units[0])+' ↔ '+esc(o.units[1])
+            +' — '+(o.identical?'定义完全相同':'共用 '+esc(o.sharedPeople.join('、')))+'</li>').join('')+'</ul>' : '')
+      +'</div>';
+  }
+
+  document.getElementById('body').innerHTML=html;
+}
+
+document.getElementById('tabs').addEventListener('click',e=>{
+  const k=e.target&&e.target.dataset&&e.target.dataset.tab;
+  if(k){ TAB=k; render(); }
+});
+document.getElementById('reload').addEventListener('click',load);
+load();
+</script>

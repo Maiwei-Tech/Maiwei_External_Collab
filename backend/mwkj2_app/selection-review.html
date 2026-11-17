@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>选品审批 · 闸门2/3 · mwkj2</title>
+<style>
+  :root { --bg:#f4f6fb; --panel:#fff; --line:#dde5f0; --text:#111827; --muted:#64748b;
+          --blue:#2563eb; --green:#059669; --red:#dc2626; --amber:#d97706; --violet:#7c3aed;
+          --shadow:0 8px 22px rgba(15,23,42,.06); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+  .topbar { height:48px; background:#4338ca; color:#fff; display:flex; align-items:center;
+            gap:14px; padding:0 22px; box-shadow:0 2px 10px rgba(67,56,202,.24); }
+  .topbar h1 { margin:0; font-size:19px; font-weight:900; }
+  .topbar .sub { opacity:.85; font-size:13px; }
+  .wrap { max-width:1280px; margin:18px auto; padding:0 16px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px;
+           box-shadow:var(--shadow); margin-bottom:20px; overflow:hidden; }
+  .panel h2 { margin:0; padding:13px 18px; font-size:15px; border-bottom:1px solid var(--line);
+              display:flex; align-items:center; gap:10px; }
+  .badge { display:inline-block; min-width:22px; text-align:center; padding:1px 8px;
+           border-radius:999px; font-size:12px; font-weight:700; background:#eef2ff; color:#4338ca; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { background:#f8fafc; color:var(--muted); font-weight:600; white-space:nowrap; }
+  tr:hover td { background:#f8fafc; }
+  .ml { font-weight:700; padding:1px 7px; border-radius:6px; font-size:12px; white-space:nowrap; }
+  .ml-情绪 { background:#fdf2f8; color:#be185d; }
+  .ml-必需 { background:#eff6ff; color:#1d4ed8; }
+  .ml-浅层 { background:#f1f5f9; color:#64748b; }
+  .dim { color:var(--muted); font-size:12px; }
+  .thumb { width:58px; height:58px; object-fit:contain; border:1px solid var(--line);
+           border-radius:7px; background:#fff; display:block; margin-bottom:4px; }
+  td a { color:inherit; text-decoration:none; }
+  td a:hover b { color:var(--blue); text-decoration:underline; }
+  .price { font-weight:800; color:var(--green); white-space:nowrap; }
+  button { border:0; border-radius:7px; padding:5px 12px; font-size:12.5px; font-weight:700;
+           cursor:pointer; margin:1px 2px; }
+  .b-ok { background:#059669; color:#fff; }
+  .b-rw { background:#d97706; color:#fff; }
+  .b-no { background:#fee2e2; color:#b91c1c; }
+  button:disabled { opacity:.4; cursor:default; }
+  .empty { padding:26px; text-align:center; color:var(--muted); }
+  .toast { position:fixed; right:18px; bottom:18px; background:#111827; color:#fff;
+           padding:10px 16px; border-radius:9px; font-size:13px; opacity:0; transition:opacity .25s; }
+  .toast.show { opacity:.94; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>选品审批</h1>
+  <span class="sub">闸门2 需求画像（审：画像是否具体可用） · 闸门3 横向候选（审：方向与可抢单量） · 数据来自五套系统流水线</span>
+</div>
+<div class="wrap">
+  <div class="panel">
+    <h2>闸门2 · 需求画像 <span class="badge" id="n2">…</span>
+        <span class="dim">宽泛的打回（needs_rework 会重新生成），方向错的拒绝</span></h2>
+    <div id="g2"></div>
+  </div>
+  <div class="panel">
+    <h2>闸门3 · 横向发散候选 <span class="badge" id="n3">…</span>
+        <span class="dim">通过 = 进入采购比价（闸门4）；可抢单量是排序分不是备货数</span></h2>
+    <div id="g3"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<!-- 门户托管版:认证走 auth-helper shim(自动带门户 token + 401 跳门户首页) -->
+<script src="/listing-app/local-image.js?v=20261102"></script>
+    <script src="/js/auth-helper.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  function toast(msg) {
+    $('toast').textContent = msg; $('toast').classList.add('show');
+    setTimeout(() => $('toast').classList.remove('show'), 1800);
+  }
+  async function api(path, opts = {}) {
+    const res = await fetch(path, {
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      ...opts,
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  }
+  async function decide(gate, id, decision, btn) {
+    btn.closest('tr').querySelectorAll('button').forEach(b => b.disabled = true);
+    try {
+      const r = await api('/api/selection-review/decide', {
+        method: 'POST', body: JSON.stringify({ gate, id, decision }),
+      });
+      if (!r.ok) throw new Error(r.error || 'fail');
+      btn.closest('tr').style.opacity = .35;
+      toast((decision === 'approved' ? '已通过' : decision === 'needs_rework' ? '已打回重做' : '已拒绝') + ' #' + id);
+    } catch (e) {
+      toast('失败: ' + e.message);
+      btn.closest('tr').querySelectorAll('button').forEach(b => b.disabled = false);
+    }
+  }
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const mlTag = m => '<span class="ml ml-' + esc(m || '浅层') + '">' + esc(m || '?') + '</span>';
+  function renderG2(rows) {
+    $('n2').textContent = rows.length;
+    if (!rows.length) { $('g2').innerHTML = '<div class="empty">没有待审画像</div>'; return; }
+    $('g2').innerHTML = '<table><tr><th>源ASIN / 月销</th><th>场景</th><th>人群</th><th>任务</th>' +
+      '<th>层级</th><th>场景占比</th><th>操作</th></tr>' + rows.map(r =>
+      '<tr><td><a href="https://www.amazon.co.uk/dp/' + esc(r.asin) + '" target="_blank" rel="noopener">' +
+      (r.image_url ? '<img class="thumb" loading="lazy" src="' + esc(localProductImage(r.image_url, true)) + '" onerror="this.remove()">' : '') +
+      '<b>' + esc(r.asin) + '</b></a><div class="dim">£' + esc(r.price) + ' · ' + esc(r.monthly_units) + '/月' +
+      (r.status === 'needs_rework' ? ' · <span style="color:#d97706">系统判宽泛</span>' : '') + '</div></td>' +
+      '<td>' + esc(r.scene) + '</td><td>' + esc(r.persona) + '</td><td>' + esc(r.task) + '</td>' +
+      '<td>' + mlTag(r.maslow_level) + '</td><td>' + esc(r.scene_share) + '</td>' +
+      '<td style="white-space:nowrap">' +
+      '<button class="b-ok" onclick="decide(2,' + r.id + ',\'approved\',this)">通过</button>' +
+      '<button class="b-rw" onclick="decide(2,' + r.id + ',\'needs_rework\',this)">打回</button>' +
+      '<button class="b-no" onclick="decide(2,' + r.id + ',\'rejected\',this)">拒绝</button></td></tr>').join('') + '</table>';
+  }
+  function renderG3(rows) {
+    $('n3').textContent = rows.length;
+    if (!rows.length) { $('g3').innerHTML = '<div class="empty">没有待审横向候选</div>'; return; }
+    $('g3').innerHTML = '<table><tr><th>候选概念</th><th>来源画像</th><th>为什么</th>' +
+      '<th>建议定价</th><th>成本上限</th><th>查重</th><th>操作</th></tr>' + rows.map(r =>
+      '<tr><td><b>' + esc(r.concept_cn) + '</b><div class="dim">' + esc(r.concept_en) +
+      ' · ' + esc(r.expand_axis) + '轴 ' + mlTag(r.maslow_level) + '</div></td>' +
+      '<td class="dim"><a href="https://www.amazon.co.uk/dp/' + esc(r.source_asin) + '" target="_blank" rel="noopener">' +
+      (r.image_url ? '<img class="thumb" loading="lazy" src="' + esc(localProductImage(r.image_url, true)) + '" onerror="this.remove()">' : '') +
+      esc(r.source_asin) + '</a><br>' + esc((r.scene || '').slice(0, 40)) + '</td>' +
+      '<td>' + esc(r.rationale) + '</td>' +
+      '<td class="price">£' + esc(r.suggested_price || '?') + '<div class="dim">' + esc(r.price_note || '') + '</div></td>' +
+      '<td>¥' + esc(r.cost_ceiling_cny || '?') + '<div class="dim">采购+头程 ≤ 此数才有20%毛利</div></td>' +
+      '<td class="dim">' + esc(r.dedup_status) + (r.dedup_evidence ? '<br>' + esc(r.dedup_evidence.split(';')[0].slice(0, 60)) : '') + '</td>' +
+      '<td style="white-space:nowrap">' +
+      '<button class="b-ok" onclick="decide(3,' + r.id + ',\'approved\',this)">通过</button>' +
+      '<button class="b-no" onclick="decide(3,' + r.id + ',\'rejected\',this)">拒绝</button></td></tr>').join('') + '</table>';
+  }
+  (async () => {
+    try {
+      const d = await api('/api/selection-review/pending');
+      await preloadProductImages([...(d.gate2 || []), ...(d.gate3 || [])].map(r => r.image_url), AUTH.fetch.bind(AUTH));
+      renderG2(d.gate2 || []); renderG3(d.gate3 || []);
+    } catch (e) { console.error(e); }
+  })();
+</script>
+</body>
+</html>

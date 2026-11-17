@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>质检处理意见</title>
+<link rel="stylesheet" href="./portal-tokens.css?v=5">
+<link rel="stylesheet" href="./exception-qc.css">
+<script src="/js/auth-helper.js" defer></script>
+<script src="./exception-qc.js" defer></script>
+</head>
+<body><main>
+<header><a href="./qc-workbench.html">‹ 返回质检工作台</a><h1>质检处理意见</h1><p class="hint">收到意见和实际办理分别记录，采购决定在这里只供查看。</p></header>
+<div id="pageMessage" class="notice" role="status" aria-live="polite">正在读取原处理意见…</div>
+<div class="actions" id="readActions" hidden><button type="button" id="reloadContext">重新读取</button><a href="/" target="_top">返回门户登录</a></div>
+<section id="contextSection" hidden>
+<h2 id="goodsTitle"></h2><dl id="goodsFacts" class="facts"></dl>
+<h3>采购处理意见 <span>只读</span></h3><p id="opinionText" class="opinion"></p><p id="opinionTime" class="hint"></p>
+<div id="scopeMessage" class="notice" hidden></div><dl id="peopleFacts" class="facts"></dl>
+<div id="workSummary" class="notice"></div>
+<p id="returnMessage" class="hint" hidden></p><a id="returnTask" class="button" hidden>去原退货办理页</a>
+<p id="resupplyMessage" class="hint" hidden></p>
+<div id="currentActions" class="actions"></div>
+</section>
+<section id="resultSection" hidden>
+<h2 id="resultTitle">记录处理结果</h2><p id="resultHint" class="hint"></p>
+<fieldset id="resultFields">
+<label class="field" for="manualDomain" hidden>已经办完的是哪件事</label><select id="manualDomain" hidden></select><p id="manualDomainHint" class="hint" hidden></p>
+<label class="field" for="resultChoice">实际情况</label><select id="resultChoice"><option value="">请选择实际处理范围</option><option value="all_remaining">本条意见对应的剩余实物已办完</option><option value="partial">只办完其中一部分，仍需继续处理</option></select>
+<details id="resultMore"><summary>数量、实际办理人与说明 <span>均选填</span></summary>
+<label class="field" for="resultQuantity">本次实际处理数量 <span>选填，没点数留空</span></label><input id="resultQuantity" type="number" min="1" step="1" inputmode="numeric" placeholder="未记录">
+<label class="field" for="actualHandler">实际办理人 <span>能确认再填</span></label><input id="actualHandler" type="text" maxlength="100" placeholder="未确认">
+<label class="field" for="actualTime">实际办理时间 <span>能确认再填</span></label><input id="actualTime" type="datetime-local">
+<label class="field" for="resultNote">补充说明 <span>选填</span></label><textarea id="resultNote" rows="3" maxlength="2000" placeholder="需要时再补充"></textarea>
+</details>
+</fieldset><p class="hint">自动记录本次记录人和时间；不知道实际办理人、时间时保留未确认。</p>
+<div class="actions"><button type="button" id="cancelResult">先不记录</button><button type="button" id="saveResult" class="primary">保存处理结果</button></div>
+</section>
+<section id="historySection" hidden><details><summary>原记录与更正轨迹</summary><div id="historyList"></div></details></section>
+<div id="operationMessage" class="notice" role="status" aria-live="polite" hidden></div>
+<div class="actions" id="storageActions" hidden><button type="button" id="retryStorage">重试保存本页内容</button></div>
+<div id="pendingActions" class="actions" hidden><button type="button" id="lookupRequest">核对上次结果</button><button type="button" id="retryRequest" hidden>按原内容重试</button><button type="button" id="refreshConflict" hidden>重新读取并保留输入</button></div>
+</main></body></html>

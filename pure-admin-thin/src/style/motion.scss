@@ -1,0 +1,171 @@
+/* ==========================================================
+ * motion — 动效件(2026-09-24 定,STYLE.md §3.4 / §5.10)
+ *
+ * 时长和曲线只用 index.scss 里的 --motion-* / --ease-* token;位移幅度用 --m-*,
+ * 系统开了「减少动态效果」时它们归零,动画自动只剩淡入淡出。
+ *
+ * 为什么是全局类:<Transition> / <TransitionGroup> 的过渡类加在子元素上,
+ * 子元素属于写模板的那个组件,组件内 scoped 样式够不到。
+ * 前缀统一 motion-:Tailwind 的 m- / mt- 是外边距工具类,别撞名。
+ *
+ *   ① 落定       .motion-settle(--m-i 控制错开)、<Transition name="motion-page">
+ *   ② 光影按压   studio-mixins 的 press-surface 配方
+ *   ③ 数字过渡   components/portal/AnimatedNumber.vue
+ *   ④ 列表进出   components/portal/MotionList.vue(过渡名 motion-list)
+ *   ⑤ 内容切换   <Transition name="motion-swap" mode="out-in">
+ *   ⑥ 加载占位   .motion-skeleton
+ *   ⑦ 面板进出   admin-studio.scss 的 .studio-drawer 进出场
+ * ========================================================== */
+
+/* ---------- ① 落定:淡入 + 上浮停住 ---------- */
+@keyframes motion-settle {
+  from {
+    opacity: 0;
+    transform: translateY(var(--m-rise));
+  }
+}
+
+.motion-settle {
+  animation: motion-settle var(--motion-base) var(--ease-out) both;
+  animation-delay: calc(var(--m-i, 0) * 40ms);
+}
+
+/* 页面切换(layout 的 <Transition mode="out-in">):旧页快走,新页落定 */
+.motion-page-enter-active {
+  transition:
+    opacity var(--motion-base) var(--ease-out),
+    transform var(--motion-base) var(--ease-out);
+}
+
+.motion-page-leave-active {
+  transition: opacity 120ms var(--ease-in);
+}
+
+.motion-page-enter-from {
+  opacity: 0;
+  transform: translateY(var(--m-rise));
+}
+
+.motion-page-leave-to {
+  opacity: 0;
+}
+
+/* ---------- ④ 列表进出(MotionList 用):进来淡入上浮,拿走原地淡出,其余补位 ---------- */
+.motion-list-host {
+  position: relative;
+}
+
+.motion-list-move {
+  transition: transform var(--motion-base) var(--ease-in-out);
+}
+
+.motion-list-enter-active {
+  transition:
+    opacity var(--motion-base) var(--ease-out),
+    transform var(--motion-base) var(--ease-out);
+}
+
+/* 拿走的项脱离文档流,后面的项才能立刻开始补位;left / top / 宽高由 MotionList 在离场前写好 */
+.motion-list-leave-active {
+  position: absolute;
+  margin: 0;
+  transition:
+    opacity 160ms var(--ease-in),
+    transform 160ms var(--ease-in);
+}
+
+.motion-list-enter-from {
+  opacity: 0;
+  transform: translateY(var(--m-rise)) scale(calc((1 + var(--m-press)) / 2));
+}
+
+.motion-list-leave-to {
+  opacity: 0;
+  transform: scale(calc(var(--m-press) - 0.02));
+}
+
+/* ---------- ⑤ 内容切换:旧的先走,新的再来 ---------- */
+.motion-swap-enter-active {
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+}
+
+.motion-swap-leave-active {
+  transition: opacity 90ms var(--ease-in);
+}
+
+.motion-swap-enter-from {
+  opacity: 0;
+  transform: translateY(calc(var(--m-rise) * 0.66));
+}
+
+.motion-swap-leave-to {
+  opacity: 0;
+}
+
+/* 通用淡入淡出(遮罩、提示) */
+.motion-fade-enter-active {
+  transition: opacity var(--motion-base) var(--ease-out);
+}
+
+.motion-fade-leave-active {
+  transition: opacity 180ms var(--ease-in);
+}
+
+.motion-fade-enter-from,
+.motion-fade-leave-to {
+  opacity: 0;
+}
+
+/* ---------- ⑥ 加载占位:同形状的占位面 + 一道浅光扫过 ----------
+ * 150ms 内数据就到的话占位根本不露面(防闪);露面后浅光 1.4 秒扫一遍。
+ * 用法:占位元素加 class="motion-skeleton",宽高、圆角自己给。 */
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.motion-skeleton {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-control);
+  animation: motion-fade-in 200ms var(--ease-out) 150ms both;
+
+  &::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background: linear-gradient(
+      100deg,
+      transparent 25%,
+      var(--studio-shimmer) 50%,
+      transparent 75%
+    );
+    transform: translateX(-100%);
+    animation: motion-sweep 1.4s var(--ease-in-out) 350ms infinite;
+  }
+}
+
+/* 弹出(删除角标这类小元素出现);减少动态效果时 --m-pop = 1,只剩淡入 */
+@keyframes motion-pop {
+  from {
+    opacity: 0;
+    transform: scale(var(--m-pop));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-skeleton::after {
+    animation: none;
+  }
+}

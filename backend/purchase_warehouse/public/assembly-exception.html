@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>组装后补报异常</title>
+<link rel="stylesheet" href="./portal-tokens.css?v=5">
+<link rel="stylesheet" href="./assembly-exception.css">
+<script src="/js/auth-helper.js" defer></script>
+<script src="/listing-app/local-image.js" defer></script>
+<script src="./assembly-exception.js" defer></script>
+</head>
+<body><main>
+<header><a id="backLink" href="./qc-workbench.html">‹ 返回质检工作台</a><h1>组装后补报异常</h1><p>组装发现的问题由质检核对后登记。原质检、组装和入库结果保留。</p></header>
+<div id="pageMessage" class="notice" role="status" aria-live="polite">正在读取原货品…</div>
+<div id="pageActions" class="actions" hidden><button type="button" id="reloadContext">重新读取</button><a href="/" target="_top">返回门户登录</a></div>
+<section id="contextSection" hidden><h2 id="unitTitle"></h2><dl id="unitFacts" class="facts"></dl>
+<label class="field">本次组装记录<select id="roundSelect"><option value="">请核对并选择原组装记录</option></select></label><p id="roundHint" class="hint"></p><div id="roundReports"></div><div id="legacyReports"></div></section>
+<section id="reportForm" hidden>
+<fieldset id="fields"><legend>补报实际短缺</legend>
+<dl class="facts"><dt>登记人</dt><dd id="registrar"></dd></dl><p class="hint">自动记录当前登录质检员，不需要另选登记人。</p>
+<fieldset class="children"><legend>实际短缺子件 <span>必选，不默认第一项</span></legend><div id="childOptions"></div></fieldset>
+<div id="purchaseBox" hidden><label class="field">对应采购单及货品<select id="purchaseSelect"><option value="">请核对该子件的采购明细</option></select></label><p class="hint">按所选子件带出候选；存在多条采购明细时，请核对后选择。</p></div>
+<div id="childMessage" class="notice" hidden></div>
+<div id="existingBox" class="notice warning" hidden><h3>原货品已有相关异常，请核对发现范围</h3><div id="existingList"></div><div id="existingLegacy"></div><p>若就是原来这次问题，查看已有异常，不再加数量。旧报告没有组装关联时，不能自动认定属于本轮；原质检异常累计量不等于本次短缺。</p><label class="check"><input type="checkbox" id="additional"><span>已核对：原已报数量之外，确实又发现新的短缺；下面只填本次新增数。</span></label></div>
+<label class="field" for="missingQuantity">短缺数量（该子件采购单位）</label><input id="missingQuantity" type="number" min="1" step="1" inputmode="numeric" placeholder="直接填少了多少">
+<p class="hint">不用填整单实点数；品名中的“2pcs”等字样不再另乘。</p><p id="setsHint" class="hint"></p>
+<label class="field" for="affectedSets">影响组装套数 <span>选填，仅供核对</span></label><input id="affectedSets" type="number" min="1" step="1" inputmode="numeric" placeholder="不能确定就留空">
+<h3>后续由谁处理</h3><p class="hint">处理负责人是后续跟进的人，与登记质检员分别记录。</p>
+<label class="field" for="ownerRole">处理分工</label><select id="ownerRole"><option value="">请选择处理分工</option></select>
+<label class="field" for="ownerSelect">处理负责人</label><select id="ownerSelect"><option value="">请选择具体处理人</option></select>
+<div class="search"><label class="field" for="ownerSearch">查找处理人</label><div class="inline"><input id="ownerSearch" type="search" placeholder="姓名"><button type="button" id="searchOwner">查询</button></div><p id="ownerMessage" class="hint" role="status"></p></div>
+<label class="field" for="detail">补充说明 <span>选填</span></label><textarea id="detail" rows="2" placeholder="需要补充时再填写"></textarea>
+<h3>现场照片 <span>选填</span></h3><div id="photos" class="photos"></div><div class="actions"><button type="button" id="cameraPhoto">拍照</button><button type="button" id="choosePhoto">从相册选择</button></div>
+<input id="cameraInput" type="file" accept="image/*" capture="environment" hidden><input id="photoInput" type="file" accept="image/*" multiple hidden>
+</fieldset>
+<div id="formMessage" class="notice" role="status" aria-live="polite" hidden></div>
+<div class="actions"><button type="button" id="lookupRequest" hidden>查询这次登记结果</button><button type="button" id="submitReport" class="primary">登记补报</button></div>
+</section>
+<section id="receiptSection" hidden><h2 id="receiptTitle">补报已登记</h2><dl id="receiptFacts" class="facts"></dl><div id="notificationMessage" class="notice"></div><p>原质检和原入库结果保留。登记成功不代表已经补足或结案。</p><div class="actions"><a id="originalUnit" class="button" href="./qc-workbench.html">回原质检记录</a><button type="button" id="backToForm">返回本轮记录</button></div></section>
+</main></body></html>

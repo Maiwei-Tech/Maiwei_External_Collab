@@ -1,0 +1,2589 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI选品立项池 · 运营工作台</title>
+  <link rel="stylesheet" href="/listing-app/styles.css?v=20260624">
+  <style>
+    /* 复用 styles.css 的设计变量;视觉口径对齐 products.html */
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', 'PingFang SC', 'Helvetica Neue', 'Microsoft YaHei', Arial, sans-serif;
+      font-size: 15px; background: var(--color-bg, #f5f5f7);
+      -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; letter-spacing: 0;
+    }
+    /* 顶栏 / 角色切换 —— 与 products.html 一致(磨砂玻璃 + 药丸分段导航) */
+    /* 顶栏改用 styles.css 的 .app-header + 共享 .role-switch(三页统一) */
+    /* 概要条 */
+    .stats-bar { display: flex; gap: 28px; padding: 12px 24px; background: transparent; border-bottom: 1px solid rgba(0,0,0,0.06); flex-wrap: wrap; }
+    .stat-item { display: flex; align-items: center; gap: 8px; }
+    .stat-value { font-weight: 600; color: var(--color-text, #1d1d1f); font-size: 15px; font-variant-numeric: tabular-nums; }
+    .stat-label { font-size: 12px; color: var(--color-text-sec, #6e6e73); }
+    .stat-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-success, #30d158); box-shadow: 0 0 0 3px rgba(48,209,88,0.18); }
+    .stat-dot.blue { background: var(--color-accent, #0071e3); box-shadow: 0 0 0 3px rgba(0,113,227,0.18); }
+    .stat-dot.amber { background: #ff9500; box-shadow: 0 0 0 3px rgba(255,149,0,0.18); }
+    .stat-dot.gray { background: #9ca3af; box-shadow: 0 0 0 3px rgba(156,163,175,0.18); }
+    .stat-dot.red { background: #dc2626; box-shadow: 0 0 0 3px rgba(220,38,38,0.18); }
+    .as-wrap { max-width: min(97vw, 2300px); margin: 0 auto; padding: 16px 28px 32px; }
+    .as-toolbar {
+      display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap;
+      background: rgba(255,255,255,0.7);
+      backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid rgba(0,0,0,0.08);
+      padding: 16px 24px;
+    }
+    .as-field { display: flex; flex-direction: column; gap: 5px; }
+    .as-field label { font-size: 12.5px; color: var(--color-text-tertiary, #86868b); font-weight: 600; letter-spacing: 0; }
+    .as-field input, .as-field select, .as-field textarea {
+      border: 1px solid #d1d5db; border-radius: 10px; padding: 10px 13px; font-size: 14.5px;
+      font-family: inherit; background: #fff; color: #111827;
+    }
+    .as-field textarea.kw { width: 380px; height: 70px; resize: vertical; line-height: 1.45; }
+    .as-btn {
+      padding: 9px 20px; border: none; border-radius: 999px; cursor: pointer;
+      font-weight: 600; font-size: 14px; background: var(--color-accent, #0071e3); color: #fff;
+      box-shadow: 0 2px 8px rgba(0,113,227,.25);
+    }
+    .as-btn:hover { background: #0077ed; }
+    .as-btn.ghost { background: #fff; color: var(--color-accent, #0071e3); border: 1.5px solid rgba(0,113,227,.45); box-shadow: none; }
+    .as-btn:disabled { opacity: .5; cursor: default; }
+    .as-kw-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .as-kw-chip {
+      background: #fff3e0; color: #b25c00; border: 1px solid #ffcc80; border-radius: 999px;
+      padding: 6px 12px; font-size: 12.5px; cursor: pointer; max-width: 360px;
+    }
+    .as-kw-chip:hover { background: #ffe7c2; }
+    .as-kw-chip b { color: #7a3d00; }
+    .as-layout { display: grid; grid-template-columns: minmax(0,1fr) 380px; gap: 16px; align-items: start; }
+    @media (max-width: 1100px) { .as-layout { grid-template-columns: 1fr; } }
+
+    /* ===== 立项池表 ===== */
+    .pool { display: flex; flex-direction: column; gap: 10px; }
+    .pool-row {
+      background: var(--color-bg-elevated, #fff); border: 1px solid var(--color-border, rgba(0,0,0,.08));
+      border-radius: 14px; box-shadow: var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.04)); overflow: hidden;
+      transition: box-shadow .2s;
+    }
+    .pool-row:hover { box-shadow: var(--shadow-lg, 0 12px 40px rgba(0,0,0,0.08)); }
+    .pool-head { display: grid; grid-template-columns: 60px minmax(0,1fr) 56px 96px; gap: 14px; align-items: center; padding: 12px 16px; cursor: pointer; }
+    .pool-dir b { font-size: 14px; color: var(--color-text, #1d1d1f); }
+    .pool-sum { font-size: 12px; color: var(--color-text-sec, #6e6e73); margin-top: 5px; line-height: 1.55; }
+    .pool-chevron { text-align: right; color: #9ca3af; font-size: 12px; white-space: nowrap; }
+    .pool-body { border-top: 1px solid #f0f0f1; background: #fafafb; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+    .grade-badge { text-align: center; font-weight: 700; font-size: 16px; padding: 7px 4px; border-radius: 9px; line-height: 1.1; }
+    .pool-verdict { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; vertical-align: middle; }
+    .grade-badge.strong, .pool-verdict.strong { background: #e7f7ee; color: #137a3e; }
+    .grade-badge.good, .pool-verdict.good { background: #eaf3ff; color: #1d4ed8; }
+    .grade-badge.mid, .pool-verdict.mid { background: #fff7e6; color: #b25c00; }
+    .grade-badge.low, .pool-verdict.low { background: #f1f5f9; color: #64748b; }
+    .grade-badge.veto, .pool-verdict.veto { background: #fdecec; color: #c62828; }
+
+    /* 竞品卡(展开行内) */
+    .as-card {
+      display: grid; grid-template-columns: 96px minmax(0,1fr) 124px; gap: 14px;
+      background: #fff; border: 1px solid var(--color-border, rgba(0,0,0,.08));
+      border-radius: 12px; padding: 12px; align-items: center;
+      box-shadow: var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.04));
+    }
+    .as-card-img { width: 96px; height: 96px; border-radius: 10px; background: #f9fafb; object-fit: cover; cursor: zoom-in; }
+    .as-card-title { font-size: 13.5px; line-height: 1.45; color: var(--color-text, #1d1d1f); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .as-card-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .as-pill { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; background: #f1f5f9; color: #475569; }
+    .as-pill.bsr { background: #eff6ff; color: #1d4ed8; }
+    .as-pill.best { background: #fff7ed; color: #c2410c; }
+    .as-pill.danger { background: #fef2f2; color: #b91c1c; }
+    .as-price { color: #ef4444; font-weight: 700; font-size: 15px; margin-top: 6px; }
+    .as-card-actions { display: flex; flex-direction: column; gap: 8px; }
+    .as-card-actions button { width: 100%; }
+    .as-score { text-align: center; font-weight: 700; font-size: 14px; padding: 5px 6px; border-radius: 8px; line-height: 1.2; }
+    .as-score small { display: block; font-weight: 600; font-size: 10.5px; opacity: .92; }
+    .as-score.strong { background: #e7f7ee; color: #137a3e; }
+    .as-score.good { background: #eaf3ff; color: #1d4ed8; }
+    .as-score.mid { background: #fff7e6; color: #b25c00; }
+    .as-score.low { background: #f1f5f9; color: #64748b; }
+    .as-score.veto { background: #fdecec; color: #c62828; }
+    .as-risk { font-size: 10.5px; color: #c62828; text-align: center; line-height: 1.3; }
+    .as-asin { font-size: 11px; color: #9ca3af; margin-top: 4px; }
+    .as-empty { text-align: center; color: var(--color-text-sec, #6e6e73); padding: 48px 0; font-size: 14.5px; }
+
+    /* 右侧毛利计算器 + AI 分析 */
+    .as-side { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 14px; }
+    .as-panel { background: var(--color-bg-elevated, #fff); border: 1px solid var(--color-border, rgba(0,0,0,.08)); border-radius: 14px; padding: 16px; box-shadow: var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.04)); }
+    .as-panel h3 { margin: 0 0 12px; font-size: 15px; }
+    .as-calc-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; }
+    .as-calc-row label { color: var(--color-text-sec, #6e6e73); white-space: nowrap; }
+    .as-calc-row input { width: 110px; border: 1px solid #d1d5db; border-radius: 8px; padding: 5px 8px; font-size: 13px; text-align: right; }
+    .as-calc-out { border-top: 1px dashed #e5e7eb; margin-top: 10px; padding-top: 10px; }
+    .as-out-row { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
+    .as-out-row b { font-size: 16px; }
+    .as-out-row.good b { color: #16a34a; }
+    .as-out-row.bad b { color: #dc2626; }
+    .as-ai-body { font-size: 13px; line-height: 1.6; color: var(--color-text, #1d1d1f); white-space: pre-wrap; max-height: 360px; overflow-y: auto; }
+    .as-muted { color: #718096; font-size: 13px; }
+    .as-spin { display: inline-block; width: 13px; height: 13px; border: 2px solid #cbd5e1; border-top-color: var(--color-accent,#0071e3); border-radius: 50%; animation: as-rot .7s linear infinite; vertical-align: -2px; }
+    @keyframes as-rot { to { transform: rotate(360deg); } }
+    .image-viewer { display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.82); align-items: center; justify-content: center; cursor: zoom-out; }
+    .image-viewer.show { display: flex; }
+
+    /* ===== ABA 关键词面板(立项池关键词来源:真实 UK ABA 搜索词周报) ===== */
+    .aba-panel { display: none; background: rgba(255,255,255,0.92); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid rgba(0,0,0,0.08); padding: 14px 24px; }
+    .aba-panel.show { display: block; }
+    .aba-bar { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+    .aba-note { font-size: 12px; color: #b25c00; background: #fff7e6; border: 1px solid #ffe1ad; border-radius: 8px; padding: 5px 10px; align-self: center; max-width: 420px; line-height: 1.4; }
+    .aba-terms { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; max-height: 300px; overflow-y: auto; }
+    .aba-term { display: inline-flex; flex-direction: column; gap: 2px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 10px; padding: 6px 10px; cursor: pointer; font-size: 12.5px; line-height: 1.3; }
+    .aba-term:hover { background: #e8eefc; }
+    .aba-term.sel { background: var(--color-accent, #0071e3); color: #fff; border-color: var(--color-accent, #0071e3); }
+    .aba-term.sel .aba-term-meta { color: #dbeafe; }
+    .aba-term b { font-weight: 600; }
+    .aba-term-meta { font-size: 10.5px; color: #64748b; font-variant-numeric: tabular-nums; }
+    .aba-badge { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+    .aba-badge.hot { background: #e7f7ee; color: #137a3e; }
+    .aba-badge.warm { background: #fff7e6; color: #b25c00; }
+    .aba-badge.none { background: #f1f5f9; color: #94a3b8; }
+    .weekly-panel {
+      background: #fff; border: 1px solid rgba(0,0,0,.08); border-radius: 16px;
+      box-shadow: var(--shadow-sm, 0 1px 2px rgba(0,0,0,0.04)); margin-bottom: 14px; overflow: hidden;
+    }
+    .weekly-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 16px 20px; border-bottom: 1px solid #eef0f3; background: #fbfdff;
+    }
+    .weekly-head h3 { margin: 0 0 4px; font-size: 18px; color: #111827; }
+    .weekly-body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 16px; }
+    .weekly-summary { display: flex; gap: 8px; flex-wrap: wrap; }
+    .weekly-note {
+      border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8;
+      border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 1.5;
+    }
+    .weekly-keyword {
+      border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; background: #fff;
+    }
+    .weekly-kw-head {
+      display: flex; justify-content: space-between; gap: 12px; align-items: center;
+      padding: 10px 12px; background: #fafafb; border-bottom: 1px solid #eef0f3;
+    }
+    .weekly-kw-head b { font-size: 14px; color: #111827; }
+    .weekly-list-shell { border: 1px solid #e5e7eb; border-radius: 14px; overflow: hidden; background: #fff; }
+    .weekly-list-toolbar {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 12px 14px; border-bottom: 1px solid #eef0f3; background: #fbfdff;
+    }
+    .weekly-list-title { display: flex; flex-direction: column; gap: 2px; color: #475569; font-size: 13.5px; }
+    .weekly-list-title strong { color: #111827; font-size: 16px; }
+    .weekly-table-wrap { width: 100%; overflow-x: auto; }
+    .weeklyProductTable { width: 100%; min-width: 1180px; border-collapse: collapse; table-layout: fixed; }
+    .weeklyProductTable th {
+      text-align: left; padding: 10px 12px; background: #f8fafc; color: #475569;
+      font-size: 13px; font-weight: 600; border-bottom: 1px solid #e5e7eb;
+    }
+    .weeklyProductTable td {
+      padding: 12px; border-bottom: 1px solid #eef2f7; vertical-align: top;
+      font-size: 14px; line-height: 1.5; color: #1f2937;
+    }
+    .weeklyProductTable tr:hover td { background: #fbfdff; }
+    .weeklyProductTable tr:last-child td { border-bottom: 0; }
+    .weekly-thumb { width: 82px; height: 82px; object-fit: cover; border-radius: 10px; background: #f8fafc; border: 1px solid #eef2f7; cursor: zoom-in; }
+    .weekly-title-cell { display: flex; gap: 12px; min-width: 0; }
+    .weekly-title-main { min-width: 0; }
+    .weekly-title-text {
+      color: #111827; font-size: 14.5px; font-weight: 600; line-height: 1.45;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .weekly-subline { margin-top: 5px; color: #64748b; font-size: 13px; }
+    .weekly-reason-line { color: #334155; font-size: 13.5px; line-height: 1.5; }
+    .weekly-risk-ok { color: #137a3e; font-weight: 600; }
+    .weekly-risk-warn { color: #b25c00; font-weight: 600; }
+    .weekly-gate-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .weekly-gate-tags .as-pill { font-size: 12.5px; padding: 3px 8px; background: #eef7ff; color: #075985; }
+    .weekly-detail summary { cursor: pointer; color: #0b7bdc; font-size: 13.5px; margin-top: 6px; }
+    .weekly-detail-body { margin-top: 8px; color: #475569; font-size: 13.5px; display: flex; flex-direction: column; gap: 8px; }
+    .weekly-pagination {
+      display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+      padding: 12px 14px; border-top: 1px solid #eef0f3; background: #fff;
+    }
+    .weekly-pagination select, .weekly-pagination input {
+      height: 32px; border: 1px solid #d7dde8; border-radius: 8px; padding: 0 8px; background: #fff; color: #111827;
+    }
+    .weekly-pagination button { min-width: 34px; height: 32px; }
+    .weekly-company-fit { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; align-items: center; }
+    .weekly-ai-review { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; align-items: center; }
+    .weekly-company-reason { color: #475569; font-size: 13.5px; line-height: 1.55; flex-basis: 100%; }
+    .weekly-profit-line { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .weekly-profit-line .as-pill.warn { background: #fff7e6; color: #b25c00; }
+    .weekly-suppliers { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .weekly-supplier {
+      display: grid; grid-template-columns: 22px minmax(0,1fr) 74px; gap: 6px; align-items: center;
+      font-size: 13px; border-top: 1px dashed #eef0f3; padding-top: 7px;
+    }
+    .weekly-supplier-name { color: #334155; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .weekly-bundles { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+    .weekly-bundle {
+      border: 1px solid #bbf7d0; background: #f0fdf4; border-radius: 12px; padding: 10px;
+      font-size: 12.5px; line-height: 1.45;
+    }
+    .weekly-bundle strong { color: #137a3e; }
+    .weekly-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .weekly-empty-card {
+      border: 1px dashed #cbd5e1; background: #f8fafc; border-radius: 14px;
+      padding: 28px; text-align: center; color: #475569; line-height: 1.7;
+    }
+    .weekly-empty-card strong { display: block; color: #111827; font-size: 17px; margin-bottom: 6px; }
+    .weekly-empty-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+    .as-btn.tiny { padding: 6px 12px; font-size: 13px; box-shadow: none; }
+    @media (max-width: 680px) {
+      .weekly-body { padding: 14px 12px 16px; }
+      .weeklyProductTable { min-width: 980px; }
+      .weekly-thumb { width: 68px; height: 68px; }
+    }
+
+    /* ===== AI 选品池(卖家精灵 MCP 直连)主视图 ===== */
+    .as-modebar { display:flex; align-items:center; gap:10px; padding:14px 28px 0; max-width:min(97vw, 2300px); margin:0 auto; flex-wrap:wrap; }
+    .as-modebtn { padding:8px 18px; border-radius:999px; border:1px solid var(--color-border-strong); background:#fff; color:var(--color-text-sec); font-weight:600; font-size:14px; cursor:pointer; transition:all var(--duration-fast) var(--ease-out); }
+    .as-modebtn.active { background:var(--color-accent); color:#fff; border-color:var(--color-accent); box-shadow:0 2px 8px rgba(0,113,227,.25); }
+    .as-mode-hint { font-size:12.5px; color:var(--color-text-tertiary); }
+    #poolView { max-width:min(97vw, 2300px); margin:0 auto; padding:14px 28px 36px; }
+    .pool-toolbar { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; margin-bottom:14px; }
+    .pool-toolbar .as-field label { font-size:12px; }
+    .pool-toolbar select, .pool-toolbar input { border:1px solid #d1d5db; border-radius:10px; padding:8px 12px; font-size:14px; font-family:inherit; background:#fff; color:#111827; }
+    .pool-stats { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px; }
+    .pool-stat { background:var(--color-bg-elevated); border:1px solid var(--color-border); border-radius:var(--radius-md); padding:10px 18px; box-shadow:var(--shadow-sm); min-width:92px; }
+    .pool-stat .v { font-size:22px; font-weight:700; color:var(--color-text); font-variant-numeric:tabular-nums; line-height:1.1; }
+    .pool-stat .l { font-size:12px; color:var(--color-text-sec); margin-top:3px; }
+    .pool-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(258px,1fr)); gap:16px; }
+    /* 选品池按小类分组(2026-07-01):每个小类一个区块,区块内部各自成网格 */
+    .pool-cat-sec { margin-bottom:22px; }
+    .pool-cat-hd { font-size:13.5px; font-weight:700; color:#374151; margin:0 0 10px; padding:6px 11px; background:linear-gradient(90deg,#eef4ff,#f6f1ff); border:1px solid #e0e6f5; border-radius:8px; }
+    .pool-cat-hd span { font-weight:500; color:#6b7280; font-size:12px; }
+    .pool-cat-grid { display:flex; flex-direction:column; gap:10px; }
+    /* 选品池横向行式卡(2026-07-02):图 | 标题/类目/标签 | 指标列 | 售价/操作;重点指标着色 */
+    .prow { display:flex; align-items:center; gap:16px; background:var(--color-bg-elevated); border:1px solid var(--color-border); border-radius:var(--radius-lg); padding:10px 16px; box-shadow:var(--shadow-sm); transition:box-shadow var(--duration-base) var(--ease-out); }
+    .prow:hover { box-shadow:var(--shadow-lg); }
+    .prow.rej { opacity:.62; }
+    .prow .pr-img { width:88px; height:88px; flex:0 0 88px; background:#f5f5f7; border-radius:10px; display:flex; align-items:center; justify-content:center; cursor:zoom-in; overflow:hidden; }
+    .prow .pr-img img { width:100%; height:100%; object-fit:contain; }
+    .prow .pr-main { flex:1 1 300px; min-width:220px; display:flex; flex-direction:column; gap:6px; }
+    .prow .pr-title { font-size:13px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .prow .pr-title a { color:var(--color-text); text-decoration:none; font-weight:600; }
+    .prow .pr-title a:hover { color:var(--color-accent); }
+    .prow .pr-cat { font-size:11.5px; color:var(--color-text-sec); display:flex; align-items:center; gap:4px; overflow:hidden; }
+    .prow .pr-cat .big { color:var(--color-text-tertiary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex-shrink:1; }
+    .prow .pr-cat .sub { color:var(--color-text); font-weight:600; flex-shrink:0; max-width:60%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .prow .pr-chips { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+    .prow .pr-pill { padding:2px 9px; border-radius:999px; font-size:10.5px; font-weight:700; color:#fff; white-space:nowrap; }
+    .prow .pr-metrics { display:grid; grid-template-columns:repeat(6, minmax(76px, auto)); gap:4px 20px; flex:0 0 auto; }
+    .prow .pm { display:flex; flex-direction:column; gap:2px; }
+    .prow .pm i { font-style:normal; font-size:10px; color:var(--color-text-tertiary); letter-spacing:.2px; white-space:nowrap; }
+    .prow .pm b { font-size:13.5px; font-weight:700; color:var(--color-text); font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .prow .pm b small { font-weight:400; color:var(--color-text-tertiary); font-size:11px; }
+    .prow .pm b em { font-style:normal; font-size:11px; font-weight:700; margin-left:3px; }
+    .prow .pm b em.up { color:#0f8a3d; } .prow .pm b em.dn { color:#c0322b; }
+    .prow .pm b.money { color:#0f8a3d; }
+    .prow .pm b.rt.good { color:#0f8a3d; } .prow .pm b.rt.mid { color:#9a6b00; } .prow .pm b.rt.bad { color:#c0322b; }
+    .prow .pm b.hot { color:#d97706; }
+    .prow .pr-side { flex:0 0 150px; display:flex; flex-direction:column; align-items:flex-end; gap:5px; }
+    .prow .pr-price { font-size:20px; font-weight:800; color:var(--color-accent); font-variant-numeric:tabular-nums; }
+    .prow .priceinfo { font-size:11.5px; color:var(--color-success); font-weight:600; min-height:14px; text-align:right; }
+    .prow .pr-acts { display:flex; gap:6px; }
+    .prow .pr-acts a, .prow .pr-acts button { padding:5px 13px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; text-decoration:none; border:1px solid var(--color-border-strong); background:#fff; color:var(--color-text); }
+    .prow .pr-acts a { border-color:rgba(0,113,227,.4); color:var(--color-accent); }
+    .prow .pr-acts a:hover, .prow .pr-acts button:hover { background:#f5f5f7; }
+    @media (max-width: 1180px) { .prow { flex-wrap:wrap; } .prow .pr-metrics { order:3; } .prow .pr-side { flex:1 0 auto; flex-direction:row; align-items:center; justify-content:flex-end; gap:10px; } }
+    /* 组合产品表格行式(2026-07-02,对齐运营 Excel 排版):序号|画像|组合名/卖点|A组件|+|B组件|金额|lift */
+    .combo-grid.rows { display:flex; flex-direction:column; gap:10px; }
+    .crow { display:flex; align-items:center; gap:14px; background:var(--color-bg-elevated); border:1px solid var(--color-border); border-radius:var(--radius-lg); padding:10px 14px; box-shadow:var(--shadow-sm); transition:box-shadow var(--duration-base) var(--ease-out); }
+    .crow:hover { box-shadow:var(--shadow-lg); }
+    .crow .cr-idx { flex:0 0 30px; text-align:center; font-weight:700; color:var(--color-text-tertiary); font-size:12.5px; }
+    .crow .cr-persona { flex:0 0 116px; font-size:12.5px; color:var(--color-text); }
+    .crow .cr-persona b { font-weight:700; }
+    .crow .cr-persona .crel2 { display:block; margin-top:3px; font-size:10.5px; font-weight:700; }
+    .crow .cr-persona .crel2.strong { color:#0f8a3d; } .crow .cr-persona .crel2.mid { color:#9a6b00; } .crow .cr-persona .crel2.weak { color:#c0322b; }
+    .crow .cr-main { flex:1 1 220px; min-width:170px; display:flex; flex-direction:column; gap:3px; }
+    .crow .cr-name { font-size:13px; font-weight:700; color:var(--color-text); }
+    .crow .cr-title-en { font-size:11.5px; color:var(--color-text-sec); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .crow .cr-sell { font-size:11.5px; color:#7a5b00; background:#fff8e6; border-radius:6px; padding:2px 7px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .crow .cr-comp { flex:0 0 300px; display:flex; gap:10px; align-items:center; min-width:0; }
+    .crow .cr-comp .ci { width:96px; height:96px; flex:0 0 96px; background:#f5f5f7; border-radius:8px; display:flex; align-items:center; justify-content:center; overflow:hidden; cursor:zoom-in; }
+    .crow .cr-comp .ci img { width:100%; height:100%; object-fit:contain; }
+    .crow .cr-comp .ct { min-width:0; display:flex; flex-direction:column; gap:2px; }
+    .crow .cr-comp .ct .sku { font-size:11px; font-weight:700; color:var(--color-accent); font-family:ui-monospace,Menlo,Consolas,monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-decoration:none; }
+    .crow .cr-comp .ct .nm { font-size:11.5px; color:var(--color-text); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .crow .cr-comp .ct .cost { font-size:11px; color:#c0322b; font-weight:600; }
+    .crow .cr-plus { flex:0 0 14px; text-align:center; font-size:16px; font-weight:700; color:var(--color-text-tertiary); }
+    .crow .cr-money { flex:0 0 118px; text-align:right; display:flex; flex-direction:column; gap:2px; }
+    .crow .cr-money .cost { font-size:11.5px; color:var(--color-text-sec); }
+    .crow .cr-money .price { font-size:16px; font-weight:800; color:var(--color-accent); }
+    .crow .cr-lift { flex:0 0 74px; text-align:center; }
+    .crow .cr-lift b { display:block; font-size:16px; font-weight:800; color:#0f8a3d; }
+    .crow .cr-lift small { font-size:10px; color:var(--color-text-tertiary); }
+    @media (max-width: 1180px) { .crow { flex-wrap:wrap; } .crow .cr-comp { flex:1 1 40%; } }
+    .pcard { background:var(--color-bg-elevated); border:1px solid var(--color-border); border-radius:var(--radius-lg); overflow:hidden; box-shadow:var(--shadow-sm); display:flex; flex-direction:column; transition:box-shadow var(--duration-base) var(--ease-out), transform var(--duration-base) var(--ease-out); }
+    .pcard:hover { box-shadow:var(--shadow-lg); transform:translateY(-2px); }
+    .pcard .img { position:relative; aspect-ratio:1/1; background:#f5f5f7; display:flex; align-items:center; justify-content:center; cursor:zoom-in; }
+    .pcard .img img { width:100%; height:100%; object-fit:contain; }
+    .pcard .gradetag { position:absolute; top:8px; left:8px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; color:#fff; box-shadow:var(--shadow-sm); }
+    .pcard .gradetag + .gradetag { left:auto; right:8px; }
+    .pcard .body { padding:12px 13px 13px; display:flex; flex-direction:column; gap:9px; flex:1; }
+    .pcard .title { font-size:13px; line-height:1.4; color:var(--color-text); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:36px; }
+    .pcard .title a { color:inherit; text-decoration:none; }
+    .pcard .title a:hover { color:var(--color-accent); }
+    .pcard .priceRow { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+    .pcard .price { font-size:19px; font-weight:700; color:var(--color-text); font-variant-numeric:tabular-nums; }
+    .pcard .gm { font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px; background:#e1f5ee; color:#0f6e56; white-space:nowrap; }
+    .pcard .gm.mid { background:#fff4d6; color:#9a6b00; }
+    .pcard .gm.low { background:#fde8e8; color:#c0322b; }
+    /* 标签化数据栅格:每项 标签在上、值在下,2 列对齐,扫读清晰 */
+    .pcard .kv { display:grid; grid-template-columns:1fr 1fr; gap:7px 10px; padding:9px 11px; background:#fafafc; border:1px solid var(--color-border); border-radius:10px; }
+    .pcard .kvi { display:flex; flex-direction:column; gap:1px; min-width:0; }
+    .pcard .kvi i { font-style:normal; font-size:10px; color:var(--color-text-tertiary); letter-spacing:.2px; }
+    .pcard .kvi b { font-size:13px; font-weight:600; color:var(--color-text); font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .pcard .kvi b small { font-weight:400; color:var(--color-text-tertiary); font-size:11px; }
+    .pcard .kvi b em { font-style:normal; font-size:11px; font-weight:700; margin-left:2px; }
+    .pcard .kvi b em.up { color:#0f6e56; } .pcard .kvi b em.dn { color:#c0322b; }
+    .pcard .kvi b.muted { color:var(--color-text-tertiary); font-weight:500; }
+    .pcard .cat { font-size:11.5px; color:var(--color-text-sec); display:flex; align-items:center; gap:4px; overflow:hidden; }
+    .pcard .cat .big { color:var(--color-text-tertiary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex-shrink:1; }
+    .pcard .cat .sub { color:var(--color-text); font-weight:600; flex-shrink:0; max-width:60%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .pcard .chips { display:flex; flex-wrap:wrap; gap:5px; }
+    .pchip { font-size:11px; padding:2px 8px; border-radius:999px; background:var(--color-accent-soft); color:#0058b0; }
+    .pchip.kw { background:#fff3e0; color:#b25c00; }
+    .pchip.badge { background:#fff4d6; color:#9a6b00; }
+    .pchip.sku { background:#e1f5ee; color:#0f6e56; }
+    .pchip.meta { background:#f1f1f4; color:#555; }
+    .pcard .fitbadge { position:absolute; bottom:8px; left:8px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:700; color:#fff; box-shadow:var(--shadow-sm); }
+    .pcard .priceinfo { font-size:12px; color:var(--color-success); font-weight:600; min-height:15px; }
+    .pcard .foot { display:flex; gap:8px; margin-top:auto; padding-top:6px; }
+    .pcard .foot button, .pcard .foot a { flex:1; text-align:center; padding:7px 0; border-radius:9px; font-size:12.5px; font-weight:600; cursor:pointer; text-decoration:none; border:1px solid var(--color-border-strong); background:#fff; color:var(--color-text); }
+    .pcard .foot a.amz { border-color:rgba(0,113,227,.4); color:var(--color-accent); }
+    .pcard .foot button:hover, .pcard .foot a:hover { background:#f5f5f7; }
+    .pool-pager { display:flex; align-items:center; justify-content:center; gap:14px; margin-top:26px; }
+    .pool-pager button { padding:8px 18px; border-radius:999px; border:1px solid var(--color-border-strong); background:#fff; cursor:pointer; font-size:13.5px; }
+    .pool-pager button:disabled { opacity:.4; cursor:default; }
+    .pool-empty { text-align:center; color:var(--color-text-tertiary); padding:60px 0; font-size:14px; grid-column:1/-1; }
+    /* ===== 选品池数据源 / 硬过滤条件横条 ===== */
+    .pool-filterbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px 10px; padding:10px 14px; margin:0 0 14px; background:linear-gradient(90deg,#eef4ff,#f6f1ff); border:1px solid #e0e6f5; border-radius:12px; font-size:12.5px; }
+    .pool-filterbar .pf-lead { display:flex; align-items:center; gap:6px; font-weight:700; color:#3a3a8c; }
+    .pool-filterbar .pf-lead .dot { width:7px; height:7px; border-radius:50%; background:#5e5ce6; box-shadow:0 0 0 3px rgba(94,92,230,.18); }
+    .pool-filterbar .pf-sep { width:1px; height:14px; background:#cfd6ea; }
+    .pool-filterbar .pf-label { color:var(--color-text-tertiary); }
+    .pool-filterbar .pf-chip { display:inline-flex; align-items:center; gap:4px; padding:2px 9px; border-radius:999px; background:#fff; border:1px solid #dfe4f2; color:#3f4a66; font-weight:600; white-space:nowrap; }
+    .pool-filterbar .pf-chip b { color:#1a5fd0; font-weight:700; }
+    .pool-filterbar .pf-note { margin-left:auto; color:var(--color-text-tertiary); font-size:11.5px; }
+
+    /* ===== 组合产品(全场景 2 件装)视图 ===== */
+    #comboView { max-width:min(97vw, 2300px); margin:0 auto; padding:14px 28px 36px; }
+    .combo-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(340px,1fr)); gap:16px; }
+    .ccard { background:var(--color-bg-elevated); border:1px solid var(--color-border); border-radius:var(--radius-lg); box-shadow:var(--shadow-sm); overflow:hidden; display:flex; flex-direction:column; transition:box-shadow var(--duration-base) var(--ease-out); }
+    .ccard:hover { box-shadow:var(--shadow-lg); }
+    .ccard .chead { padding:11px 14px 10px; border-bottom:1px solid var(--color-border); }
+    .ccard .persona { font-size:12px; color:var(--color-purple); font-weight:600; }
+    .ccard .crel { display:inline-block; margin-left:6px; font-size:11px; font-weight:700; padding:1px 7px; border-radius:10px; vertical-align:middle; }
+    .ccard .crel.strong { background:#e7f6ec; color:#1a7f37; }
+    .ccard .crel.mid { background:#fff4e5; color:#b25e00; }
+    .ccard .crel.weak { background:#fdecec; color:#c0392b; }
+    .ccard .ctitle { font-size:13.5px; line-height:1.4; color:var(--color-text); margin-top:4px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .ccard .csub { font-size:11.5px; color:var(--color-text-tertiary); margin-top:3px; }
+    .ccard .comps { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--color-border); position:relative; }
+    .ccard .comp { background:var(--color-bg-elevated); padding:10px 11px 11px; }
+    .ccard .comp .cimg { aspect-ratio:1/1; background:#f5f5f7; border-radius:10px; overflow:hidden; display:flex; align-items:center; justify-content:center; cursor:zoom-in; }
+    .ccard .comp .cimg img { width:100%; height:100%; object-fit:contain; }
+    .ccard .comp .csku { font-size:11px; color:var(--color-accent); font-weight:600; margin-top:7px; }
+    .ccard .comp .cname { font-size:11.5px; color:var(--color-text-sec); line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .ccard .comp .ccost { font-size:11px; color:var(--color-text-tertiary); margin-top:3px; }
+    .ccard .cplus { position:absolute; top:38%; left:50%; transform:translateX(-50%); width:24px; height:24px; border-radius:50%; background:var(--color-accent); color:#fff; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; z-index:2; box-shadow:var(--shadow-sm); }
+    .ccard .cfoot { display:flex; justify-content:space-between; align-items:baseline; padding:11px 14px; border-top:1px solid var(--color-border); }
+    .ccard .cfoot .cost { font-size:12.5px; color:var(--color-text-sec); }
+    .ccard .cfoot .price { font-size:18px; font-weight:700; color:var(--color-text); }
+    .ccard .cfoot .price small { font-size:11px; font-weight:500; color:var(--color-text-tertiary); }
+
+    /* ===== 选品认领(2026-07-03) ===== */
+    .crow .cr-claim { flex:0 0 92px; display:flex; flex-direction:column; align-items:center; gap:4px; }
+    .prow .pr-claim { margin-top:8px; display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+    .claim-btn { border:1px solid var(--color-accent); background:var(--color-accent); color:#fff; border-radius:8px; padding:4px 12px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; transition:filter var(--duration-base) var(--ease-out); }
+    .claim-btn:hover { filter:brightness(1.08); }
+    .claim-btn.ghost { background:transparent; color:var(--color-text-tertiary); border-color:var(--color-border); }
+    .claim-btn.ghost:hover { border-color:var(--color-accent); color:var(--color-accent); }
+    /* 弃用(淘汰)按钮 —— 危险色描边,与认领区分 */
+    .discard-btn { border:1px solid #e4b7b7; background:transparent; color:#b23b3b; border-radius:8px; padding:4px 10px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; transition:all var(--duration-base) var(--ease-out); }
+    .discard-btn:hover { background:#fbeaea; border-color:#d46a6a; }
+    .discard-overview-btn { margin-left:8px; border:1px solid #e4b7b7; background:#fbeaea; color:#b23b3b; border-radius:8px; padding:5px 12px; font-size:12.5px; font-weight:600; cursor:pointer; }
+    .discard-overview-btn:hover { background:#f6dcdc; }
+    /* 右上角固定启动器(2026-07-08)*/
+    #ovLauncher { position:fixed; top:14px; right:20px; z-index:8500; display:flex; gap:8px; }
+    #ovLauncher .claim-overview-btn, #ovLauncher .discard-overview-btn { margin-left:0; box-shadow:0 2px 8px rgba(0,0,0,.14); }
+    /* 总览浮层:右上角悬浮卡,不再内联挤占列表 */
+    .ov-float { position:fixed; top:56px; right:20px; z-index:8400; width:min(96vw,1000px); max-height:82vh; overflow:auto;
+      margin:0 !important; background:var(--color-bg-elevated); border:1px solid var(--color-border);
+      border-radius:14px; box-shadow:0 18px 60px rgba(0,0,0,.28); }
+    .ov-float .claim-overview-hd { position:sticky; top:0; background:var(--color-bg-elevated); z-index:1; padding-top:14px; }
+    .ov-hd-note { font-weight:500; font-size:11.5px; color:var(--color-text-tertiary); margin-left:auto; }
+    .ov-close { border:1px solid var(--color-border); background:var(--color-bg); color:var(--color-text-tertiary);
+      border-radius:8px; width:28px; height:28px; font-size:14px; cursor:pointer; margin-left:10px; }
+    .ov-close:hover { border-color:#d46a6a; color:#b23b3b; }
+    /* 渠道标注药丸 */
+    .ov-chan { display:inline-block; padding:2px 9px; border-radius:12px; font-size:11.5px; font-weight:600; white-space:nowrap;
+      background:#eef1f8; color:#4a5578; border:1px solid #dfe4f0; }
+    .ov-chan.pool { background:#e7f0ff; color:#1856b8; border-color:#cfe0ff; }
+    .ov-chan.online_online { background:#eafaf0; color:#1a7f4a; border-color:#cdeede; }
+    .ov-chan.online_local { background:#fff4e5; color:#b25e00; border-color:#ffe1bd; }
+    .ov-chan.weekly { background:#f3ecff; color:#5a34c7; border-color:#e2d5ff; }
+    /* 今日推荐 */
+    .daily-hd { max-width:min(97vw,2300px); margin:0 auto 12px; display:flex; align-items:center; gap:18px; flex-wrap:wrap; padding:0 4px; }
+    .daily-title { font-size:17px; font-weight:700; color:var(--color-text); }
+    .daily-title small { font-weight:500; font-size:12.5px; color:var(--color-text-tertiary); margin-left:8px; }
+    .daily-kinds { display:flex; gap:8px; }
+    .daily-kindbtn { border:1px solid var(--color-border-strong); background:#fff; color:var(--color-text-sec); border-radius:999px; padding:6px 16px; font-size:13px; font-weight:600; cursor:pointer; }
+    .daily-kindbtn.active { background:var(--color-accent); color:#fff; border-color:var(--color-accent); }
+    .daily-kindbtn span { opacity:.85; font-weight:700; margin-left:2px; }
+    .daily-gen-btn { margin-left:auto; border:1px solid #d7c7f5; background:#f3ecff; color:#5a34c7; border-radius:8px; padding:6px 14px; font-size:12.5px; font-weight:600; cursor:pointer; }
+    .daily-gen-btn:hover { background:#ece0ff; }
+    /* 今日推荐列表:纵向单列,一行一条(单品 .prow / 组合 .crow 都整行铺开,自带边框)*/
+    .daily-list { display:flex; flex-direction:column; gap:10px; max-width:min(97vw,2300px); margin:0 auto; }
+    /* 爆款信号卡(2026-07-09):渐变描边 + 玻璃卡 + 氛围光斑(浅色页上的"AI 产出高亮岛") */
+    .spike-card {
+      position:relative; max-width:min(97vw,2300px); margin:0 auto 12px;
+      border:1.5px solid transparent; border-radius:16px; overflow:hidden;
+      background:
+        linear-gradient(rgba(255,253,250,.92), rgba(255,253,250,.92)) padding-box,
+        linear-gradient(120deg, #ffb547, #ff5e8a 45%, #8b5cf6) border-box;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 8px 32px rgba(255,94,138,.10), 0 2px 8px rgba(139,92,246,.06);
+    }
+    /* 氛围光斑:两团弥散渐变,像深色 SaaS 官网那种 aurora,只是调淡适配浅色页 */
+    .spike-card::before, .spike-card::after {
+      content:""; position:absolute; border-radius:50%; pointer-events:none;
+      filter: blur(70px); opacity:.5; z-index:0;
+    }
+    .spike-card::before { width:380px; height:200px; top:-90px; left:-60px;
+      background: radial-gradient(circle, #ffd28a 0%, transparent 70%); }
+    .spike-card::after { width:420px; height:220px; bottom:-110px; right:-80px;
+      background: radial-gradient(circle, #d6c4ff 0%, transparent 70%); }
+    .spike-hd, .spike-body { position:relative; z-index:1; }
+    .spike-hd { display:flex; justify-content:space-between; align-items:center; padding:12px 18px; font-size:15px; font-weight:800; cursor:pointer; user-select:none; }
+    /* 渐变标题字:background-clip:text */
+    .spike-hd > span:first-child {
+      background: linear-gradient(90deg, #f97316, #ec4899 55%, #8b5cf6);
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent; color: transparent;
+    }
+    .spike-hd small { font-weight:500; font-size:12px; margin-left:8px;
+      -webkit-text-fill-color: initial; color:#a3785a;
+      background:none; }
+    .spike-hd #spikeArrow { color:#c084fc; }
+    .spike-body { padding:0 18px 16px; }
+    .spike-summary { font-size:13px; color:#7a5c3f; margin-bottom:12px; line-height:1.55; }
+    .spike-factors { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:12px; }
+    /* 因子卡:白玻璃 + 细边 + hover 浮起 + 鼠标跟随边框光波(spotlight border) */
+    .spike-factor {
+      position:relative; border:1px solid rgba(236,72,153,.14); border-radius:12px; padding:12px 14px; font-size:12.5px;
+      background: rgba(255,255,255,.72); backdrop-filter: blur(4px);
+      box-shadow: 0 1px 4px rgba(139,92,246,.05);
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .spike-factor:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(236,72,153,.12); }
+    /* 边框光波:一层只在边框环上显示的径向光(mask 抠出边框),圆心跟随鼠标(--mx/--my 由 JS 喂) */
+    .spike-factor::before {
+      content:""; position:absolute; inset:-1px; border-radius:inherit; padding:1.5px;
+      background: radial-gradient(220px circle at var(--mx,50%) var(--my,50%),
+                  rgba(249,115,22,.95), rgba(236,72,153,.75) 40%, transparent 65%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude;
+      opacity:0; transition:opacity .25s ease; pointer-events:none; z-index:2;
+    }
+    .spike-factor:hover::before { opacity:1; }
+    /* 卡面内部微光:同一坐标一团很淡的光晕,增强"光打在玻璃上"的质感 */
+    .spike-factor::after {
+      content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:0;
+      background: radial-gradient(260px circle at var(--mx,50%) var(--my,50%),
+                  rgba(255,181,71,.10), transparent 60%);
+      opacity:0; transition:opacity .25s ease;
+    }
+    .spike-factor:hover::after { opacity:1; }
+    .spike-factor > * { position:relative; z-index:1; }
+    .spike-factor b { font-size:13.5px;
+      background: linear-gradient(90deg, #ea580c, #db2777);
+      -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+    .spike-factor .sf-row { margin-top:6px; color:var(--color-text-sec); line-height:1.55; }
+    .spike-factor .sf-row .lbl { color:#b07aa0; font-weight:600; margin-right:4px; }
+    /* 主按钮(扩挖提前布局):渐变实心;次按钮(当季)保持 ghost */
+    .spike-expand-btn {
+      margin-top:10px; border:none; border-radius:9px; padding:6px 14px;
+      font-size:12px; font-weight:700; cursor:pointer; color:#fff;
+      background: linear-gradient(90deg, #f97316, #ec4899);
+      box-shadow: 0 2px 10px rgba(236,72,153,.28);
+      transition: filter .15s ease, transform .15s ease;
+    }
+    .spike-expand-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .spike-expand-btn[disabled] { opacity:.55; cursor:default; box-shadow:none; transform:none; }
+    .spike-tops { margin-top:12px; font-size:12px; color:#7a5c3f; line-height:1.8; }
+    .spike-tops .sp-item { display:inline-block; margin-right:14px; }
+    .spike-tops .sp-x {
+      background: linear-gradient(90deg, #ea580c, #db2777);
+      -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; font-weight:800; }
+    /* 弃用理由弹窗 */
+    .dz-mask { position:fixed; inset:0; background:rgba(0,0,0,.42); display:flex; align-items:center; justify-content:center; z-index:9000; }
+    .dz-modal { background:var(--color-bg-elevated); border-radius:14px; width:min(92vw,480px); padding:22px 24px; box-shadow:0 18px 60px rgba(0,0,0,.28); }
+    .dz-modal h3 { margin:0 0 6px; font-size:16px; color:var(--color-text); }
+    .dz-modal .dz-sub { color:var(--color-text-tertiary); font-size:12.5px; margin-bottom:14px; line-height:1.5; }
+    .dz-chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+    .dz-chip { border:1px solid var(--color-border); background:var(--color-bg); color:var(--color-text); border-radius:16px; padding:5px 13px; font-size:12.5px; cursor:pointer; transition:all var(--duration-base) var(--ease-out); }
+    .dz-chip:hover { border-color:#d46a6a; }
+    .dz-chip.on { background:#b23b3b; border-color:#b23b3b; color:#fff; }
+    .dz-note { width:100%; box-sizing:border-box; border:1px solid var(--color-border); border-radius:8px; padding:8px 10px; font-size:13px; resize:vertical; min-height:52px; font-family:inherit; }
+    .dz-acts { display:flex; justify-content:flex-end; gap:10px; margin-top:16px; }
+    .dz-btn { border-radius:8px; padding:7px 18px; font-size:13px; font-weight:600; cursor:pointer; border:1px solid var(--color-border); background:var(--color-bg); color:var(--color-text); }
+    .dz-btn.danger { background:#b23b3b; border-color:#b23b3b; color:#fff; }
+    .dz-btn.danger:hover { filter:brightness(1.08); }
+    .dz-btn.danger:disabled { opacity:.5; cursor:not-allowed; filter:none; }
+    .claim-badge { display:inline-block; font-size:11px; font-weight:700; padding:2px 8px; border-radius:10px; white-space:nowrap; }
+    .claim-badge.mine { background:#e7f6ec; color:#1a7f37; }
+    .claim-badge.other { background:#fff4e5; color:#b25e00; }
+    .crow.claimed-mine { border-color:#8fd6a6; background:linear-gradient(90deg,#f2fbf5,var(--color-bg-elevated) 40%); }
+    .crow.claimed-other, .prow.claimed-other { opacity:.72; }
+    .prow.claimed-mine { border-color:#8fd6a6; }
+    .claim-overview-btn { margin-left:12px; border:1px solid #d7c7f5; background:#f3ecff; color:#5a34c7; border-radius:8px; padding:5px 12px; font-size:12.5px; font-weight:600; cursor:pointer; }
+    .claim-overview-btn:hover { background:#ece0ff; }
+    .claim-overview { max-width:min(97vw,2300px); margin:0 auto 8px; padding:12px 28px 18px; }
+    .claim-overview-hd { font-weight:700; color:var(--color-text); margin-bottom:10px; display:flex; align-items:center; gap:10px; }
+    .claim-overview-hd small { font-weight:500; color:var(--color-text-tertiary); }
+    .claim-table { width:100%; border-collapse:collapse; font-size:12.5px; background:var(--color-bg-elevated); border:1px solid var(--color-border); border-radius:10px; overflow:hidden; }
+    .claim-table th, .claim-table td { text-align:left; padding:8px 12px; border-bottom:1px solid var(--color-border); vertical-align:middle; }
+    .claim-table th { background:#f6f7fb; color:var(--color-text-tertiary); font-weight:600; }
+    .claim-table tr:last-child td { border-bottom:0; }
+    .claim-table .ct-title { color:var(--color-text); font-weight:600; max-width:520px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .claim-table .ct-sub { color:var(--color-text-tertiary); font-size:11.5px; margin-top:2px; }
+    .claim-table .ct-at { color:var(--color-text-tertiary); white-space:nowrap; }
+    /* 总览富化组件卡(2026-07-08):图 + 标题 + ASIN/SKU + 价格·月销 */
+    .ov-comps { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .ov-comp { display:flex; align-items:center; gap:8px; min-width:0; max-width:360px; }
+    .ov-img { width:46px; height:46px; border-radius:8px; object-fit:contain; background:#fff; border:1px solid var(--color-border); cursor:zoom-in; flex:0 0 46px; }
+    .ov-img.noimg { display:flex; align-items:center; justify-content:center; font-size:10px; color:var(--color-text-tertiary); cursor:default; }
+    .ov-comp-info { min-width:0; }
+    .ov-title { font-size:12px; color:var(--color-text); font-weight:600; max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ov-meta { font-size:11.5px; color:var(--color-text-tertiary); margin-top:2px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .ov-id { color:var(--color-accent); text-decoration:none; font-weight:600; }
+    .ov-id:hover { text-decoration:underline; }
+    .ov-id.local { color:#7a5af8; }
+    .ov-plus { color:var(--color-text-tertiary); font-weight:700; }
+    .as-toast-box { position:fixed; right:20px; bottom:20px; z-index:9999; display:flex; flex-direction:column; gap:8px; }
+    .as-toast { background:#2b2b3a; color:#fff; padding:9px 16px; border-radius:8px; font-size:13px; box-shadow:var(--shadow-lg); animation:asToastIn .2s ease-out; max-width:340px; }
+    .as-toast.ok { background:#1a7f37; }
+    .as-toast.err { background:#c0392b; }
+    @keyframes asToastIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div style="display:flex; align-items:center; gap:18px;">
+      <a class="brand brand-home-link" href="/#/welcome" aria-label="返回门户首页" title="返回门户首页"><span class="brand-mark" aria-label="迈为科技"></span><div><strong>运营工作台</strong></div></a>
+      <div class="role-switch">
+        <a href="/listing-app/products.html">产品列表</a>
+        <a href="/listing-app/index.html">Listing 创建</a>
+        <a href="/listing-app/ai-selection.html" class="active">AI选品</a>
+        <a href="/listing-app/store-listings.html">在线Listing</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="as-modebar">
+    <button class="as-modebtn active" data-mode="daily" onclick="switchMode('daily')">⭐ 今日推荐</button>
+    <button class="as-modebtn" data-mode="combo" onclick="switchMode('combo')">🧩 组合产品</button>
+    <button class="as-modebtn" data-mode="pool" onclick="switchMode('pool')">🎯 AI 选品池</button>
+    <button class="as-modebtn" data-mode="tools" onclick="switchMode('tools')">🛠 实时工具 / ABA</button>
+    <span class="as-mode-hint">今日推荐 = 每天从池子滚动出的一批单品+组合,近30天不重样;组合产品 = 全场景 2 件装;选品池 = 卖家精灵 MCP 候选;实时工具 = 手动扫描 / ABA。运营点「认领」占坑、点「弃用」淘汰,其他运营看不到,避免撞车。</span>
+  </div>
+
+  <!-- 右上角固定启动器(2026-07-08):任何 tab 都常驻,点开=全量总览(不分来源渠道)-->
+  <div id="ovLauncher">
+    <button id="claimOverviewBtn" class="claim-overview-btn" onclick="toggleClaimOverview()">📋 认领总览</button>
+    <button id="discardOverviewBtn" class="discard-overview-btn" onclick="toggleDiscardOverview()">🗑 弃用总览</button>
+  </div>
+
+  <section id="dailyView" hidden>
+    <div class="daily-hd">
+      <div class="daily-title">⭐ 今日推荐 <small id="dailyMeta">加载中…</small></div>
+      <div class="daily-kinds">
+        <button class="daily-kindbtn active" data-kind="single" onclick="dailySwitchKind('single')">单品 <span id="dailyCntSingle">0</span></button>
+        <button class="daily-kindbtn" data-kind="combo" onclick="dailySwitchKind('combo')">组合 <span id="dailyCntCombo">0</span></button>
+      </div>
+      <button id="dailyGenBtn" class="daily-gen-btn" style="display:none" onclick="dailyGenerate()">🔄 重新生成今日</button>
+    </div>
+    <!-- 爆款信号(2026-07-09):自有销量突刺 → MiniMax 因子推演 → 一键扩挖入池 -->
+    <div id="spikeCard" class="spike-card" hidden>
+      <div class="spike-hd" onclick="spikeToggle()">
+        <span>🔥 爆款信号 <small id="spikeMeta"></small></span>
+        <span id="spikeArrow">▾</span>
+      </div>
+      <div id="spikeBody" class="spike-body"></div>
+    </div>
+    <div id="dailyGrid" class="daily-list"><div class="pool-empty">加载中…</div></div>
+    <div id="dailyPager" class="pool-pager"></div>
+  </section>
+
+  <section id="claimOverview" class="claim-overview ov-float" hidden>
+    <div class="claim-overview-hd">📋 选品认领总览 <small id="claimOverviewHdText">(我认领的品)</small>
+      <span class="ov-hd-note">汇总所有 tab(今日推荐/组合/选品池/ABA)的认领,按渠道标注</span>
+      <button class="claim-btn ghost" onclick="loadClaimOverview()">刷新</button>
+      <button class="ov-close" onclick="toggleClaimOverview()" title="关闭">✕</button>
+    </div>
+    <div id="claimOverviewBody"><div class="pool-empty">加载中…</div></div>
+  </section>
+
+  <section id="discardOverview" class="claim-overview ov-float" hidden>
+    <div class="claim-overview-hd">🗑 选品弃用总览 <small id="discardOverviewHdText">(我弃用的品 · 可恢复)</small>
+      <span class="ov-hd-note">汇总所有 tab 的弃用,按渠道标注 · 可恢复</span>
+      <button class="claim-btn ghost" onclick="loadDiscardOverview()">刷新</button>
+      <button class="ov-close" onclick="toggleDiscardOverview()" title="关闭">✕</button>
+    </div>
+    <div id="discardOverviewBody"><div class="pool-empty">加载中…</div></div>
+  </section>
+
+  <section id="poolView">
+    <div class="pool-toolbar">
+      <div class="as-field"><label>站点</label>
+        <select id="poolMarket" onchange="loadPool(1)">
+          <option value="UK">英国 UK</option><option value="US">美国 US</option><option value="DE">德国 DE</option>
+        </select></div>
+      <div class="as-field"><label>状态</label>
+        <select id="poolStatus" onchange="loadPool(1)">
+          <option value="candidate">候选</option><option value="all">全部</option>
+          <option value="rejected">已剔除</option><option value="priced">已核价</option>
+        </select></div>
+      <div class="as-field"><label>分级</label>
+        <select id="poolGrade" onchange="loadPool(1)">
+          <option value="">全部分级</option><option value="priority">优先</option>
+          <option value="testable">可测</option><option value="caution">谨慎</option>
+        </select></div>
+      <div class="as-field"><label>核价</label>
+        <select id="poolPriced" onchange="loadPool(1)">
+          <option value="">不限</option><option value="priced">已核价</option><option value="unpriced">未核价</option>
+        </select></div>
+      <div class="as-field"><label>货盘匹配</label>
+        <select id="poolMinFit" onchange="loadPool(1)">
+          <option value="">不限</option><option value="40">≥40 相关</option><option value="60">≥60 高匹配</option>
+        </select></div>
+      <div class="as-field"><label>排序</label>
+        <select id="poolSort" onchange="loadPool(1)">
+          <option value="fit">货盘匹配高→低</option><option value="units">月销高→低</option><option value="revenue">月销售额</option>
+          <option value="price">售价</option><option value="rating">评分</option><option value="newest">最新入池</option>
+        </select></div>
+      <div class="as-field"><label>搜索</label>
+        <input id="poolSearch" placeholder="标题 / ASIN / 方向词" onkeyup="if(event.key==='Enter')loadPool(1)"></div>
+      <button class="as-btn" onclick="loadPool(1)">查询</button>
+    </div>
+    <div class="pool-filterbar" id="poolFilterBar"></div>
+    <div class="pool-stats" id="poolStats"></div>
+    <div class="pool-grid" id="poolGrid"><div class="pool-empty">加载中…</div></div>
+    <div class="pool-pager" id="poolPager"></div>
+  </section>
+
+  <section id="comboView" hidden>
+    <div class="pool-toolbar">
+      <div class="as-field"><label>来源</label>
+        <select id="comboSource" onchange="loadCombo(1)">
+          <option value="online_online">线上 + 线上</option>
+          <option value="local_local">本地 + 本地</option>
+          <option value="online_local">本地 + 线上</option>
+        </select></div>
+      <div class="as-field" id="comboPersonaWrap"><label>场景 / 人物画像</label>
+        <select id="comboPersona" onchange="loadCombo(1)"><option value="">全部场景</option></select></div>
+      <div class="as-field"><label>排序</label>
+        <select id="comboSort" onchange="loadCombo(1)">
+          <option value="lift">Lift 提升分</option>
+          <option value="cost">货值(低→高)</option>
+          <option value="price">建议售价(高→低)</option>
+          <option value="seq">默认序号</option>
+        </select></div>
+      <div class="as-field"><label>搜索</label>
+        <input id="comboSearch" placeholder="英文标题 / SKU / 组合名" onkeyup="if(event.key==='Enter')loadCombo(1)"></div>
+      <button class="as-btn" onclick="loadCombo(1)">查询</button>
+      <span class="as-mode-hint">三种组合模式:线上+线上从AI选品池配对;本地+本地读运营组合清单;本地+线上=货盘命中的本地品×池内互补搭子(同场景不同品类)。Lift 仅供排序参考。</span>
+    </div>
+    <div class="pool-stats" id="comboStats"></div>
+    <div class="combo-grid" id="comboGrid"><div class="pool-empty">加载中…</div></div>
+    <div class="pool-pager" id="comboPager"></div>
+  </section>
+
+  <div id="toolsView" hidden>
+  <div class="as-toolbar">
+    <div class="as-field">
+      <label>关键词方向(多个,逗号/换行分隔;也可贴 ASIN)</label>
+      <textarea id="kwInput" class="kw" placeholder="pet seat belt&#10;packing cubes&#10;sleep mask" autocomplete="off"></textarea>
+    </div>
+    <div class="as-field">
+      <label>站点</label>
+      <select id="countrySel">
+        <option value="GB">英国 UK</option>
+        <option value="US">美国 US</option>
+        <option value="DE">德国 DE</option>
+        <option value="FR">法国 FR</option>
+        <option value="IT">意大利 IT</option>
+        <option value="ES">西班牙 ES</option>
+        <option value="CA">加拿大 CA</option>
+        <option value="AU">澳洲 AU</option>
+      </select>
+    </div>
+    <button class="as-btn" id="scanBtn" onclick="poolScan()">扫描立项池</button>
+    <div class="as-field">
+      <label>AI 关键词方向(品类种子词)</label>
+      <input id="seedInput" placeholder="如 宠物 / 厨房收纳" autocomplete="off">
+    </div>
+    <button class="as-btn ghost" id="suggestBtn" onclick="doSuggest()">✨ AI 推荐方向</button>
+    <button class="as-btn ghost" id="abaBtn" onclick="toggleAba()">📊 ABA 关键词(UK)</button>
+    <button class="as-btn ghost" id="weeklyBtn" onclick="loadWeeklySourcing()">上周ABA选品池</button>
+    <button class="as-btn ghost" id="enrichBtn" onclick="enrichDirections()">🔎 用 ABA 校验方向</button>
+  </div>
+
+  <div class="aba-panel" id="abaPanel">
+    <div class="aba-bar">
+      <div class="as-field">
+        <label>类目 / 种子词(英文,留空=按搜索频次浏览热门词)</label>
+        <input id="abaQ" placeholder="如 dog / garden / kitchen storage" autocomplete="off">
+      </div>
+      <div class="as-field">
+        <label>周(data_end_time)</label>
+        <select id="abaWeek"></select>
+      </div>
+      <label style="font-size:12px;color:#6e6e73;display:flex;align-items:center;gap:5px;padding-bottom:9px;">
+        <input type="checkbox" id="abaConv"> 仅看有转化
+      </label>
+      <button class="as-btn" id="abaSearchBtn" onclick="abaSearch()">搜索</button>
+      <button class="as-btn ghost" onclick="abaAddSelected()">加入选中到方向 →</button>
+      <span class="aba-note">ABA 仅英国站(UK)真实搜索词周报;关键词层以此为准,竞品仍按上方「站点」抓。原始热门词含品牌/影视/导航噪声,建议用类目词搜或勾「仅看有转化」。</span>
+    </div>
+    <div class="aba-terms" id="abaTerms"><span class="as-muted">点「搜索」加载 ABA 搜索词(留空种子词=浏览热门)…</span></div>
+  </div>
+
+  <div class="stats-bar" id="statsBar" hidden>
+    <div class="stat-item"><span class="stat-value" id="stKw">0</span><span class="stat-label">本轮模选</span></div>
+    <div class="stat-item"><span class="stat-dot"></span><span class="stat-value" id="stProj">0</span><span class="stat-label">建议立项</span></div>
+    <div class="stat-item"><span class="stat-dot blue"></span><span class="stat-value" id="stTest">0</span><span class="stat-label">小批测试</span></div>
+    <div class="stat-item"><span class="stat-dot amber"></span><span class="stat-value" id="stWatch">0</span><span class="stat-label">谨慎观望</span></div>
+    <div class="stat-item"><span class="stat-dot red"></span><span class="stat-value" id="stReject">0</span><span class="stat-label">拒绝/红旗</span></div>
+    <div class="stat-item"><span class="stat-dot gray"></span><span class="stat-value" id="stComp">0</span><span class="stat-label">真实竞品</span></div>
+  </div>
+
+  <div class="as-wrap">
+    <div class="weekly-panel" id="weeklySourcingPanel" hidden>
+      <div class="weekly-head">
+        <div>
+          <h3>上周 ABA 选品池 <span class="as-muted">UK · 每周自动扫描结果</span></h3>
+          <div class="as-muted">展示已入库的关键词、Amazon 商品、1688 同款供应商和组合产品候选</div>
+        </div>
+        <button class="as-btn tiny ghost" onclick="loadWeeklySourcing()">刷新</button>
+      </div>
+      <div class="weekly-body" id="weeklySourcingBody">
+        <span class="as-muted">正在自动读取上周 ABA 选品池…</span>
+      </div>
+    </div>
+    <div class="as-kw-chips" id="kwChips"></div>
+
+    <div class="as-layout">
+      <div>
+        <div class="pool" id="pool">
+          <div class="as-empty">填关键词方向点「扫描立项池」,或用「AI 推荐方向」让 MiniMax 给选品方向</div>
+        </div>
+      </div>
+
+      <div class="as-side">
+        <div class="as-panel">
+          <h3>毛利计算器
+            <select id="cMarket" onchange="onMarketChange()" style="font-size:12px;padding:2px 6px;border-radius:8px;border:1px solid #d1d5db;margin-left:6px;font-family:inherit">
+              <option value="UK">英国 UK</option>
+              <option value="EU">欧洲 EU</option>
+              <option value="CA">加拿大 CA</option>
+              <option value="AU">澳洲 AU</option>
+            </select>
+          </h3>
+          <div id="calcEmpty" class="as-muted">展开方向 → 点某个竞品的「算毛利」带入数据</div>
+          <div id="calcBody" style="display:none;">
+            <div class="as-calc-row"><label>售价(<span class="cur-label">GBP</span>)</label><input id="cSell" type="number" step="0.01" oninput="calc()"></div>
+            <div class="as-calc-row"><label>1688成本(RMB)<span id="c1688stat" class="as-muted"></span></label><input id="cCost" type="number" step="0.01" oninput="calc()"></div>
+            <div class="as-calc-row"><label>重量(kg)</label><input id="cWeight" type="number" step="0.01" oninput="calc()"></div>
+            <div class="as-calc-row"><label>长宽高(cm)</label><span style="display:flex;gap:4px"><input id="cL" type="number" step="0.1" style="width:48px" oninput="calc()"><input id="cW" type="number" step="0.1" style="width:48px" oninput="calc()"><input id="cH" type="number" step="0.1" style="width:48px" oninput="calc()"></span></div>
+            <div class="as-calc-row"><label>FBA尾程(<span class="cur-label">GBP</span>,留空自动)</label><input id="cFba" type="number" step="0.01" oninput="calc()"></div>
+            <div class="as-calc-row"><label>汇率 <span class="cur-label">GBP</span>→RMB</label><input id="cRate" type="number" step="0.1" value="9" oninput="calc()"></div>
+            <div class="as-calc-row"><label>佣金 %</label><input id="cComm" type="number" step="1" value="15" oninput="calc()"></div>
+            <div class="as-calc-row"><label>税费 %</label><input id="cVat" type="number" step="1" value="17" oninput="calc()"></div>
+            <div class="as-calc-row"><label>采购物流(RMB)</label><input id="cLogi" type="number" step="0.5" value="1" oninput="calc()"></div>
+            <div class="as-calc-row"><label>打包费(RMB)</label><input id="cPack" type="number" step="0.5" value="2" oninput="calc()"></div>
+            <div class="as-calc-out">
+              <div class="as-out-row" id="outMargin"><span>毛利率</span><b>—</b></div>
+              <div class="as-out-row"><span>利润(RMB)</span><b id="outProfit">—</b></div>
+              <div class="as-out-row"><span>ROI</span><b id="outRoi">—</b></div>
+              <div class="as-muted" id="outDetail" style="margin-top:6px"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="as-panel">
+          <h3>AI 选品分析 <span class="as-muted">MiniMax · 五维评分</span></h3>
+          <div id="aiBody" class="as-ai-body as-muted">选中竞品点「AI分析」:五维评分 + 主要风险 + 后续建议(喂真实数据+毛利)</div>
+        </div>
+
+        <div class="as-panel">
+          <h3>评论差异化洞察 <span class="as-muted">MiniMax</span></h3>
+          <div id="reviewBody" class="as-ai-body as-muted">点竞品「评论洞察」从买家评论挖改进点/差异化切入(用 Amazon 展示评论,偏正面)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div><!-- /toolsView -->
+
+  <div class="toast" id="toast"></div>
+  <div class="image-viewer" id="imageViewer" onclick="closeViewer()">
+    <img id="viewerImg" src="" alt="" style="max-width:90vw;max-height:90vh;border-radius:8px;" onclick="event.stopPropagation()">
+  </div>
+
+  <script src="/listing-app/profit-calc.js"></script>
+  <script src="/listing-app/selection-score.js"></script>
+  <script>
+    // ---- API 封装(同源,从主站 cookie 取 JWT)----
+    function _getJwt() {
+      try {
+        const c = document.cookie.split('; ').find(x => x.startsWith('authorized-token='));
+        if (!c) return null;
+        const raw = decodeURIComponent(c.split('=').slice(1).join('='));
+        return JSON.parse(raw)?.accessToken || null;
+      } catch { return null; }
+    }
+    async function _apiFetch(path, init = {}) {
+      const headers = Object.assign({}, init.headers || {});
+      const tk = _getJwt();
+      if (tk) headers['Authorization'] = `Bearer ${tk}`;
+      const res = await fetch(`/api/listing${path}`, Object.assign({}, init, { headers }));
+      if (res.status === 401) { window.top.location.href = "/#/login"; throw new Error("未登录"); }
+      return res;
+    }
+    async function api(endpoint, options) {
+      const res = await _apiFetch(endpoint, options);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.error || `请求失败: HTTP ${res.status}`);
+      return data;
+    }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3000);
+    }
+    // ★★ 值要放进 inline 事件处理器的 JS 字符串时，**用这个**，不能用 esc()。
+    // esc() 只做 HTML 转义，而值要过两层：浏览器先把属性里的 HTML 实体解回去，
+    // 然后才把结果当 JS 编译 —— 一个撇号就把字符串断掉，SyntaxError，
+    // onclick 直接变 null，表现是**点了完全没反应、也不报错**。
+    // 2026-08-25 在美工工作台真出过事（品名带 let's → 传不了图）。
+    // 完整经过和验证方式见 listing/public/artwork.html 里 escJs 的注释。
+    function escJs(v) {
+      if (v === null || v === undefined) return '';
+      return String(v)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/\r/g, '\\r')
+        .replace(/\n/g, '\\n')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+    function openViewer(url) {
+      if (!url) return;
+      const im = document.getElementById('viewerImg');
+      im.style.width = '';
+      // 小图(如 Excel 缩略图兜底)按原始尺寸展示只有指甲盖大 → 强制放大到可看的尺寸
+      const fit = () => { if (im.naturalWidth && im.naturalWidth < 480) im.style.width = Math.min(520, Math.round(window.innerWidth * 0.6)) + 'px'; };
+      im.onload = fit;
+      im.src = url;
+      if (im.complete && im.naturalWidth) fit();
+      document.getElementById('imageViewer').classList.add('show');
+    }
+    // 亚马逊图片高清化(2026-07-02):库里存的是 ._AC_US200_ 等 200px 缩略 URL,
+    // 去掉「最后两个点之间的尺寸修饰段」= 原图;px 传值则改用 _AC_SLxxx_ 中清晰度(省带宽)。
+    // 非亚马逊图床域名原样返回。
+    function amzHiRes(url, px) {
+      const u = String(url || '');
+      if (!/(images-amazon|media-amazon)\.com\/images\/I\//i.test(u)) return u;
+      const base = u.replace(/\._[^.]*_(\.[a-z]{3,4})$/i, '$1');
+      if (!px) return base;
+      return base.replace(/(\.[a-z]{3,4})$/i, `._AC_SL${px}_$1`);
+    }
+    function closeViewer() { document.getElementById('imageViewer').classList.remove('show'); }
+
+    const state = { country: 'GB', current: null };
+    let _pool = [];        // [{_id, keyword, reason, items, sc, expanded, error}]
+    let _byGid = {};       // gid -> competitor item
+    let _gidSeq = 0;
+    let _kwReasons = {};    // keyword -> 中文方向(来自 AI 推荐)
+
+    // ── 选品认领(2026-07-03):运营认领后对其他运营隐藏防撞车;admin 可总览谁认领了什么 ──
+    let _viewer = { isAdmin: false, uid: null, name: '' };   // 由列表响应的 d.viewer 注入
+    const _selItems = {};   // itemKey -> item 快照(认领时带标题/来源/组件明细给后端)
+    function applyViewer(d) { if (d && d.viewer) _viewer = d.viewer; syncClaimAdminUi(); }
+    function claimTitleOf(it) {
+      return it.combo_name_cn || it.title_en || it.title || it.comp_a_name || it.comp_b_sku || it.itemKey || '';
+    }
+    function registerSelItem(it) { if (it && it.itemKey) _selItems[it.itemKey] = it; }
+    // 认领/弃用时的商品快照(2026-07-08 补全:双图/价格/月销/契合,供总览兜底展示)
+    function claimDetailOf(it) {
+      return {
+        a: it.comp_a_name || it.comp_a_sku || it.asin || '', b: it.comp_b_name || it.comp_b_sku || '',
+        aSku: it.comp_a_sku || it.asin || '', bSku: it.comp_b_sku || it.compBAsin || '',
+        img: it.comp_a_image || it.image_url || '', imgB: it.comp_b_image || '',
+        lift: it.lift_score, fit: it.fit ?? it.profile_fit_score,
+        price: it.price, units: it.units ?? it.onlineUnits,
+      };
+    }
+    // 认领控件:未认领→「认领+弃用」;本人认领→「已认领·取消·弃用」;别人认领(仅admin可见)→「已被X认领·释放·弃用」
+    function claimControlHtml(it) {
+      const key = it.itemKey || '';
+      if (!key) return '';
+      const discardBtn = `<button class="discard-btn" title="弃用(淘汰,填理由,对所有人隐藏)" onclick="openDiscardModal('${escJs(key)}')">弃用</button>`;
+      if (it.claimStatus === 'claimed') {
+        if (it.claimedByMe) {
+          return `<span class="claim-badge mine">✔ 我已认领</span>`
+            + `<button class="claim-btn ghost" onclick="releaseItem('${escJs(key)}')">取消</button>`
+            + discardBtn;
+        }
+        // 只有 admin 会收到别人认领的项(非 admin 已被后端隐藏)
+        return `<span class="claim-badge other" title="认领时间 ${esc(it.claimedAt || '')}">已被 ${esc(it.claimedByName || '其他运营')} 认领</span>`
+          + (_viewer.isAdmin ? `<button class="claim-btn ghost" onclick="releaseItem('${escJs(key)}')">释放</button>` + discardBtn : '');
+      }
+      return `<button class="claim-btn" onclick="claimItem('${escJs(key)}')">认领</button>` + discardBtn;
+    }
+    async function claimItem(key) {
+      const it = _selItems[key] || {};
+      try {
+        await api('/sourcing/claims', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            itemKey: key, itemType: it.itemType || (key.startsWith('pool:') ? 'pool' : 'combo'),
+            source: it.source || (key.startsWith('pool:') ? 'pool' : ''), title: claimTitleOf(it),
+            detail: claimDetailOf(it),
+          }),
+        });
+        toast('已认领,已从其他运营的列表隐藏', 'ok');
+        reloadCurrentSelectionView();
+        if (_viewer.isAdmin && _claimPanelOpen) loadClaimOverview();
+      } catch (e) { toast(e.message || '认领失败', 'error'); reloadCurrentSelectionView(); }
+    }
+    async function releaseItem(key) {
+      try {
+        await api('/sourcing/claims', {
+          method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ itemKey: key }),
+        });
+        toast('已释放认领', 'ok');
+        reloadCurrentSelectionView();
+        if (_viewer.isAdmin && _claimPanelOpen) loadClaimOverview();
+      } catch (e) { toast(e.message || '释放失败', 'error'); }
+    }
+
+    // ── 弃用(淘汰,2026-07-07):填理由 → 全局隐藏、永久不进今日推荐 ──
+    const DISCARD_REASONS = ['审核类/带电', '侵权品牌', '太重/超尺寸', '利润太低',
+      '竞争太激烈', '图片/质量差', '季节已过', '已有类似在售'];
+    let _discardKey = null, _discardChosen = new Set();
+    function openDiscardModal(key) {
+      _discardKey = key; _discardChosen = new Set();
+      const it = _selItems[key] || {};
+      let mask = document.getElementById('dzMask');
+      if (mask) mask.remove();
+      mask = document.createElement('div');
+      mask.id = 'dzMask'; mask.className = 'dz-mask';
+      mask.onclick = (e) => { if (e.target === mask) closeDiscardModal(); };
+      mask.innerHTML = `<div class="dz-modal">
+        <h3>弃用这个品?</h3>
+        <div class="dz-sub">「${esc((claimTitleOf(it) || key).slice(0, 60))}」<br>弃用后对<b>所有运营</b>隐藏,并永久不再进入今日推荐轮换。请选理由(可多选)或自行补充。</div>
+        <div class="dz-chips" id="dzChips">${DISCARD_REASONS.map(r =>
+          `<span class="dz-chip" data-r="${esc(r)}" onclick="toggleDiscardChip(this)">${esc(r)}</span>`).join('')}</div>
+        <textarea class="dz-note" id="dzNote" placeholder="补充说明(选填)"></textarea>
+        <div class="dz-acts">
+          <button class="dz-btn" onclick="closeDiscardModal()">取消</button>
+          <button class="dz-btn danger" id="dzOk" onclick="submitDiscard()">确认弃用</button>
+        </div></div>`;
+      document.body.appendChild(mask);
+    }
+    function toggleDiscardChip(el) {
+      const r = el.dataset.r;
+      if (_discardChosen.has(r)) { _discardChosen.delete(r); el.classList.remove('on'); }
+      else { _discardChosen.add(r); el.classList.add('on'); }
+    }
+    function closeDiscardModal() {
+      const mask = document.getElementById('dzMask');
+      if (mask) mask.remove();
+      _discardKey = null; _discardChosen = new Set();
+    }
+    async function submitDiscard() {
+      const key = _discardKey; if (!key) return;
+      const note = (document.getElementById('dzNote')?.value || '').trim();
+      const reason = [[..._discardChosen].join('、'), note].filter(Boolean).join(' — ').slice(0, 250);
+      if (!reason) { toast('请至少选一个理由或填写说明', 'error'); return; }
+      const okBtn = document.getElementById('dzOk'); if (okBtn) okBtn.disabled = true;
+      const it = _selItems[key] || {};
+      try {
+        await api('/sourcing/discards', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            itemKey: key, itemType: it.itemType || (key.startsWith('pool:') ? 'pool' : 'combo'),
+            source: it.source || (key.startsWith('pool:') ? 'pool' : ''), title: claimTitleOf(it),
+            reason,
+            detail: claimDetailOf(it),
+          }),
+        });
+        closeDiscardModal();
+        toast('已弃用,已从所有列表淘汰', 'ok');
+        reloadCurrentSelectionView();
+        if (_viewer.isAdmin && _discardPanelOpen) loadDiscardOverview();
+      } catch (e) {
+        if (okBtn) okBtn.disabled = false;
+        toast(e.message || '弃用失败', 'error');
+      }
+    }
+    async function restoreItem(key) {
+      try {
+        await api('/sourcing/discards', {
+          method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ itemKey: key }),
+        });
+        toast('已恢复,重新进入候选', 'ok');
+        reloadCurrentSelectionView();
+        if (_viewer.isAdmin && _discardPanelOpen) loadDiscardOverview();
+      } catch (e) { toast(e.message || '恢复失败', 'error'); }
+    }
+    function reloadCurrentSelectionView() {
+      const active = document.querySelector('.as-modebtn.active');
+      const mode = active ? active.dataset.mode : 'pool';
+      if (mode === 'daily') loadDaily(true);   // 强制重拉:认领/弃用的从今日快照消失
+      else if (mode === 'combo') loadCombo(_comboPage);
+      else if (mode === 'pool') loadPool(_poolPage);
+      else if (mode === 'tools') { try { annotateWeeklyClaims(); } catch (e) {} }
+    }
+    function toast(msg, kind) {
+      let box = document.getElementById('asToastBox');
+      if (!box) { box = document.createElement('div'); box.id = 'asToastBox'; box.className = 'as-toast-box'; document.body.appendChild(box); }
+      const el = document.createElement('div');
+      el.className = 'as-toast ' + (kind === 'error' ? 'err' : (kind === 'ok' ? 'ok' : ''));
+      el.textContent = msg; box.appendChild(el);
+      setTimeout(() => el.remove(), 3600);
+    }
+
+    // ── 认领总览(管理员):谁认领了哪个品 ──
+    let _claimPanelOpen = false;
+    function syncClaimAdminUi() {
+      // 2026-07-08:总览对所有人开放 —— admin 看全部运营,普通运营看「我的认领/弃用」
+      const btn = document.getElementById('claimOverviewBtn');
+      if (btn) { btn.style.display = ''; btn.textContent = _viewer.isAdmin ? '📋 认领总览' : '📋 我的认领'; }
+      const dbtn = document.getElementById('discardOverviewBtn');
+      if (dbtn) { dbtn.style.display = ''; dbtn.textContent = _viewer.isAdmin ? '🗑 弃用总览' : '🗑 我的弃用'; }
+      const chd = document.getElementById('claimOverviewHdText');
+      if (chd) chd.textContent = _viewer.isAdmin ? '(管理员 · 全部运营的认领)' : '(我认领的品)';
+      const dhd = document.getElementById('discardOverviewHdText');
+      if (dhd) dhd.textContent = _viewer.isAdmin ? '(管理员 · 全部运营的弃用 · 可恢复)' : '(我弃用的品 · 可恢复)';
+    }
+    function toggleClaimOverview() {
+      const panel = document.getElementById('claimOverview');
+      if (!panel) return;
+      // 互斥:打开认领总览时关掉弃用总览
+      const dpanel = document.getElementById('discardOverview');
+      if (dpanel) { dpanel.hidden = true; _discardPanelOpen = false; }
+      _claimPanelOpen = !_claimPanelOpen;
+      panel.hidden = !_claimPanelOpen;
+      if (_claimPanelOpen) loadClaimOverview();
+    }
+    const OV_SRC_LABEL = { online_online: '线上+线上', online_local: '本地+线上', local_local: '本地+本地', pool: '选品池', weekly: 'ABA' };
+    // 认领/弃用渠道药丸:标注这条是从哪个 tab 来的(选品池/组合各源/ABA)
+    function ovChannelPill(source) {
+      const s = String(source || '');
+      const label = OV_SRC_LABEL[s] || s || '未知';
+      return `<span class="ov-chan ${esc(s)}" title="从「${esc(label)}」认领/弃用">${esc(label)}</span>`;
+    }
+    // 总览「选品」单元:组件卡(图 + 标题 + ASIN/SKU 链接 + 价格·月销·评分),组合双卡 + 号相连
+    function overviewCompsHtml(r) {
+      const comps = r.comps || [];
+      const dt = r.detail || {};
+      if (!comps.length) {
+        const sub = [dt.a, dt.b].filter(Boolean).join(' + ');
+        return `<div class="ct-title" title="${esc(r.title || '')}">${esc(r.title || r.itemKey)}</div>${sub ? `<div class="ct-sub">${esc(sub)}</div>` : ''}`;
+      }
+      const cells = comps.map(c => {
+        const img = c.img
+          ? `<img class="ov-img" src="${esc(amzHiRes(c.img, 160))}" loading="lazy" onclick="openViewer('${escJs(amzHiRes(c.img, 0))}')" onerror="if(this.src!=='${escJs(c.img)}')this.src='${escJs(c.img)}'">`
+          : `<span class="ov-img noimg">无图</span>`;
+        const idHtml = c.isLocal
+          ? `<span class="ov-id local" title="本地 SKU">${esc(c.id)}</span>`
+          : (c.url ? `<a class="ov-id" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.id)}</a>` : `<span class="ov-id">${esc(c.id)}</span>`);
+        const metas = [
+          c.price != null ? (c.isLocal ? `采购¥${c.price}` : `£${c.price}`) : '',
+          c.units != null ? `月销${fmtSales(c.units)}` : '',
+          c.rating != null ? `⭐${c.rating}` : '',
+        ].filter(Boolean).join(' · ');
+        return `<div class="ov-comp">${img}<div class="ov-comp-info">
+            <div class="ov-title" title="${esc(c.title || '')}">${esc(c.title || '—')}</div>
+            <div class="ov-meta">${idHtml}${metas ? ` <span>${esc(metas)}</span>` : ''}</div>
+          </div></div>`;
+      });
+      const head = r.title && comps.length > 1 ? `<div class="ct-sub" style="margin:0 0 4px" title="${esc(r.title)}">${esc(r.title)}</div>` : '';
+      return head + `<div class="ov-comps">${cells.join('<span class="ov-plus">+</span>')}</div>`;
+    }
+    async function loadClaimOverview() {
+      const body = document.getElementById('claimOverviewBody');
+      if (!body) return;
+      body.innerHTML = '<div class="pool-empty">加载中…</div>';
+      try {
+        const d = await api('/sourcing/claims');
+        applyViewer(d);
+        const rows = d.claims || [];
+        if (!rows.length) { body.innerHTML = `<div class="pool-empty">${_viewer.isAdmin ? '暂无认领记录。' : '你还没有认领任何选品 —— 在列表里点「认领」占坑,别的运营就看不到该品。'}</div>`; return; }
+        body.innerHTML = `<table class="claim-table"><thead><tr>${_viewer.isAdmin ? '<th>运营</th>' : ''}<th>选品</th><th>认领渠道</th><th>lift</th><th>认领时间</th><th></th></tr></thead><tbody>${rows.map(r => `<tr>
+            ${_viewer.isAdmin ? `<td><b>${esc(r.byName || '—')}</b></td>` : ''}
+            <td>${overviewCompsHtml(r)}</td>
+            <td>${ovChannelPill(r.source)}</td>
+            <td>${r.lift != null ? Number(r.lift).toLocaleString() : '—'}</td>
+            <td class="ct-at">${esc(r.at || '')}</td>
+            <td><button class="claim-btn ghost" onclick="releaseItem('${escJs(r.itemKey)}')">释放</button></td>
+          </tr>`).join('')}</tbody></table>`;
+      } catch (e) { body.innerHTML = `<div class="pool-empty">读取失败:${esc(e.message)}</div>`; }
+    }
+
+    // ── 弃用总览(管理员):谁弃用了哪个品 + 理由 + 恢复 ──
+    let _discardPanelOpen = false;
+    function toggleDiscardOverview() {
+      const panel = document.getElementById('discardOverview');
+      if (!panel) return;
+      // 互斥:打开弃用总览时关掉认领总览
+      const cpanel = document.getElementById('claimOverview');
+      if (cpanel) { cpanel.hidden = true; _claimPanelOpen = false; }
+      _discardPanelOpen = !_discardPanelOpen;
+      panel.hidden = !_discardPanelOpen;
+      if (_discardPanelOpen) loadDiscardOverview();
+    }
+    async function loadDiscardOverview() {
+      const body = document.getElementById('discardOverviewBody');
+      if (!body) return;
+      body.innerHTML = '<div class="pool-empty">加载中…</div>';
+      try {
+        const d = await api('/sourcing/discards');
+        applyViewer(d);
+        const rows = d.discards || [];
+        if (!rows.length) { body.innerHTML = `<div class="pool-empty">${_viewer.isAdmin ? '暂无弃用记录。' : '你还没有弃用任何选品。'}</div>`; return; }
+        body.innerHTML = `<table class="claim-table"><thead><tr>${_viewer.isAdmin ? '<th>运营</th>' : ''}<th>选品</th><th>理由</th><th>弃用渠道</th><th>弃用时间</th><th></th></tr></thead><tbody>${rows.map(r => `<tr>
+            ${_viewer.isAdmin ? `<td><b>${esc(r.byName || '—')}</b></td>` : ''}
+            <td>${overviewCompsHtml(r)}</td>
+            <td style="color:#b23b3b;max-width:280px">${esc(r.reason || '—')}</td>
+            <td>${ovChannelPill(r.source)}</td>
+            <td class="ct-at">${esc(r.at || '')}</td>
+            <td><button class="claim-btn ghost" onclick="restoreItem('${escJs(r.itemKey)}')">恢复</button></td>
+          </tr>`).join('')}</tbody></table>`;
+      } catch (e) { body.innerHTML = `<div class="pool-empty">读取失败:${esc(e.message)}</div>`; }
+    }
+
+    const CUR_SYM = { GB: '£', US: '$', DE: '€', FR: '€', IT: '€', ES: '€', CA: 'C$', AU: 'A$' };
+    function curSym() { return CUR_SYM[state.country] || ''; }
+    function country() { return document.getElementById('countrySel').value || 'GB'; }
+    function fmtSales(n) { if (!n) return '0'; return n >= 1000 ? (n / 1000).toFixed(1) + 'K' : String(Math.round(n)); }
+    function fmtMoney(n) { return n == null ? '—' : curSym() + (Math.round(n * 100) / 100); }
+
+    function wNum(v) { const n = Number(v); return Number.isFinite(n) ? n : null; }
+    function wPct(v) { const n = wNum(v); return n == null ? '—' : n.toFixed(1) + '%'; }
+    function wRmb(v) { const n = wNum(v); return n == null ? '—' : '¥' + n.toFixed(2); }
+    function wGbp(v) { const n = wNum(v); return n == null ? '—' : '£' + n.toFixed(2); }
+    function wDate(v) { return v ? String(v).slice(0, 10) : '—'; }
+    function encArg(v) { return encodeURIComponent(String(v ?? '')); }
+
+    async function loadWeeklySourcing(options = {}) {
+      const panel = document.getElementById('weeklySourcingPanel');
+      const body = document.getElementById('weeklySourcingBody');
+      const btn = document.getElementById('weeklyBtn');
+      panel.hidden = false;
+      body.innerHTML = '<span class="as-muted"><span class="as-spin"></span> 读取已入库的上周 ABA 选品池…</span>';
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="as-spin"></span> 读取中'; }
+      try {
+        const list = await api('/sourcing/weekly-runs?country=GB&limit=6');
+        const runs = list.runs || [];
+        if (!runs.length) {
+          body.innerHTML = '<span class="as-muted">暂无每周 AI 选品批次。管理员可在后台任务或手动接口触发后再查看。</span>';
+          return;
+        }
+        let firstDetail = null;
+        let renderDetail = null;
+        const firstRun = runs[0] || {};
+        const preferredRun = runs.find(run => Number(run.visible_product_count ?? run.visibleProductCount ?? 0) > 0);
+        const orderedRuns = preferredRun
+          ? [preferredRun, ...runs.filter(run => String(run.id || '') !== String(preferredRun.id || ''))]
+          : runs;
+        for (const run of orderedRuns) {
+          const detail = await api('/sourcing/weekly-runs/' + run.id);
+          const candidate = detail.run || {};
+          if (!firstDetail && String(run.id || '') === String(firstRun.id || '')) firstDetail = candidate;
+          if (weeklyProductCount(candidate) > 0) {
+            renderDetail = candidate;
+            break;
+          }
+        }
+        if (!firstDetail && firstRun.id) {
+          const latest = await api('/sourcing/weekly-runs/' + firstRun.id);
+          firstDetail = latest.run || {};
+        }
+        if (renderDetail && firstDetail && String(renderDetail.id || '') !== String(firstDetail.id || '')) {
+          renderDetail._fallbackFromRun = firstDetail.id || '';
+        }
+        renderWeeklySourcing(renderDetail || firstDetail || {});
+      } catch (e) {
+        body.innerHTML = '<span class="as-muted">读取失败:' + esc(e.message) + '</span>';
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '上周ABA选品池'; }
+      }
+    }
+
+    function renderWeeklySourcing(run) {
+      const body = document.getElementById('weeklySourcingBody');
+      const keywords = run.keywords || [];
+      const bundles = run.bundles || [];
+      const productCount = weeklyProductCount(run);
+      const supplierCount = keywords.reduce((n, k) =>
+        n + (k.products || []).reduce((m, p) => m + ((p.suppliers || []).length), 0), 0);
+      const summary = `<div class="weekly-summary">
+        <span class="as-pill">批次 #${esc(run.id || '')}</span>
+        <span class="as-pill">ABA 周 ${wDate(run.aba_week_start)} ~ ${wDate(run.aba_week_end)}</span>
+        <span class="as-pill">关键词 ${keywords.length}</span>
+        <span class="as-pill">Amazon 商品 ${productCount}</span>
+        <span class="as-pill">1688 供应商 ${supplierCount}</span>
+        <span class="as-pill best">组合产品 ${bundles.length}</span>
+      </div>`;
+      const fallbackNote = run._fallbackFromRun
+        ? `<div class="weekly-note">最新批次 #${esc(run._fallbackFromRun)} 过滤后没有可展示商品，已自动切到最近一个有商品的批次 #${esc(run.id || '')}。</div>`
+        : '';
+      const bundleHtml = renderWeeklyBundles(bundles);
+      const productRows = [];
+      keywords.forEach(k => (k.products || []).forEach(p => productRows.push({ keyword: k, product: p })));
+      window._weeklyRows = productRows;
+      window._weeklyCards = productRows;
+      window._weeklyPage = 1;
+      window._weeklyPageSize = window._weeklyPageSize || 50;
+      const productHtml = productRows.length
+        ? renderWeeklyProductList()
+        : renderWeeklyEmptyState(run);
+      body.innerHTML = summary + fallbackNote + bundleHtml + productHtml;
+      annotateWeeklyClaims();
+    }
+
+    function weeklyProductCount(run) {
+      return ((run && run.keywords) || []).reduce((n, k) => n + (((k && k.products) || []).length), 0);
+    }
+
+    function renderWeeklyEmptyState(run) {
+      const id = run && run.id ? `批次 #${esc(run.id)}` : '当前批次';
+      return `<div class="weekly-empty-card">
+        <strong>${id} 暂时没有可展示商品</strong>
+        <div>系统已过滤品牌/名牌、液体、带电、电池、USB/LED、捏捏乐/侵权玩具、书影音、清洁剂，以及未命中公司货盘画像的商品。</div>
+        <div>可以换一批关键词手动扫，或让管理员重新跑一次每周 ABA 选品池。</div>
+        <div class="weekly-empty-actions">
+          <button class="as-btn tiny" onclick="poolScan()">扫描上方关键词</button>
+          <button class="as-btn tiny ghost" onclick="loadWeeklySourcing()">重新读取周池</button>
+        </div>
+      </div>`;
+    }
+
+    function renderWeeklyProductList() {
+      const rows = window._weeklyRows || [];
+      const total = rows.length;
+      const pageSize = Math.max(10, Number(window._weeklyPageSize || 50));
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      const page = Math.min(Math.max(1, Number(window._weeklyPage || 1)), totalPages);
+      window._weeklyPage = page;
+      const start = (page - 1) * pageSize;
+      const slice = rows.slice(start, start + pageSize);
+      return `<div id="weeklyProductListHost" class="weekly-list-shell">
+        <div class="weekly-list-toolbar">
+          <div class="weekly-list-title">
+            <strong>英国站候选产品</strong>
+            <span>按公司货盘画像、风险过滤、1688成本和毛利率筛完后展示。长分析已收起，先看能不能做。</span>
+          </div>
+          <div class="weekly-actions">
+            <button class="as-btn tiny ghost" onclick="weeklySetPage(${page - 1})" ${page <= 1 ? 'disabled' : ''}>上一页</button>
+            <button class="as-btn tiny ghost" onclick="weeklySetPage(${page + 1})" ${page >= totalPages ? 'disabled' : ''}>下一页</button>
+          </div>
+        </div>
+        <div class="weekly-table-wrap">
+          <table class="weeklyProductTable">
+            <thead>
+              <tr>
+                <th style="width:34%">商品</th>
+                <th style="width:12%">关键词</th>
+                <th style="width:15%">1688成本 / 长宽高</th>
+                <th style="width:15%">公司匹配</th>
+                <th style="width:14%">推荐理由</th>
+                <th style="width:10%">风险判断</th>
+                <th style="width:10%">操作</th>
+              </tr>
+            </thead>
+            <tbody>${slice.map((item, idx) => renderWeeklyProductRow(item.product, item.keyword, start + idx)).join('')}</tbody>
+          </table>
+        </div>
+        <div class="weekly-pagination">
+          <span class="as-muted">共 ${total} 个候选 · 第 ${page} / ${totalPages} 页</span>
+          <select onchange="weeklySetPageSize(this.value)">
+            ${[20, 50, 100].map(n => `<option value="${n}" ${n === pageSize ? 'selected' : ''}>${n}条/页</option>`).join('')}
+          </select>
+          <button class="as-btn tiny ghost" onclick="weeklySetPage(1)" ${page <= 1 ? 'disabled' : ''}>首页</button>
+          <button class="as-btn tiny ghost" onclick="weeklySetPage(${page - 1})" ${page <= 1 ? 'disabled' : ''}>上一页</button>
+          <input value="${page}" inputmode="numeric" aria-label="页码" style="width:54px" onkeydown="if(event.key==='Enter') weeklySetPage(this.value)">
+          <button class="as-btn tiny ghost" onclick="weeklySetPage(${page + 1})" ${page >= totalPages ? 'disabled' : ''}>下一页</button>
+          <button class="as-btn tiny ghost" onclick="weeklySetPage(${totalPages})" ${page >= totalPages ? 'disabled' : ''}>末页</button>
+        </div>
+      </div>`;
+    }
+
+    function weeklySetPage(page) {
+      window._weeklyPage = Number(page) || 1;
+      weeklyRefreshProductList();
+    }
+
+    function weeklySetPageSize(size) {
+      window._weeklyPageSize = Number(size) || 50;
+      window._weeklyPage = 1;
+      weeklyRefreshProductList();
+    }
+
+    function weeklyRefreshProductList() {
+      const host = document.getElementById('weeklyProductListHost');
+      if (host) host.outerHTML = renderWeeklyProductList();
+      annotateWeeklyClaims();
+    }
+
+    // ABA/weekly 行不走列表端点,靠批量 claim-status 补认领态:本人→取消,别人认领→
+    // 非 admin 隐藏该行、admin 显示「已被X认领」。
+    async function annotateWeeklyClaims() {
+      const cells = [...document.querySelectorAll('.weekly-claim-cell[data-claim-key]')];
+      if (!cells.length) return;
+      const keys = [...new Set(cells.map(c => c.dataset.claimKey))];
+      let status = {};
+      try {
+        const d = await api('/sourcing/claim-status?keys=' + encodeURIComponent(keys.join(',')));
+        applyViewer(d);
+        status = d.status || {};
+      } catch (e) { return; }
+      cells.forEach(cell => {
+        const key = cell.dataset.claimKey;
+        const st = status[key];
+        const it = _selItems[key] || { itemKey: key };
+        const row = cell.closest('tr[data-weekly-claim-row]');
+        // 已弃用:对所有人隐藏(含 admin,admin 走弃用总览查看/恢复)
+        if (st && st.discarded) { if (row) row.style.display = 'none'; return; }
+        if (st) {
+          it.claimStatus = 'claimed'; it.claimedByMe = !!st.byMe;
+          it.claimedByName = st.byName; it.claimedAt = st.at;
+        } else {
+          it.claimStatus = ''; it.claimedByMe = false;
+        }
+        if (st && !st.byMe && !_viewer.isAdmin) { if (row) row.style.display = 'none'; return; }
+        if (row) row.style.display = '';
+        cell.innerHTML = claimControlHtml(it);
+      });
+    }
+
+    function weeklyShortText(value, limit = 92) {
+      const text = String(value || '').replace(/\s+/g, ' ').trim();
+      if (!text) return '';
+      return text.length > limit ? text.slice(0, limit - 1) + '…' : text;
+    }
+
+    function renderWeeklyProductRow(p, keyword, weeklyIndex) {
+      const kw = keyword || {};
+      const kwText = kw.keyword || '';
+      const rank = kw.search_frequency_rank ?? kw.rank ?? '—';
+      const cs = kw.click_share != null ? (Number(kw.click_share) * 100).toFixed(1) + '%' : '—';
+      const cvs = kw.conversion_share != null ? (Number(kw.conversion_share) * 100).toFixed(1) + '%' : '—';
+      const img = p.image_url || '';
+      const title = p.title || p.asin || '-';
+      const profit = weeklyProfitInput(p);
+      const margin = profit && profit.result ? wPct(profit.result.grossMarginPct) : '—';
+      const marginCls = profit && profit.result && profit.result.grossMarginPct >= 20 ? 'best' : '';
+      const skus = weeklyCompanySkus(p, kw);
+      const score = weeklyCompanyScore(p, kw);
+      const reason = weeklyCompanyReason(p, kw);
+      const aiReason = p.ai_review_reason || p.aiReviewReason || '';
+      const decision = String(p.ai_review_decision || p.aiReviewDecision || '').toLowerCase();
+      const riskText = decision === 'hold'
+        ? '需人工看图'
+        : '低风险';
+      const riskCls = decision === 'hold' ? 'weekly-risk-warn' : 'weekly-risk-ok';
+      const supplierHtml = renderWeeklySuppliers(p.suppliers || []);
+      const gateTags = renderWeeklyQualificationTags(p);
+      const claimKey = (p.parent_asin || p.asin) ? ('pool:' + (p.parent_asin || p.asin)) : '';
+      if (claimKey) _selItems[claimKey] = {
+        itemKey: claimKey, itemType: 'pool', source: 'weekly',
+        title: title, asin: p.asin, image_url: img, comp_a_name: title,
+      };
+      return `<tr${claimKey ? ` data-weekly-claim-row="${esc(claimKey)}"` : ''}>
+        <td>
+          <div class="weekly-title-cell">
+            <img class="weekly-thumb" src="${esc(img)}" loading="lazy" onerror="this.style.visibility='hidden'" onclick="openViewer(decodeURIComponent('${encArg(img)}'))">
+            <div class="weekly-title-main">
+              <div class="weekly-title-text" title="${esc(title)}">${esc(title)}</div>
+              <div class="weekly-subline">
+                #${esc(p.rank_position ?? '—')} · ${esc(p.asin || '无ASIN')} · ${esc(p.price_text || wGbp(p.price))}
+              </div>
+              ${gateTags}
+              ${p.product_url ? `<div class="as-asin"><a href="${esc(p.product_url)}" target="_blank" rel="noopener">看 Amazon</a></div>` : ''}
+            </div>
+          </div>
+        </td>
+        <td>
+          <strong>${esc(weeklyShortText(kwText, 36) || '未命名关键词')}</strong>
+          <div class="weekly-subline">ABA #${esc(rank)} · 点击 ${cs} · 转化 ${cvs}</div>
+        </td>
+        <td>
+          ${renderWeeklyProfitLine(profit)}
+        </td>
+        <td>
+          <div class="weekly-company-fit" style="margin-top:0">
+            ${score != null ? `<span class="as-pill best">公司匹配 ${Math.round(score)}</span>` : ''}
+            ${skus.length ? `<span class="as-pill">参考内部SKU ${esc(skus.slice(0, 3).join(' / '))}</span>` : ''}
+          </div>
+        </td>
+        <td>
+          <div class="weekly-reason-line">${esc(weeklyShortText(reason || '命中公司历史类目和同类货盘', 90))}</div>
+          <details class="weekly-detail">
+            <summary>查看详情</summary>
+            <div class="weekly-detail-body">
+              ${reason ? `<div><b>推荐理由</b>: ${esc(reason)}</div>` : ''}
+              ${aiReason ? `<div><b>MiniMax复核</b>: ${esc(aiReason)}</div>` : ''}
+              ${supplierHtml}
+            </div>
+          </details>
+        </td>
+        <td>
+          <span class="${riskCls}">${esc(riskText)}</span>
+          <div class="weekly-subline">入库前已按价格、月销、FBA/待确认、上架时间/待确认、标题、类目和父ASIN过滤</div>
+        </td>
+        <td>
+          <div class="weekly-actions">
+            <button class="as-btn tiny ghost" onclick="weeklyUseCalculator(${weeklyIndex})">算毛利</button>
+            <button class="as-btn tiny ghost" onclick="weeklyExpandKeyword('${encArg(kwText)}')">拓词</button>
+            <button class="as-btn tiny" onclick="weeklyScanKeyword('${encArg(kwText)}')">扫描</button>
+            ${claimKey ? `<span class="weekly-claim-cell" data-claim-key="${esc(claimKey)}"><button class="claim-btn" onclick="claimItem('${escJs(claimKey)}')">认领</button></span>` : ''}
+          </div>
+        </td>
+      </tr>`;
+    }
+
+    function weeklyJson(value) {
+      if (!value) return null;
+      if (typeof value === 'object') return value;
+      try { return JSON.parse(value); } catch (_) { return null; }
+    }
+
+    function weeklyJsonList(value) {
+      if (!value) return [];
+      if (Array.isArray(value)) return value.filter(Boolean).map(String);
+      const parsed = weeklyJson(value);
+      return Array.isArray(parsed) ? parsed.filter(Boolean).map(String) : [];
+    }
+
+    function weeklyCompanySkus(row, fallback) {
+      const skus = weeklyJsonList(row && (
+        row.matched_internal_skus ||
+        row.matchedInternalSkus ||
+        row.matched_internal_skus_json ||
+        row.matchedInternalSkusJson
+      ));
+      if (skus.length) return skus;
+      return fallback ? weeklyCompanySkus(fallback) : [];
+    }
+
+    function weeklyCompanyScore(row, fallback) {
+      const score = wNum(row && (
+        row.profile_fit_score ??
+        row.profileFitScore ??
+        row.company_match_score ??
+        row.companyMatchScore
+      ));
+      if (score != null) return score;
+      return fallback ? weeklyCompanyScore(fallback) : null;
+    }
+
+    function weeklyCompanyReason(row, fallback) {
+      const reason = row && (
+        row.profile_fit_reason ||
+        row.profileFitReason ||
+        row.company_fit_reason ||
+        row.companyFitReason
+      );
+      if (reason) return String(reason);
+      return fallback ? weeklyCompanyReason(fallback) : '';
+    }
+
+    function weeklyQualificationTags(row) {
+      const direct = weeklyJsonList(row && (
+        row.qualification_tags ||
+        row.qualificationTags ||
+        row.qualification_tags_json ||
+        row.qualificationTagsJson
+      ));
+      if (direct.length) return direct;
+      const tags = [];
+      const price = wNum(row && row.price);
+      const monthly = wNum(row && (row.monthly_sales ?? row.monthlySales));
+      const age = wNum(row && (row.listing_age_days ?? row.listingAgeDays));
+      if (price != null) tags.push(`售价 ${wGbp(price)}`);
+      if (monthly != null) tags.push(`月销 ${Math.round(monthly)}+`);
+      if (row && (row.is_fba || row.isFba)) tags.push('FBA');
+      if (age != null) tags.push(`上架 ${Math.round(age)}天`);
+      tags.push('标题相关', '类目匹配');
+      return tags;
+    }
+
+    function renderWeeklyQualificationTags(row) {
+      const tags = weeklyQualificationTags(row).slice(0, 8);
+      if (!tags.length) return '';
+      return `<div class="weekly-gate-tags">${tags.map(t => `<span class="as-pill">${esc(t)}</span>`).join('')}</div>`;
+    }
+
+    function renderWeeklyCompanyFit(row, fallback) {
+      const skus = weeklyCompanySkus(row, fallback);
+      const score = weeklyCompanyScore(row, fallback);
+      const reason = weeklyCompanyReason(row, fallback);
+      if (!skus.length && (!score || score <= 0) && !reason) {
+        return '';
+      }
+      return `<div class="weekly-company-fit">
+        ${score != null ? `<span class="as-pill best">公司匹配 ${Math.round(score)}</span>` : ''}
+        ${skus.length ? `<span class="as-pill">参考内部SKU ${esc(skus.slice(0, 4).join(' / '))}</span>` : ''}
+        ${reason ? `<div class="weekly-company-reason">匹配原因: ${esc(reason)}</div>` : ''}
+      </div>`;
+    }
+
+    function renderWeeklyAiReview(row) {
+      const decision = String(row && (row.ai_review_decision || row.aiReviewDecision || '') || '').toLowerCase();
+      const score = wNum(row && (row.ai_review_score ?? row.aiReviewScore));
+      const reason = row && (row.ai_review_reason || row.aiReviewReason || '');
+      if (!decision && !reason) return '';
+      const labels = { recommend: 'AI推荐', hold: 'AI待复核', reject: 'AI拒绝' };
+      const cls = decision === 'recommend' ? 'best' : (decision === 'reject' ? 'danger' : 'warn');
+      return `<div class="weekly-ai-review">
+        <span class="as-pill ${cls}">MiniMax复核 ${labels[decision] || 'AI复核'}${score != null ? ' ' + Math.round(score) : ''}</span>
+        ${reason ? `<div class="weekly-company-reason">AI原因: ${esc(reason)}</div>` : ''}
+      </div>`;
+    }
+
+    function weeklyBestSupplier(p) {
+      const suppliers = (p && p.suppliers) || [];
+      if (!suppliers.length) return null;
+      return suppliers.slice().sort((a, b) => {
+        const av = wNum(a.avg_price_rmb || a.price_low_rmb) ?? Number.POSITIVE_INFINITY;
+        const bv = wNum(b.avg_price_rmb || b.price_low_rmb) ?? Number.POSITIVE_INFINITY;
+        return av - bv;
+      })[0];
+    }
+
+    function weeklyDims(supplier) {
+      const raw = supplier && (supplier.dimensions_cm || supplier.dimensionsCm || supplier.dimensions_json);
+      const d = weeklyJson(raw);
+      if (!d) return null;
+      const length = wNum(d.length ?? d.lengthCm);
+      const width = wNum(d.width ?? d.widthCm);
+      const height = wNum(d.height ?? d.heightCm);
+      if (length == null && width == null && height == null) return null;
+      return { length, width, height };
+    }
+
+    function weeklyFmtDims(dims) {
+      if (!dims) return '缺长宽高';
+      const vals = [dims.length, dims.width, dims.height].map(v => v == null ? '?' : Number(v).toFixed(1).replace(/\.0$/, ''));
+      return vals.join('×') + 'cm';
+    }
+
+    function weeklyWeight(supplier) {
+      return wNum(supplier && (supplier.weight_kg ?? supplier.weightKg));
+    }
+
+    function weeklyProfitInput(p) {
+      const supplier = weeklyBestSupplier(p);
+      const cost = wNum((supplier && (supplier.avg_price_rmb || supplier.price_low_rmb)) || p.best_supplier_price_rmb);
+      const dims = weeklyDims(supplier);
+      const weight = weeklyWeight(supplier);
+      const price = wNum(p && p.price);
+      let result = null;
+      if (window.ProfitCalc && cost != null && price != null) {
+        result = window.ProfitCalc.calculateProfit({
+          market: 'UK',
+          priceLocal: price,
+          purchaseCostRmb: cost,
+          lengthCm: dims && dims.length != null ? dims.length : 0,
+          widthCm: dims && dims.width != null ? dims.width : 0,
+          heightCm: dims && dims.height != null ? dims.height : 0,
+          weightKg: weight != null ? weight : 0,
+          fxRate: 9,
+          commissionRatePct: 15,
+          taxRatePct: 17,
+          purchaseLogisticsRmb: 1,
+          packingFeeRmb: 2,
+          firstLegRateRmbPerKg: 50,
+          firstLegFactor: 1.1,
+          fbaOverrideLocal: null
+        });
+      }
+      return { supplier, cost, dims, weight, result };
+    }
+
+    function renderWeeklyProfitLine(profit) {
+      if (!profit) return '';
+      const fba = profit.result ? `尾程 ${profit.result.currencySymbol}${profit.result.fbaFeeLocal.toFixed(2)}` : '尾程 —';
+      const chargeable = profit.result ? `计费重 ${profit.result.chargeableWeightKg.toFixed(2)}kg` : '计费重 —';
+      return `<div class="weekly-profit-line">
+        <span class="as-pill">1688成本 ${wRmb(profit.cost)}</span>
+        <span class="as-pill ${profit.dims ? '' : 'warn'}">长宽高 ${esc(weeklyFmtDims(profit.dims))}</span>
+        <span class="as-pill ${profit.weight != null ? '' : 'warn'}">重量 ${profit.weight != null ? profit.weight.toFixed(3) + 'kg' : '缺重量'}</span>
+        <span class="as-pill">${esc(fba)}</span>
+        <span class="as-pill">${esc(chargeable)}</span>
+      </div>`;
+    }
+
+    function weeklyUseCalculator(index) {
+      const item = (window._weeklyCards || [])[index];
+      if (!item) return;
+      const p = item.product || {};
+      const profit = weeklyProfitInput(p);
+      document.getElementById('calcEmpty').style.display = 'none';
+      document.getElementById('calcBody').style.display = 'block';
+      document.getElementById('cMarket').value = 'UK';
+      applyMarketDefaults('UK');
+      document.getElementById('cSell').value = p.price != null ? p.price : '';
+      document.getElementById('cCost').value = profit.cost != null ? profit.cost : '';
+      document.getElementById('cWeight').value = profit.weight != null ? profit.weight : '';
+      document.getElementById('cL').value = profit.dims && profit.dims.length != null ? profit.dims.length : '';
+      document.getElementById('cW').value = profit.dims && profit.dims.width != null ? profit.dims.width : '';
+      document.getElementById('cH').value = profit.dims && profit.dims.height != null ? profit.dims.height : '';
+      document.getElementById('cFba').value = '';
+      document.getElementById('c1688stat').textContent = profit.supplier
+        ? ` (周池已抓取: ${profit.supplier.supplier_name || profit.supplier.title || '1688供应商'})`
+        : ' (周池暂无供应商,请手填成本)';
+      state.current = { title: p.title, price: p.price, image: p.image_url, _kw: item.keyword && item.keyword.keyword };
+      calc();
+    }
+
+    function renderWeeklySuppliers(suppliers) {
+      if (!suppliers.length) return '<div class="as-muted" style="margin-top:8px">暂无 1688 同款供应商</div>';
+      return `<div class="weekly-suppliers">
+        ${suppliers.slice(0, 5).map(s => `<div class="weekly-supplier">
+          <span class="as-muted">#${esc(s.rank_position ?? '—')}</span>
+          <span class="weekly-supplier-name" title="${esc(s.title || '')}">${esc(s.supplier_name || s.title || '供应商未识别')}</span>
+          <span>${wRmb(s.avg_price_rmb || s.price_low_rmb)}</span>
+          ${s.detail_url ? `<span></span><a href="${esc(s.detail_url)}" target="_blank" rel="noopener">1688详情</a><span></span>` : ''}
+        </div>`).join('')}
+      </div>`;
+    }
+
+    function renderWeeklyBundles(bundles) {
+      if (!bundles.length) return '';
+      return `<div class="weekly-bundles">
+        ${bundles.slice(0, 12).map(b => `<div class="weekly-bundle">
+          <strong>组合产品</strong>
+          <div title="${esc(b.bundle_title || '')}">${esc(b.bundle_title || '-')}</div>
+          <div>组合售价 ${wGbp(b.price_total)} · 供应商成本 ${wRmb(b.supplier_cost_total)}</div>
+          <div class="as-muted">${esc(b.country_fit_reason || '')}</div>
+          <div class="as-muted">${esc(b.bundle_reason || '')}</div>
+          ${renderWeeklyCompanyFit(b)}
+        </div>`).join('')}
+      </div>`;
+    }
+
+    function weeklyExpandKeyword(encoded) {
+      const kw = decodeURIComponent(encoded || '');
+      document.getElementById('seedInput').value = kw;
+      doSuggest();
+    }
+
+    function weeklyScanKeyword(encoded) {
+      const kw = decodeURIComponent(encoded || '');
+      document.getElementById('kwInput').value = kw;
+      poolScan();
+    }
+
+    // ---- AI 关键词方向推荐:填入输入框 + chips ----
+    async function doSuggest() {
+      const seed = document.getElementById('seedInput').value.trim();
+      if (!seed) { showToast('请先填品类/种子词'); return; }
+      const btn = document.getElementById('suggestBtn');
+      btn.disabled = true; btn.innerHTML = '<span class="as-spin"></span> 生成中(约1分钟)';
+      try {
+        const data = await api('/sourcing/keyword-suggest', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ seed, country: country() })
+        });
+        const kws = data.keywords || [];
+        const chips = document.getElementById('kwChips');
+        if (!kws.length) { chips.innerHTML = '<span class="as-muted">AI 没给出方向,换个种子词试试</span>'; return; }
+        kws.forEach(k => { _kwReasons[k.keyword] = k.reason || ''; });
+        document.getElementById('kwInput').value = kws.map(k => k.keyword).join('\n');
+        chips.innerHTML = kws.map(k =>
+          `<span class="as-kw-chip" title="单独扫这个方向" onclick="useKeyword('${escJs(k.keyword).replace(/'/g, "\\'")}')"><b>${esc(k.keyword)}</b>${k.reason ? ' · ' + esc(k.reason) : ''}</span>`
+        ).join('');
+        showToast(`已填入 ${kws.length} 个方向,点「扫描立项池」`);
+      } catch (e) { showToast(e.message || 'AI 推荐失败'); }
+      finally { btn.disabled = false; btn.textContent = '✨ AI 推荐方向'; }
+    }
+    function useKeyword(kw) { document.getElementById('kwInput').value = kw; poolScan(); }
+
+    // ---- 扫描立项池:逐方向 RapidAPI 拉竞品 → 聚合打分 ----
+    async function poolScan() {
+      const raw = document.getElementById('kwInput').value.trim();
+      if (!raw) { showToast('请填关键词方向,或用「AI 推荐方向」'); return; }
+      let kws = raw.split(/[\n,，;；、]+/).map(s => s.trim()).filter(Boolean);
+      kws = [...new Set(kws)];
+      if (kws.length > 12) { showToast('最多扫 12 个方向,已取前 12'); kws = kws.slice(0, 12); }
+      state.country = country();
+      _pool = kws.map((kw, i) => ({ _id: i, keyword: kw, reason: _kwReasons[kw] || '', items: null, sc: null, expanded: false }));
+      _byGid = {}; _gidSeq = 0;
+      renderPool();
+      const btn = document.getElementById('scanBtn');
+      btn.disabled = true; btn.innerHTML = '<span class="as-spin"></span> 扫描中';
+      const SS = window.SelectionScore;
+      for (let i = 0; i < _pool.length; i++) {
+        try {
+          const data = await api(`/sourcing/competitor-search?query=${encodeURIComponent(_pool[i].keyword)}&country=${state.country}`);
+          const items = data.items || [];
+          items.forEach(it => { it._gid = ++_gidSeq; it._kw = _pool[i].keyword; _byGid[it._gid] = it; it._sc = SS ? SS.scoreCompetitor(it) : null; });
+          items.sort((a, b) => ((b._sc ? b._sc.score : 0) - (a._sc ? a._sc.score : 0)));
+          _pool[i].items = items;
+          _pool[i].sc = SS ? SS.scoreKeyword(_pool[i].keyword, items) : null;
+        } catch (e) {
+          _pool[i].items = []; _pool[i].error = e.message;
+          _pool[i].sc = SS ? SS.scoreKeyword(_pool[i].keyword, []) : null;
+        }
+        renderPool();
+      }
+      btn.disabled = false; btn.textContent = '扫描立项池';
+    }
+
+    function renderPool() {
+      const host = document.getElementById('pool');
+      const done = _pool.filter(e => e.sc);
+      const verdictIs = lbl => done.filter(e => e.sc.verdict.label === lbl).length;
+      document.getElementById('statsBar').hidden = false;
+      document.getElementById('stKw').textContent = _pool.length;
+      document.getElementById('stProj').textContent = verdictIs('建议立项');
+      document.getElementById('stTest').textContent = verdictIs('小批测试');
+      document.getElementById('stWatch').textContent = verdictIs('谨慎观望');
+      document.getElementById('stReject').textContent = done.filter(e => e.sc.verdict.cls === 'veto' || e.sc.verdict.label === '拒绝').length;
+      document.getElementById('stComp').textContent = _pool.reduce((a, e) => a + (e.items ? e.items.length : 0), 0);
+      if (!_pool.length) { host.innerHTML = '<div class="as-empty">填关键词方向点「扫描立项池」</div>'; return; }
+      const anyPending = _pool.some(e => !e.sc);
+      const ordered = anyPending ? _pool.slice() : _pool.slice().sort((a, b) => (b.sc.score - a.sc.score));
+      host.innerHTML = ordered.map(poolRowHtml).join('');
+    }
+
+    function poolRowHtml(e) {
+      if (!e.sc) {
+        return `<div class="pool-row"><div class="pool-head" style="cursor:default">
+          <div class="grade-badge low"><span class="as-spin"></span></div>
+          <div class="pool-dir"><b>${esc(e.keyword)}</b>${e.reason ? ` <span class="as-muted">· ${esc(e.reason)}</span>` : ''}<div class="pool-sum">扫描中…</div></div>
+          <div></div><div></div></div></div>`;
+      }
+      const sc = e.sc, s = sc.summary, v = sc.verdict;
+      const riskTxt = sc.risk.flags.length ? ` · <span style="color:#c62828">⚠ ${esc(sc.risk.flags.join('/'))}</span>` : '';
+      const sumLine = s.count
+        ? `竞品 ${s.count} · 月销合计 ~${fmtSales(s.totalSales)} · 均价 ${fmtMoney(s.avgPrice)} · 评论中位 ${s.medReviews == null ? '—' : Math.round(s.medReviews)} · BestSeller ${s.bestSellerPct}% · 价格带 ${fmtMoney(s.priceLo)}–${fmtMoney(s.priceHi)}${riskTxt}`
+        : (e.error ? `查询失败:${esc(e.error)}` : '无竞品(换个词)');
+      const dimsTitle = sc.dims ? `需求 ${sc.dims.demand} · 竞争 ${sc.dims.competition} · 价格 ${sc.dims.price}(满分100;竞争分越高=对手越少)` : '';
+      const canExpand = e.items && e.items.length;
+      return `<div class="pool-row">
+        <div class="pool-head" ${canExpand ? `onclick="toggleExpand(${e._id})"` : 'style="cursor:default"'}>
+          <div class="grade-badge ${v.cls}" title="${dimsTitle}">${sc.score}</div>
+          <div class="pool-dir">
+            <b>${esc(e.keyword)}</b>${e.reason ? ` <span class="as-muted">· ${esc(e.reason)}</span>` : ''}
+            <span class="pool-verdict ${v.cls}" style="margin-left:6px">${esc(v.label)}</span>
+            <div class="pool-sum">${sumLine}</div>
+          </div>
+          <div><span class="as-pill">${esc(state.country)}</span></div>
+          <div class="pool-chevron">${canExpand ? `展开竞品 ${e.expanded ? '▴' : '▾'}` : ''}</div>
+        </div>
+        <div class="pool-body" ${e.expanded ? '' : 'hidden'}>${e.expanded ? competitorCardsHtml(e) : ''}</div>
+      </div>`;
+    }
+
+    function toggleExpand(id) {
+      const e = _pool.find(x => x._id === id);
+      if (!e) return;
+      e.expanded = !e.expanded;
+      renderPool();
+    }
+
+    function competitorCardsHtml(e) {
+      if (!e.items || !e.items.length) return '<div class="as-muted" style="padding:8px">无竞品</div>';
+      return e.items.map(competitorCardHtml).join('');
+    }
+    function competitorCardHtml(p) {
+      const bsr = (p.bestSellersRank || [])[0];
+      const priceTxt = p.priceText || (p.price != null ? p.price : '—');
+      const sc = p._sc;
+      const scoreHtml = sc ? `<div class="as-score ${sc.grade.cls}" title="需求 ${sc.dims.demand} · 竞争 ${sc.dims.competition} · 价格 ${sc.dims.price}">${sc.score}<small>${esc(sc.grade.label)}</small></div>` : '';
+      const riskHtml = (sc && sc.risk.flags.length) ? `<div class="as-risk">⚠ ${esc(sc.risk.flags.join('/'))}</div>` : '';
+      return `<div class="as-card">
+        <img class="as-card-img" src="${esc(p.image || '')}" loading="lazy" onerror="this.style.visibility='hidden'" onclick="openViewer('${escJs(p.image || '')}')">
+        <div>
+          <div class="as-card-title" title="${esc(p.title)}">${esc(p.title || '-')}</div>
+          <div class="as-price">${esc(priceTxt)}</div>
+          <div class="as-card-meta">
+            ${p.rating ? `<span class="as-pill">★ ${esc(p.rating)}${p.numRatings ? ' (' + esc(p.numRatings) + ')' : ''}</span>` : ''}
+            ${p.salesVolume ? `<span class="as-pill">${esc(p.salesVolume)}</span>` : ''}
+            ${p.isBestSeller ? '<span class="as-pill best">Best Seller</span>' : ''}
+            ${bsr ? `<span class="as-pill bsr">#${esc(bsr.rank)} ${esc(bsr.category)}</span>` : ''}
+          </div>
+          <div class="as-asin">${esc(p.asin || '')}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener">看 Amazon</a>` : ''}</div>
+        </div>
+        <div class="as-card-actions">
+          ${scoreHtml}${riskHtml}
+          <button class="as-btn" onclick="calcProfit(${p._gid})">算毛利</button>
+          <button class="as-btn ghost" onclick="aiAnalyze(${p._gid})">AI分析</button>
+          <button class="as-btn ghost" onclick="reviewInsights(${p._gid})">评论洞察</button>
+        </div>
+      </div>`;
+    }
+
+    // 1688 以图搜货无果时的兜底关键词:用该竞品所属方向,否则标题前几个词
+    function fallbackKeyword(p) {
+      if (p && p._kw) return p._kw;
+      return (p && p.title) ? p.title.split(/\s+/).slice(0, 6).join(' ') : '';
+    }
+
+    // ---- 算毛利:带入竞品数据 + 1688 以图搜货回填(失败用关键词兜底)----
+    async function calcProfit(gid) {
+      const p = _byGid[gid];
+      if (!p) return;
+      state.current = p;
+      document.getElementById('calcEmpty').style.display = 'none';
+      document.getElementById('calcBody').style.display = 'block';
+      document.getElementById('cSell').value = p.price != null ? p.price : '';
+      document.getElementById('c1688stat').innerHTML = ' <span class="as-spin"></span>';
+      document.getElementById('cCost').value = '';
+      document.getElementById('cFba').value = '';
+      const mk = marketForCountry(state.country);
+      if (mk) document.getElementById('cMarket').value = mk;
+      applyMarketDefaults(market());
+      calc();
+      if (!p.image) { document.getElementById('c1688stat').textContent = ' (竞品无主图)'; return; }
+      try {
+        const data = await api('/sourcing/1688-supply-estimate', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageUrl: p.image, keyword: fallbackKeyword(p), limit: 8, detailLimit: 1 })
+        });
+        if (data.avgPrice != null) document.getElementById('cCost').value = data.avgPrice;
+        if (data.weightKg != null) document.getElementById('cWeight').value = data.weightKg;
+        if (data.dimensionsCm) {
+          document.getElementById('cL').value = data.dimensionsCm.length || '';
+          document.getElementById('cW').value = data.dimensionsCm.width || '';
+          document.getElementById('cH').value = data.dimensionsCm.height || '';
+        }
+        document.getElementById('c1688stat').textContent = data.count
+          ? (data.source === 'keyword'
+              ? ` (以图无果→按「${data.fallbackKeyword || ''}」搜到 ${data.count} 个，均价¥${data.avgPrice ?? '—'},请核对是否同款)`
+              : ` (1688候选 ${data.count} 个，均价¥${data.avgPrice ?? '—'})`)
+          : ' (1688 暂无候选,请手填成本)';
+        calc();
+      } catch (e) {
+        document.getElementById('c1688stat').textContent = ` (1688核价失败:${e.message})`;
+      }
+    }
+
+    // ---- 多站点(UK/EU/CA/AU)毛利:复用 profit-calc.js ----
+    function market() { return document.getElementById('cMarket').value || 'UK'; }
+    function marketForCountry(c) {
+      c = (c || '').toUpperCase();
+      if (c === 'GB' || c === 'UK') return 'UK';
+      if (['DE', 'FR', 'IT', 'ES', 'NL', 'SE', 'PL', 'BE'].includes(c)) return 'EU';
+      if (c === 'CA') return 'CA';
+      if (c === 'AU') return 'AU';
+      return '';
+    }
+    function applyMarketDefaults(mk) {
+      const cfg = window.ProfitCalc && window.ProfitCalc.MARKET_CONFIGS[mk];
+      if (!cfg) return;
+      document.querySelectorAll('.cur-label').forEach(el => { el.textContent = cfg.currencyCode; });
+      document.getElementById('cRate').value = cfg.defaultFxRate;
+      document.getElementById('cVat').value = cfg.defaultTaxRatePct;
+    }
+    function onMarketChange() { applyMarketDefaults(market()); calc(); }
+
+    function num(id) { return Number(document.getElementById(id).value) || 0; }
+    function calc() {
+      if (!window.ProfitCalc) return;
+      const mk = market();
+      const cfg = window.ProfitCalc.MARKET_CONFIGS[mk];
+      const ov = document.getElementById('cFba').value;
+      const r = window.ProfitCalc.calculateProfit({
+        market: mk,
+        priceLocal: num('cSell'), purchaseCostRmb: num('cCost'),
+        lengthCm: num('cL'), widthCm: num('cW'), heightCm: num('cH'), weightKg: num('cWeight'),
+        fxRate: num('cRate') || cfg.defaultFxRate,
+        commissionRatePct: num('cComm'), taxRatePct: num('cVat'),
+        purchaseLogisticsRmb: num('cLogi'), packingFeeRmb: num('cPack'),
+        firstLegRateRmbPerKg: 50, firstLegFactor: 1.1,
+        fbaOverrideLocal: ov === '' ? null : Number(ov)
+      });
+      const sym = r.currencySymbol;
+      document.getElementById('cFba').placeholder = '自动 ' + r.fba.feeLocal.toFixed(2);
+      const mRow = document.getElementById('outMargin');
+      mRow.querySelector('b').textContent = r.grossMarginPct.toFixed(1) + '%';
+      mRow.className = 'as-out-row ' + (r.grossMarginPct >= 20 ? 'good' : r.grossMarginPct >= 0 ? '' : 'bad');
+      document.getElementById('outProfit').textContent = r.profitRmb.toFixed(1);
+      document.getElementById('outRoi').textContent = r.roiPct.toFixed(0) + '%';
+      const fbaTxt = r.fbaSource === 'manual'
+        ? `${sym}${r.fbaFeeLocal.toFixed(2)}(手填)`
+        : `${sym}${r.fba.feeLocal.toFixed(2)}(自动·${r.fba.program === 'low-price' ? '低价' : '标准'}·${r.fba.sizeName})`;
+      document.getElementById('outDetail').textContent =
+        `尾程 ${fbaTxt} · 计费重 ${r.chargeableWeightKg.toFixed(2)}kg · 头程 ¥${r.firstLegRmb.toFixed(1)} · 佣金 ${sym}${r.commissionLocal.toFixed(2)} · 税 ${sym}${r.taxLocal.toFixed(2)}`
+        + (r.fba.note ? ` · ⚠ ${r.fba.note}` : '');
+      if (state.current) { state.current._marginPct = r.grossMarginPct; state.current._cost = num('cCost') || null; }
+    }
+
+    // ---- AI 选品分析(五维评分卡)----
+    async function aiAnalyze(gid) {
+      const p = _byGid[gid];
+      if (!p) return;
+      const body = document.getElementById('aiBody');
+      body.classList.remove('as-muted');
+      body.innerHTML = '<span class="as-spin"></span> MiniMax 分析中(约 1-2 分钟,请稍候)...';
+      try {
+        const bsr0 = (p.bestSellersRank || [])[0];
+        const data = await api('/sourcing/ai-analyze', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: p.title, price: p.price, image: p.image,
+            keyword: p._kw || '', country: state.country,
+            rating: p.rating, numRatings: p.numRatings, salesVolume: p.salesVolume,
+            bsr: bsr0 ? ('#' + bsr0.rank + ' ' + bsr0.category) : '',
+            marginPct: p._marginPct != null ? Math.round(p._marginPct * 10) / 10 : null,
+            cost: p._cost != null ? p._cost : null
+          })
+        });
+        body.textContent = data.analysis || '(无内容)';
+      } catch (e) { body.textContent = '分析失败:' + e.message; }
+    }
+
+    // ---- 评论差异化洞察 ----
+    async function reviewInsights(gid) {
+      const p = _byGid[gid];
+      if (!p) return;
+      if (!p.asin) { showToast('该竞品无 ASIN,取不到评论'); return; }
+      const body = document.getElementById('reviewBody');
+      body.classList.remove('as-muted');
+      body.innerHTML = '<span class="as-spin"></span> 抓评论 + MiniMax 挖差异化中(约 1-2 分钟)...';
+      try {
+        const data = await api('/sourcing/review-insights', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ asin: p.asin, country: state.country })
+        });
+        let txt = data.analysis || '(无内容)';
+        if (data.note) txt += `\n\n— ${data.note}(用了 ${data.reviewsUsed || 0} 条评论)`;
+        body.textContent = txt;
+      } catch (e) { body.textContent = '评论洞察失败:' + e.message; }
+    }
+
+    // ====== ABA 关键词层(立项池关键词来源:真实 UK ABA 搜索词周报)======
+    let _abaSel = new Set();    // 选中的 ABA 词
+    let _abaLoaded = false;
+
+    async function toggleAba() {
+      const p = document.getElementById('abaPanel');
+      const show = !p.classList.contains('show');
+      p.classList.toggle('show', show);
+      if (show && !_abaLoaded) await abaInit();
+    }
+
+    async function abaInit() {
+      try {
+        const data = await api('/sourcing/aba-weeks?country=GB');
+        const sel = document.getElementById('abaWeek');
+        if (data.supported && (data.weeks || []).length) {
+          sel.innerHTML = data.weeks.map((w, i) =>
+            `<option value="${w.end}">${w.start} ~ ${w.end}${i === 0 ? '(最新)' : ''}</option>`).join('');
+        } else {
+          sel.innerHTML = '<option value="">无数据</option>';
+        }
+        _abaLoaded = true;
+        await abaSearch();
+      } catch (e) { showToast('ABA 周列表加载失败:' + e.message); }
+    }
+
+    async function abaSearch() {
+      const q = document.getElementById('abaQ').value.trim();
+      const week = document.getElementById('abaWeek').value;
+      const conv = document.getElementById('abaConv').checked;
+      const host = document.getElementById('abaTerms');
+      host.innerHTML = '<span class="as-muted"><span class="as-spin"></span> 查 ABA 中…</span>';
+      const btn = document.getElementById('abaSearchBtn'); btn.disabled = true;
+      try {
+        const qs = new URLSearchParams({ country: 'GB', limit: '120' });
+        if (q) qs.set('q', q);
+        if (week) qs.set('week', week);
+        if (conv) qs.set('onlyConverting', 'true');
+        const data = await api('/sourcing/aba-terms?' + qs.toString());
+        abaRenderTerms(data.terms || []);
+      } catch (e) {
+        host.innerHTML = '<span class="as-muted">查询失败:' + esc(e.message) + '</span>';
+      } finally { btn.disabled = false; }
+    }
+
+    function abaRenderTerms(terms) {
+      const host = document.getElementById('abaTerms');
+      if (!terms.length) { host.innerHTML = '<span class="as-muted">这一周没有匹配的 ABA 搜索词,换个类目词或关掉「仅看有转化」</span>'; return; }
+      host.innerHTML = terms.map(t => {
+        const cs = t.clickShare != null ? (t.clickShare * 100).toFixed(1) + '%' : '—';
+        const cvs = t.conversionShare != null ? (t.conversionShare * 100).toFixed(1) + '%' : '—';
+        const on = _abaSel.has(t.term) ? ' sel' : '';
+        const tEsc = esc(t.term).replace(/'/g, "\\'");
+        return `<span class="aba-term${on}" title="${esc(t.topItem || '')}" onclick="abaToggle(this,'${tEsc}')">`
+          + `<b>${esc(t.term)}</b>`
+          + `<span class="aba-term-meta">#${t.rank ?? '—'} · 点击${cs} · 转化${cvs}</span></span>`;
+      }).join('');
+    }
+
+    function abaToggle(el, term) {
+      if (_abaSel.has(term)) { _abaSel.delete(term); el.classList.remove('sel'); }
+      else { _abaSel.add(term); el.classList.add('sel'); }
+    }
+
+    function abaAddSelected() {
+      if (!_abaSel.size) { showToast('先点选 ABA 词'); return; }
+      const ta = document.getElementById('kwInput');
+      const existing = ta.value.split(/[\n,，;；、]+/).map(s => s.trim()).filter(Boolean);
+      const merged = [...new Set([...existing, ..._abaSel])];
+      ta.value = merged.join('\n');
+      showToast(`已加入 ${_abaSel.size} 个 ABA 词到方向,共 ${merged.length} 个`);
+      _abaSel.clear();
+      abaSearch();  // 重渲染清掉选中态
+    }
+
+    // 用 ABA 校验当前方向词:给 kwInput 里的词标注 ABA 表现(在 chips 区展示)
+    async function enrichDirections() {
+      const raw = document.getElementById('kwInput').value.trim();
+      if (!raw) { showToast('方向框是空的'); return; }
+      const terms = [...new Set(raw.split(/[\n,，;；、]+/).map(s => s.trim()).filter(Boolean))];
+      const btn = document.getElementById('enrichBtn');
+      btn.disabled = true; btn.textContent = '校验中…';
+      try {
+        const data = await api('/sourcing/aba-enrich', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ terms, country: 'GB' })
+        });
+        const m = data.matched || {};
+        const chips = document.getElementById('kwChips');
+        chips.innerHTML = terms.map(t => {
+          const hit = m[t.toLowerCase()];
+          let badge;
+          if (hit) {
+            const cls = (hit.bestRank && hit.bestRank <= 5000) ? 'hot' : 'warm';
+            const cvs = hit.conversionShare != null ? (hit.conversionShare * 100).toFixed(1) + '%' : '—';
+            badge = `<span class="aba-badge ${cls}">ABA #${hit.bestRank ?? '—'} · 转化${cvs}</span>`;
+          } else {
+            badge = '<span class="aba-badge none">ABA 未出现</span>';
+          }
+          return `<span class="as-kw-chip" title="点击单独扫这个方向" onclick="useKeyword('${escJs(t).replace(/'/g, "\\'")}')"><b>${esc(t)}</b>${badge}</span>`;
+        }).join('');
+        const hits = terms.filter(t => m[t.toLowerCase()]).length;
+        showToast(`校验完成:${hits}/${terms.length} 个方向在 UK ABA 里出现过`);
+      } catch (e) { showToast('校验失败:' + e.message); }
+      finally { btn.disabled = false; btn.textContent = '🔎 用 ABA 校验方向'; }
+    }
+
+    // ===== AI 选品池(卖家精灵 MCP 直连,读 ai_product_pool)=====
+    let _poolPage = 1, _poolTotal = 0, _poolPageSize = 60, _toolsInited = false;
+    let _poolByAsin = {};
+    const POOL_CUR = { UK: '£', US: '$', DE: '€' };
+    const POOL_AMZ = { UK: 'co.uk', US: 'com', DE: 'de' };
+
+    // ===== 今日推荐(每天不重样,2026-07-07)=====
+    let _dailyKind = 'single', _dailyPage = 1, _dailyPageSize = 60;
+    const _dailyData = { single: [], combo: [], date: null, loaded: false };
+    const DAILY_CUR = '£', DAILY_DOM = 'co.uk';
+    async function loadDaily(force) {
+      const grid = document.getElementById('dailyGrid');
+      loadSpikeRadar(force);  // 爆款信号卡,独立加载不阻塞今日推荐
+      if (_dailyData.loaded && !force) { renderDaily(); return; }
+      grid.innerHTML = '<div class="pool-empty">加载中…</div>';
+      try {
+        const [s, c] = await Promise.all([
+          api('/sourcing/daily-picks?kind=single'),
+          api('/sourcing/daily-picks?kind=combo'),
+        ]);
+        applyViewer(s);
+        _dailyData.single = s.items || [];
+        _dailyData.combo = c.items || [];
+        _dailyData.date = s.date || c.date || null;
+        _dailyData.loaded = true;
+        document.getElementById('dailyCntSingle').textContent = _dailyData.single.length;
+        document.getElementById('dailyCntCombo').textContent = _dailyData.combo.length;
+        const gen = document.getElementById('dailyGenBtn');
+        if (gen) gen.style.display = _viewer.isAdmin ? '' : 'none';
+        const meta = document.getElementById('dailyMeta');
+        const sRe = _dailyData.single.filter(x => x.refill).length;
+        const cRe = _dailyData.combo.filter(x => x.refill).length;
+        const sTxt = sRe ? `单品 ${_dailyData.single.length}(新 ${_dailyData.single.length - sRe} + ♻${sRe})` : `单品 ${_dailyData.single.length}`;
+        const cTxt = cRe ? `组合 ${_dailyData.combo.length}(新 ${_dailyData.combo.length - cRe} + ♻${cRe})` : `组合 ${_dailyData.combo.length}`;
+        if (meta) meta.textContent = _dailyData.date
+          ? `${_dailyData.date} · ${sTxt} / ${cTxt} · 新品30天不重样,♻=推过但无人认领的回填`
+          : '尚未生成 —— ' + (_viewer.isAdmin ? '点右侧「重新生成今日」' : '等每日定时任务或管理员生成');
+        _dailyPage = 1;
+        renderDaily();
+      } catch (e) {
+        grid.innerHTML = `<div class="pool-empty">读取失败:${esc(e.message)}</div>`;
+      }
+    }
+    // ── 爆款信号(2026-07-09):自有销量突刺 → 因子推演 → 一键扩挖入池 ──
+    let _spikeData = null, _spikeLoaded = false, _spikeOpen = true;
+    async function loadSpikeRadar(force) {
+      if (_spikeLoaded && !force) return;
+      try {
+        const r = await api('/sourcing/spike-radar');
+        _spikeData = r; _spikeLoaded = true;
+        renderSpikeCard();
+      } catch (e) { /* 无权限/无数据时静默,不打扰今日推荐 */ }
+    }
+    function spikeToggle() {
+      _spikeOpen = !_spikeOpen;
+      document.getElementById('spikeBody').style.display = _spikeOpen ? '' : 'none';
+      document.getElementById('spikeArrow').textContent = _spikeOpen ? '▾' : '▸';
+    }
+    // 鼠标跟随边框光波(spotlight border):把光标坐标写进每张因子卡的 --mx/--my,
+    // CSS 的 radial-gradient 圆心跟着走。事件委托一次绑定,重渲染的卡自动生效;
+    // rAF 节流,mousemove 高频下也只在每帧算一次(卡片≤4,开销可忽略)。
+    (function bindSpikeSpotlight() {
+      const card = document.getElementById('spikeCard');
+      if (!card) return;
+      let raf = 0, lastX = 0, lastY = 0;
+      card.addEventListener('mousemove', (e) => {
+        lastX = e.clientX; lastY = e.clientY;
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          for (const f of card.querySelectorAll('.spike-factor')) {
+            const r = f.getBoundingClientRect();
+            f.style.setProperty('--mx', (lastX - r.left) + 'px');
+            f.style.setProperty('--my', (lastY - r.top) + 'px');
+          }
+        });
+      });
+    })();
+    function renderSpikeCard() {
+      const card = document.getElementById('spikeCard');
+      const d = _spikeData;
+      if (!card || !d || !d.runDate || !(d.spikes || []).length) { if (card) card.hidden = true; return; }
+      card.hidden = false;
+      document.getElementById('spikeMeta').textContent =
+        `${d.runDate} · 昨日突刺 ${d.spikes.length} 个 · 自有销量实证,因子由 AI 归纳`;
+      const tops = (d.spikes || []).slice(0, 8).map(s =>
+        `<span class="sp-item">${esc(String(s.name || s.sku).slice(0, 22))} <span class="sp-x">${esc(String(s.ratio))}x</span>(${esc(String(Math.round(s.yesterday)))}件)</span>`
+      ).join('');
+      const factors = (d.factors || []).map((f, i) => {
+        // 主推 = 提前布局词(现在开品,6-8 周上架正赶上起量);当季词降级(现货速上才用)。
+        // 兼容旧数据:没有 lookahead_keywords_en 的老期数,仍用 keywords_en 但标注"当季"。
+        const aheadKws = (f.lookahead_keywords_en || []);
+        const nowKws = (f.keywords_en || []);
+        return `<div class="spike-factor">
+          <b>◆ ${esc(f.factor || '')}</b>
+          <div class="sf-row"><span class="lbl">证据</span>${esc((f.evidence || []).slice(0, 3).join(' / '))}</div>
+          ${(f.lookahead || []).length ? `<div class="sf-row"><span class="lbl">🎯提前布局</span><b>${esc(f.lookahead.join(' / '))}</b></div>` : ''}
+          ${aheadKws.length ? `<div class="sf-row"><span class="lbl">布局扩挖词</span>${esc(aheadKws.join(', '))}</div>
+          <button class="spike-expand-btn" onclick="spikeExpand(${i}, this, 'ahead')">⛏ 扩挖提前布局(${aheadKws.length} 词 · 主推)</button>` : ''}
+          ${(f.adjacent || []).length ? `<div class="sf-row" style="opacity:.75"><span class="lbl">当季可跟</span>${esc(f.adjacent.join(' / '))}<span style="color:#b98a4e"> · 开品已晚,仅现货速上参考</span></div>` : ''}
+          ${nowKws.length ? `<button class="spike-expand-btn" style="opacity:.7" onclick="spikeExpand(${i}, this, 'now')">⛏ 扩挖当季词(${nowKws.length} 词 · 仅现货速上)</button>` : ''}
+        </div>`;
+      }).join('');
+      document.getElementById('spikeBody').innerHTML =
+        (d.summary ? `<div class="spike-summary">${esc(d.summary)}</div>` : '')
+        + (factors ? `<div class="spike-factors">${factors}</div>` : '<div class="spike-summary">因子推演暂缺(等下一期或联系管理员重跑)。</div>')
+        + (tops ? `<div class="spike-tops">突刺 TOP:${tops}</div>` : '');
+    }
+    async function spikeExpand(idx, btn, mode) {
+      const f = ((_spikeData || {}).factors || [])[idx];
+      if (!f) return;
+      // ahead=提前布局词(主推:现在开品 6-8 周后上架正赶上);now=当季词(仅现货速上)
+      const kws = mode === 'now' ? (f.keywords_en || []) : ((f.lookahead_keywords_en || []).length ? f.lookahead_keywords_en : (f.keywords_en || []));
+      if (!kws.length) return;
+      const modeLabel = mode === 'now' ? '当季词(注意:开品已晚,仅现货速上)' : '提前布局词';
+      if (!confirm(`按「${f.factor}」的 ${kws.length} 个${modeLabel}抓竞品入选品池?\n(${kws.join(', ')})\n\n花 RapidAPI 额度,每词约 8 个竞品。`)) return;
+      btn.disabled = true; btn.textContent = '扩挖中…';
+      try {
+        const r = await api('/sourcing/spike-expand', { keywords: kws, factor: `${f.factor}${mode === 'now' ? '(当季)' : '(提前布局)'}` });
+        btn.textContent = `✓ 新入池 ${r.added} 个(已有 ${r.updated} 刷新)`;
+      } catch (e) {
+        btn.disabled = false; btn.textContent = '⛏ 扩挖(重试)';
+        alert('扩挖失败:' + e.message);
+      }
+    }
+    function dailySwitchKind(kind) {
+      _dailyKind = kind === 'combo' ? 'combo' : 'single';
+      document.querySelectorAll('.daily-kindbtn').forEach(b => b.classList.toggle('active', b.dataset.kind === _dailyKind));
+      _dailyPage = 1;
+      renderDaily();
+    }
+    function renderDaily() {
+      const grid = document.getElementById('dailyGrid');
+      const items = _dailyData[_dailyKind] || [];
+      if (!items.length) {
+        grid.innerHTML = `<div class="pool-empty">今日暂无${_dailyKind === 'combo' ? '组合' : '单品'}推荐${_dailyData.date ? '(池子新鲜度可能已用尽,建议扩池)' : ''}。</div>`;
+        document.getElementById('dailyPager').innerHTML = '';
+        return;
+      }
+      const start = (_dailyPage - 1) * _dailyPageSize;
+      const page = items.slice(start, start + _dailyPageSize);
+      if (_dailyKind === 'single') {
+        grid.innerHTML = page.map(it => _poolCardHtml(it, DAILY_CUR, DAILY_DOM)).join('');
+      } else {
+        grid.innerHTML = page.map((it, i) => _comboCardHtml(it, it.source || 'online_online', start + i + 1)).join('');
+      }
+      renderDailyPager(items.length);
+    }
+    function renderDailyPager(total) {
+      const pager = document.getElementById('dailyPager');
+      const pages = Math.max(1, Math.ceil(total / _dailyPageSize));
+      if (total <= _dailyPageSize) { pager.innerHTML = `<span class="as-muted">共 ${total} 个</span>`; return; }
+      pager.innerHTML = `<button ${_dailyPage <= 1 ? 'disabled' : ''} onclick="dailyGoto(${_dailyPage - 1})">上一页</button>
+        <span class="as-muted">第 ${_dailyPage} / ${pages} 页 · 共 ${total} 个</span>
+        <button ${_dailyPage >= pages ? 'disabled' : ''} onclick="dailyGoto(${_dailyPage + 1})">下一页</button>`;
+    }
+    function dailyGoto(p) { _dailyPage = Math.max(1, p); renderDaily(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    async function dailyGenerate() {
+      if (!confirm('重新生成今日推荐?会覆盖当天已生成的列表(近30天已推的仍不重复)。')) return;
+      const btn = document.getElementById('dailyGenBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '生成中…'; }
+      try {
+        const r = await api('/sourcing/daily-picks/generate', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}),
+        });
+        toast(`已生成:单品 ${r.single} / 组合 ${r.combo}${r.singleShort ? '(单品新鲜度已用尽)' : ''}`, 'ok');
+        await loadDaily(true);
+      } catch (e) { toast(e.message || '生成失败', 'error'); }
+      finally { if (btn) { btn.disabled = false; btn.textContent = '🔄 重新生成今日'; } }
+    }
+
+    function switchMode(mode) {
+      document.querySelectorAll('.as-modebtn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      document.getElementById('dailyView').hidden = mode !== 'daily';
+      document.getElementById('poolView').hidden = mode !== 'pool';
+      document.getElementById('comboView').hidden = mode !== 'combo';
+      document.getElementById('toolsView').hidden = mode !== 'tools';
+      if (mode === 'tools' && !_toolsInited) { _toolsInited = true; try { loadWeeklySourcing({ auto: true }); } catch (e) {} }
+      if (mode === 'daily') loadDaily();
+      if (mode === 'pool') loadPool(_poolPage);
+      if (mode === 'combo') loadCombo(_comboPage);
+    }
+    function poolGradeMeta(g) {
+      return ({ priority: ['优先', '#30a46c'], testable: ['可测', '#0071e3'], caution: ['谨慎', '#ff9500'] })[g] || null;
+    }
+    async function loadPool(page) {
+      _poolPage = Math.max(1, page || 1);
+      const grid = document.getElementById('poolGrid');
+      grid.innerHTML = '<div class="pool-empty">加载中…</div>';
+      renderPoolFilterBar(document.getElementById('poolMarket').value);
+      const q = new URLSearchParams({
+        marketplace: document.getElementById('poolMarket').value,
+        status: document.getElementById('poolStatus').value,
+        grade: document.getElementById('poolGrade').value,
+        priced: document.getElementById('poolPriced').value,
+        min_fit: document.getElementById('poolMinFit').value,
+        sort: document.getElementById('poolSort').value,
+        search: document.getElementById('poolSearch').value.trim(),
+        page: _poolPage, pageSize: _poolPageSize
+      });
+      try {
+        const d = await api('/sourcing/product-pool?' + q.toString());
+        applyViewer(d);
+        _poolTotal = d.total || 0;
+        renderPoolStats(d.stats || {});
+        renderPoolGrid(d.items || []);
+        renderPoolPager();
+      } catch (e) {
+        grid.innerHTML = `<div class="pool-empty">读取失败:${esc(e.message)}</div>`;
+        document.getElementById('poolStats').innerHTML = '';
+        document.getElementById('poolPager').innerHTML = '';
+      }
+    }
+    function renderPoolStats(s) {
+      const cards = [
+        ['候选', s.candidate || 0, ''], ['货盘命中', s.fit_matched || 0, '#5e5ce6'],
+        ['高匹配', s.high_fit || 0, '#5e5ce6'], ['优先', s.priority || 0, '#30a46c'],
+        ['可测', s.testable || 0, '#0071e3'], ['谨慎', s.caution || 0, '#ff9500'],
+        ['已核价', s.priced_done || 0, ''], ['已剔除', s.rejected || 0, '#dc2626'],
+      ];
+      document.getElementById('poolStats').innerHTML = cards.map(([l, v, c]) =>
+        `<div class="pool-stat"><div class="v"${c ? ` style="color:${c}"` : ''}>${v}</div><div class="l">${l}</div></div>`).join('');
+    }
+    // 上架日期 + 已上架时长(SellerSprite available_date / listing_age_days)
+    function poolListingDate(dateStr, ageDays) {
+      const age = wNum(ageDays);
+      const ageTxt = age == null ? '' : (age >= 30 ? (age / 30).toFixed(0) + '月' : age + '天');
+      if (dateStr) {
+        const ym = String(dateStr).slice(0, 7);
+        return `${esc(ym)}${ageTxt ? ` <small>·${esc(ageTxt)}</small>` : ''}`;
+      }
+      return ageTxt ? `<small>约</small>${esc(ageTxt)}` : '<small>—</small>';
+    }
+    // 数据源 / 硬过滤条件横条
+    function renderPoolFilterBar(mk) {
+      const el = document.getElementById('poolFilterBar');
+      if (!el) return;
+      const cur = POOL_CUR[mk] || '£';
+      const chips = ['FBA 配送', `售价 <b>${cur}8.99–${cur}20</b>`, '月销 <b>&gt;30</b>',
+        '上架 <b>≤1年</b>', '类目匹配', '关键词精准匹配', '父ASIN去重'];
+      el.innerHTML = `<span class="pf-lead"><span class="dot"></span>数据源 · 卖家精灵 MCP</span>
+        <span class="pf-chip">站点 <b>${esc(mk)}</b></span>
+        <span class="pf-sep"></span>
+        <span class="pf-label">入池硬过滤</span>
+        ${chips.map(c => `<span class="pf-chip">${c}</span>`).join('')}
+        <span class="pf-note">满足全部条件才入池 · 命中我们货盘的优先</span>`;
+    }
+    // 单行选品池卡(2026-07-02 横向行式):图 | 标题/类目/标签 | 指标列(重点着色) | 售价/操作。
+    // 图片用 amzHiRes 高清化(库存 URL 是 200px 缩略),点图看原图。
+    function _poolCardHtml(it, cur, dom) {
+      _poolByAsin[it.asin] = it;
+      registerSelItem(it);
+      const gm = poolGradeMeta(it.grade);
+      const segs = (it.node_label_path || '').split(':').map(s => s.trim()).filter(Boolean);
+      const subCat = segs.length ? segs[segs.length - 1] : '';
+      const bigCat = segs.length > 1 ? segs[0] : '';
+      const badges = (it.badges || '').split(',').filter(Boolean);
+      const rejected = it.status === 'rejected';
+      const amz = `https://www.amazon.${dom}/dp/${esc(it.asin)}`;
+      const grow = wNum(it.units_growth);
+      const growHtml = grow == null ? '' : `<em class="${grow >= 0 ? 'up' : 'dn'}">${grow >= 0 ? '▲' : '▼'}${Math.abs(grow).toFixed(0)}%</em>`;
+      const fit = wNum(it.profile_fit_score);
+      const fitColor = fit == null ? '' : (fit >= 60 ? '#5e5ce6' : (fit >= 40 ? '#7a78d6' : '#9aa0b3'));
+      const priceTxt = it.cost_1688_rmb != null ? `1688≈¥${it.cost_1688_rmb}` : '';
+      const rate = wNum(it.rating);
+      const rateCls = rate == null ? '' : (rate >= 4.5 ? 'good' : (rate < 4 ? 'bad' : 'mid'));
+      const bsrHot = it.bsr != null && Number(it.bsr) <= 10000;
+      const imgShow = amzHiRes(it.image_url, 500);
+      const imgFull = amzHiRes(it.image_url, 0);
+      const claimed = it.claimStatus === 'claimed';
+      return `<div class="prow${rejected ? ' rej' : ''}${claimed ? (it.claimedByMe ? ' claimed-mine' : ' claimed-other') : ''}">
+          <div class="pr-img" onclick="openViewer('${escJs(imgFull)}')" title="点击看原图">
+            ${it.image_url ? `<img src="${esc(imgShow)}" loading="lazy" alt="" onerror="if(this.src!=='${escJs(it.image_url)}')this.src='${escJs(it.image_url)}'">` : '<span class="as-muted">无图</span>'}
+          </div>
+          <div class="pr-main">
+            <div class="pr-title"><a href="${amz}" target="_blank" rel="noopener" title="${esc(it.title || '')}">${esc(it.title || it.asin)}</a></div>
+            ${(subCat || bigCat) ? `<div class="pr-cat" title="${esc(it.node_label_path || '')}${it.bsr_sub_label ? ' · 小类排名所在:' + esc(it.bsr_sub_label) : ''}">📂 ${bigCat ? `<span class="big">${esc(bigCat)}</span> ›` : ''} <span class="sub">${esc(it.bsr_sub_label || subCat || bigCat)}</span></div>` : ''}
+            <div class="pr-chips">
+              ${it.refill ? `<span class="pr-pill" style="background:#8b5cf6" title="30天内推荐过、尚无人认领/弃用的老品回填(新品已优先排前)">♻ 再推</span>` : ''}
+              ${gm ? `<span class="pr-pill" style="background:${gm[1]}">${gm[0]}</span>` : ''}
+              ${fit != null ? `<span class="pr-pill" style="background:${fitColor}" title="${esc(it.match_reason || '与我们在售品的货盘相似度')}">货盘 ${Math.round(fit)}</span>` : ''}
+              ${rejected ? `<span class="pr-pill" style="background:#dc2626">已剔除</span>` : ''}
+              ${it.source_keyword ? `<span class="pchip kw">${esc(it.source_keyword)}</span>` : ''}
+              ${it.fulfillment ? `<span class="pchip meta">${esc(it.fulfillment)}</span>` : ''}
+              ${it.seller_nation ? `<span class="pchip meta">卖家 ${esc(it.seller_nation)}</span>` : ''}
+              ${(it.matched_internal_skus || []).slice(0, 2).map(s => `<span class="pchip sku" title="命中我们在售 SKU,可比对同款">≈${esc(s)}</span>`).join('')}
+              ${badges.map(b => `<span class="pchip badge">${esc(b)}</span>`).join('')}
+              ${rejected && it.reject_reason ? `<span class="pchip" style="background:#fde8e8;color:#c0322b">${esc(it.reject_reason)}</span>` : ''}
+            </div>
+          </div>
+          <div class="pr-metrics">
+            <div class="pm"><i>月销</i><b>${fmtSales(it.units)}${growHtml}</b></div>
+            <div class="pm"><i>月销额</i><b class="money">${it.revenue != null ? cur + fmtSales(it.revenue) : '<small>—</small>'}</b></div>
+            <div class="pm"><i>评分</i><b class="rt ${rateCls}">${it.rating ?? '<small>—</small>'} <small>·${it.ratings ?? 0}</small></b></div>
+            <div class="pm"><i>BSR 大类/小类</i><b class="${bsrHot ? 'hot' : ''}" title="大类BSR / 小类(叶子类目)BSR">${it.bsr ? '#' + it.bsr : '<small>—</small>'} <small>/ ${it.bsr_sub ? '#' + it.bsr_sub : '—'}</small></b></div>
+            <div class="pm"><i>上架日期</i><b>${poolListingDate(it.available_date, it.listing_age_days)}</b></div>
+            <div class="pm"><i>变体 / LQS</i><b>${it.variations ?? '<small>—</small>'} <small>/ ${it.lqs ?? '—'}</small></b></div>
+          </div>
+          <div class="pr-side">
+            <div class="pr-price">${cur}${it.price ?? '—'}</div>
+            <div class="priceinfo" id="pc-${esc(it.asin)}">${priceTxt}</div>
+            <div class="pr-acts">
+              <a href="${amz}" target="_blank" rel="noopener">Amazon</a>
+              <button onclick="poolPriceCheck('${escJs(it.asin)}')">核价</button>
+            </div>
+            <div class="pr-claim">${claimControlHtml(it)}</div>
+          </div>
+        </div>`;
+    }
+
+    function renderPoolGrid(items) {
+      const grid = document.getElementById('poolGrid');
+      _poolByAsin = {};
+      if (!items.length) { grid.style.display = ''; grid.innerHTML = '<div class="pool-empty">该筛选下暂无数据。试试切换状态/站点,或等 MCP 采集入库后点「查询」。</div>'; return; }
+      const mk = document.getElementById('poolMarket').value;
+      const cur = POOL_CUR[mk] || '£', dom = POOL_AMZ[mk] || 'co.uk';
+      // ① 同一商品的变体只显示一个:按 parent_asin(无则 asin)去重,保留第一个(通常为月销最高代表)
+      const seenVar = new Set(); const uniq = [];
+      for (const it of items) {
+        const vk = String(it.parent_asin || it.asin || '').trim();
+        if (vk && seenVar.has(vk)) continue;
+        if (vk) seenVar.add(vk);
+        uniq.push(it);
+      }
+      // ② 按小类(node_label_path 末段)分组;无类目归「未分类」
+      const groups = new Map();
+      for (const it of uniq) {
+        const segs = (it.node_label_path || '').split(':').map(s => s.trim()).filter(Boolean);
+        const sub = (segs.length ? segs[segs.length - 1] : '') || '未分类';
+        if (!groups.has(sub)) groups.set(sub, []);
+        groups.get(sub).push(it);
+      }
+      const ordered = [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
+      grid.style.display = 'block'; // 分组后 poolGrid 作块容器,每组内部各自成网格
+      grid.innerHTML = ordered.map(([sub, list]) => `
+        <div class="pool-cat-sec">
+          <div class="pool-cat-hd">📂 ${esc(sub)}<span> · ${list.length} 个</span></div>
+          <div class="pool-cat-grid">${list.map(it => _poolCardHtml(it, cur, dom)).join('')}</div>
+        </div>`).join('');
+    }
+    function renderPoolPager() {
+      const pager = document.getElementById('poolPager');
+      const pages = Math.max(1, Math.ceil(_poolTotal / _poolPageSize));
+      if (_poolTotal <= _poolPageSize) { pager.innerHTML = _poolTotal ? `<span class="as-muted">共 ${_poolTotal} 条</span>` : ''; return; }
+      pager.innerHTML = `<button ${_poolPage <= 1 ? 'disabled' : ''} onclick="loadPool(${_poolPage - 1})">上一页</button>
+        <span class="as-muted">第 ${_poolPage} / ${pages} 页 · 共 ${_poolTotal} 条</span>
+        <button ${_poolPage >= pages ? 'disabled' : ''} onclick="loadPool(${_poolPage + 1})">下一页</button>`;
+    }
+    async function poolPriceCheck(asin) {
+      const it = _poolByAsin[asin]; if (!it) return;
+      const el = document.getElementById('pc-' + asin);
+      if (el) el.textContent = '1688 以图核价中…';
+      try {
+        const r = await api('/sourcing/1688-supply-estimate', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageUrl: it.image_url, keyword: it.title, limit: 5, detailLimit: 3 })
+        });
+        const cost = wNum(r.avgPriceRmb ?? r.avg_price_rmb ?? r.costRmb ?? (r.result && (r.result.avgPriceRmb ?? r.result.avg_price_rmb)));
+        if (cost == null) { if (el) el.textContent = '1688 未匹配到同款,可手动核价'; return; }
+        if (el) el.textContent = `1688≈¥${cost.toFixed(2)}(参考,需供应商确认)`;
+      } catch (e) { if (el) el.textContent = '核价失败:' + esc(e.message); }
+    }
+
+    // ===== 组合产品(全场景 2 件装,读 combo_products)=====
+    let _comboPage = 1, _comboTotal = 0, _comboPageSize = 60, _comboPersonaInited = false;
+    async function loadCombo(page) {
+      _comboPage = Math.max(1, page || 1);
+      const grid = document.getElementById('comboGrid');
+      grid.classList.add('rows');
+      grid.innerHTML = '<div class="pool-empty">加载中…</div>';
+      const sourceMode = document.getElementById('comboSource').value || 'online_online';
+      const isLocalLocal = sourceMode === 'local_local';
+      // 线上相关模式固定按服务端 lift 排;场景筛选只对本地+本地运营清单有意义
+      document.getElementById('comboPersonaWrap').style.display = isLocalLocal ? '' : 'none';
+      document.getElementById('comboSort').disabled = !isLocalLocal;
+      const q = new URLSearchParams({
+        search: document.getElementById('comboSearch').value.trim(),
+        page: _comboPage, pageSize: _comboPageSize
+      });
+      if (isLocalLocal) {
+        q.set('persona', document.getElementById('comboPersona').value);
+        q.set('sort', document.getElementById('comboSort').value);
+      }
+      try {
+        const endpoint = {
+          online_online: '/sourcing/online-online-combos?',
+          local_local: '/sourcing/combo-products?',
+          online_local: '/sourcing/online-local-combos?'
+        }[sourceMode] || '/sourcing/online-online-combos?';
+        const d = await api(endpoint + q.toString());
+        applyViewer(d);
+        _comboTotal = d.total || 0;
+        if (isLocalLocal && !_comboPersonaInited && Array.isArray(d.personas)) {
+          const sel = document.getElementById('comboPersona');
+          d.personas.forEach(p => { const o = document.createElement('option'); o.value = p.persona; o.textContent = `${p.persona} (${p.count})`; sel.appendChild(o); });
+          _comboPersonaInited = true;
+        }
+        renderComboStats(d.stats || {}, sourceMode);
+        renderComboGrid(d.items || [], sourceMode);
+        renderComboPager();
+      } catch (e) {
+        grid.innerHTML = `<div class="pool-empty">读取失败:${esc(e.message)}</div>`;
+        document.getElementById('comboStats').innerHTML = '';
+        document.getElementById('comboPager').innerHTML = '';
+      }
+    }
+    function renderComboStats(s, sourceMode) {
+      const cards = sourceMode === 'online_online'
+        ? [['线上+线上', s.total || 0], ['排序口径', 'lift = 双品热度×平均契合'], ['数据源', 'AI选品池候选']]
+        : (sourceMode === 'online_local'
+          ? [['本地+线上', s.total || 0], ['排序口径', 'lift = 契合×双品热度'], ['数据源', '本地货盘 × 池内互补搭子']]
+          : [['本地+本地', s.total || 0], ['平均建议售价', s.avgPrice != null ? '£' + s.avgPrice : '—'], ['平均货值', s.avgCost != null ? '£' + s.avgCost : '—']]);
+      document.getElementById('comboStats').innerHTML = cards.map(([l, v]) => `<div class="pool-stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+    }
+    // 组件单元格(2026-07-02 表格行式):图 + SKU/品名/采购,线上组件图走 amzHiRes 高清化
+    function comboCompCell(img, sku, name, cost, isOnline, asin, availDate, ageDays) {
+      const show = isOnline ? amzHiRes(img, 500) : (img || '');
+      const full = isOnline ? amzHiRes(img, 0) : (img || '');
+      const skuHtml = sku
+        ? (isOnline && asin
+          ? `<a class="sku" href="https://www.amazon.co.uk/dp/${esc(asin)}" target="_blank" rel="noopener">${esc(sku)} ↗</a>`
+          : `<span class="sku">${esc(sku)}</span>`)
+        : '';
+      // 线上组件显示上架日期(与选品池同 helper);本地货盘侧无 Amazon 上架日期
+      const dateHtml = (isOnline && (availDate || ageDays != null))
+        ? `<span class="cost" style="color:#6b7280">上架 ${poolListingDate(availDate, ageDays)}</span>`
+        : '';
+      return `<div class="cr-comp">
+        <div class="ci" onclick="openViewer('${escJs(full)}')">${img ? `<img src="${esc(show)}" loading="lazy" alt="">` : '<span class="as-muted">无图</span>'}</div>
+        <div class="ct">
+          ${skuHtml}
+          <span class="nm" title="${esc(name || '')}">${esc(name || '—')}</span>
+          ${cost ? `<span class="cost">${esc(cost)}</span>` : ''}
+          ${dateHtml}
+        </div>
+      </div>`;
+    }
+    function renderComboGrid(items, sourceMode) {
+      const grid = document.getElementById('comboGrid');
+      const isOnlineOnline = sourceMode === 'online_online';
+      const isOnlineLocal = sourceMode === 'online_local';
+      const isLocalLocal = sourceMode === 'local_local';
+      if (!items.length) {
+        const emptyText = isOnlineOnline
+          ? '暂无线上+线上配对(需要同方向或同小类下至少 2 个候选)'
+          : (isOnlineLocal
+            ? '暂无本地+线上配对(需选品池有货盘命中数据)'
+            : '暂无本地+本地组合产品。运营更新 Excel 后重新导入即可。');
+        grid.innerHTML = `<div class="pool-empty">${emptyText}</div>`;
+        return;
+      }
+      grid.innerHTML = items.map((it, i) =>
+        _comboCardHtml(it, sourceMode, (_comboPage - 1) * _comboPageSize + i + 1)).join('');
+    }
+    // 组合卡 HTML(2026-07-07 抽出复用:组合 tab + 今日推荐 tab 共用)
+    function _comboCardHtml(it, sourceMode, seqFallback) {
+      registerSelItem(it);
+      const isOnlineOnline = sourceMode === 'online_online';
+      const isOnlineLocal = sourceMode === 'online_local';
+      const isLocalLocal = sourceMode === 'local_local';
+      const relPill = it.relatedness != null
+        ? `<span class="crel2 ${it.relatedness >= 70 ? 'strong' : (it.relatedness >= 55 ? 'mid' : 'weak')}" title="组件关联度:名称语义启发式,非真实共购">${esc(it.relatednessLabel || '')} ${it.relatedness}%</span>` : '';
+      const money = !isLocalLocal
+        ? `<div class="cost">契合 ${it.fit != null ? Math.round(it.fit) : '—'}</div><div class="cost">线上月销 ${fmtSales(it.onlineUnits || 0)}</div>`
+        : `<div class="cost">货值 £${it.total_cost_gbp ?? '—'}</div><div class="price">£${it.suggested_price_gbp ?? '—'}</div><div class="cost">建议售价·净利25%</div>`;
+      const claimed = it.claimStatus === 'claimed';
+      return `<div class="crow${claimed ? (it.claimedByMe ? ' claimed-mine' : ' claimed-other') : ''}">
+          <div class="cr-idx">${it.seq ?? seqFallback}</div>
+          <div class="cr-persona"><b>${esc(it.persona || '—')}</b>${relPill}${it.refill ? `<span class="pr-pill" style="background:#8b5cf6;margin-left:6px" title="30天内推荐过、尚无人认领/弃用的组合回填">♻ 再推</span>` : ''}</div>
+          <div class="cr-main">
+            <div class="cr-name" title="${esc(it.combo_name_cn || '')}">${esc(it.combo_name_cn || it.title_en || '')}</div>
+            ${it.title_en && it.title_en !== it.combo_name_cn ? `<div class="cr-title-en" title="${esc(it.title_en)}">${esc(it.title_en)}</div>` : ''}
+            ${it.selling_point_en ? `<div class="cr-sell" title="${esc(it.selling_point_en)}">${esc(it.selling_point_en)}</div>` : ''}
+          </div>
+          ${comboCompCell(it.comp_a_image, it.comp_a_sku, it.comp_a_name, it.comp_a_cost, isOnlineOnline, it.compAAsin || it.amazonAsin, it.comp_a_available_date, it.comp_a_listing_age_days)}
+          <div class="cr-plus">+</div>
+          ${comboCompCell(it.comp_b_image, it.comp_b_sku, it.comp_b_name, it.comp_b_cost, isOnlineOnline || isOnlineLocal, it.compBAsin, it.comp_b_available_date, it.comp_b_listing_age_days)}
+          <div class="cr-money">${money}</div>
+          <div class="cr-lift" title="Lift 提升分:本地+本地=√(A×B 组件30天销量);本地+线上/线上+线上=√(双品月销)×平均契合(同一套互补配对标准)">
+            <b>${it.lift_score != null ? Number(it.lift_score).toLocaleString() : '—'}</b><small>lift</small>
+          </div>
+          <div class="cr-claim">${claimControlHtml(it)}</div>
+        </div>`;
+    }
+    function renderComboPager() {
+      const pager = document.getElementById('comboPager');
+      const pages = Math.max(1, Math.ceil(_comboTotal / _comboPageSize));
+      if (_comboTotal <= _comboPageSize) { pager.innerHTML = _comboTotal ? `<span class="as-muted">共 ${_comboTotal} 个组合</span>` : ''; return; }
+      pager.innerHTML = `<button ${_comboPage <= 1 ? 'disabled' : ''} onclick="loadCombo(${_comboPage - 1})">上一页</button>
+        <span class="as-muted">第 ${_comboPage} / ${pages} 页 · 共 ${_comboTotal} 个</span>
+        <button ${_comboPage >= pages ? 'disabled' : ''} onclick="loadCombo(${_comboPage + 1})">下一页</button>`;
+    }
+
+    // 默认进入「今日推荐」(每天不重样);其它 tab 切换时懒加载
+    switchMode('daily');
+    document.getElementById('seedInput')?.addEventListener('keyup', e => { if (e.key === 'Enter') doSuggest(); });
+    document.getElementById('abaQ')?.addEventListener('keyup', e => { if (e.key === 'Enter') abaSearch(); });
+  </script>
+</body>
+</html>

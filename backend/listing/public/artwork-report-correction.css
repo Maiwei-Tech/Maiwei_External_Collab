@@ -1,0 +1,54 @@
+.aw-report-dialog {
+  width: min(780px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-panel);
+  color: var(--ink-strong);
+  font: 14px/1.6 var(--font-sans);
+}
+.aw-report-dialog::backdrop { background: rgb(0 0 0 / 35%); }
+.aw-report-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.aw-report-dialog header, .aw-report-dialog footer { display: flex; flex-shrink: 0; align-items: center; gap: 12px; padding: 14px 18px; }
+.aw-report-dialog header { justify-content: space-between; border-bottom: 1px solid var(--line); }
+.aw-report-dialog h2 { font-size: 16px; margin: 0; }
+.aw-report-dialog footer { justify-content: flex-end; border-top: 1px solid var(--line); }
+.aw-report-body { padding: 0 18px 18px; overflow: auto; min-height: 0; }
+.aw-report-scroll { overflow-x: auto; }
+.aw-report-dialog table { width: 100%; border-collapse: collapse; min-width: 540px; }
+.aw-report-dialog td, .aw-report-dialog th { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.aw-report-dialog td:last-child { min-width: 115px; }
+.aw-report-dialog label { display: grid; gap: 6px; margin-top: 14px; }
+.aw-report-dialog input, .aw-report-dialog textarea, .aw-report-dialog select, .aw-report-dialog button { box-sizing: border-box; font: inherit; color: inherit; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface-panel); padding: 6px 10px; }
+.aw-report-dialog textarea { resize: vertical; width: 100%; }
+.aw-report-dialog input[type="number"] { width: 140px; }
+.aw-report-dialog button { cursor: pointer; }
+.aw-report-dialog button:disabled { cursor: wait; opacity: .6; }
+.aw-report-dialog .aw-report-consent { display: flex; align-items: flex-start; gap: 8px; }
+.aw-report-consent input { margin-top: 5px; flex-shrink: 0; }
+.aw-report-dialog .aw-report-primary { background: var(--brand-600); color: var(--ink-0); border-color: var(--brand-600); }
+.aw-report-error { color: var(--danger); overflow-wrap: anywhere; }
+.aw-report-note { color: var(--ink-muted); }
+.aw-report-dialog .aw-art-thumb { display: block; aspect-ratio: 1; min-height: 0; }
+.aw-report-count-link {
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand-600);
+  font: 14px/1.6 var(--font-sans);
+  cursor: pointer;
+}
+.aw-report-count-link:hover { text-decoration: underline; }
+@media (max-width: 520px) {
+  .aw-report-dialog table { min-width: 0; }
+  .aw-report-dialog thead { display: none; }
+  .aw-report-dialog tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .aw-report-dialog td { display: block; border: 0; padding: 4px 0; }
+  .aw-report-dialog td::before { display: block; content: attr(data-label); color: var(--ink-muted); }
+  .aw-report-dialog td:nth-child(n+5) { grid-column: 1 / -1; }
+  .aw-report-dialog footer { flex-wrap: wrap; }
+  .aw-report-dialog footer button { flex: 1; }
+}

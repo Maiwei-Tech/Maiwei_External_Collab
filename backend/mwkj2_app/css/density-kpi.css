@@ -1,0 +1,7 @@
+/* Compact facts in the existing KPI row; no new full-height chart region. */
+#kpi-density .density-value-row { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+#density-spark { flex: 1; min-width: 0; height: 2.25rem; }
+#kpi-density .bi-kpi-foot { font-size: var(--text-reading, 14px); }
+#density-change { color: var(--bi-ink-3); }
+#density-change.density-good { color: var(--bi-good-ink); }
+#density-change.density-bad { color: var(--bi-bad-ink); }

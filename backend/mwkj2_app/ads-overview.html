@@ -1,0 +1,2018 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>广告效率工作台</title>
+  <script src="/listing-app/local-image.js?v=20261102"></script>
+  <script src="/js/auth-helper.js?v=20260622-portal-auth"></script>
+  <style>
+    :root {
+      --brand-600: #155bd4;
+      --brand-50: #eef5ff;
+      --ink-strong: #0f172a;
+      --ink-body: #334155;
+      --ink-muted: #64748b;
+      --surface-base: #f5f7fb;
+      --surface-panel: #ffffff;
+      --line: #e2e8f0;
+      --line-strong: #cbd5e1;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --blue: #3b82f6;
+      --purple: #7c3aed;
+      --radius: 8px;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--surface-base);
+      color: var(--ink-strong);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    button,
+    select {
+      font: inherit;
+    }
+
+    .page {
+      min-height: 100vh;
+      padding: 14px 18px 24px;
+    }
+
+    .command-bar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 14px;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+      backdrop-filter: blur(10px);
+    }
+
+    .title-block {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 180px;
+    }
+
+    .title-mark {
+      width: 3px;
+      height: 22px;
+      border-radius: 99px;
+      background: var(--brand-600);
+    }
+
+    .title-main {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.1;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .title-sub {
+      margin-top: 2px;
+      color: var(--ink-muted);
+      font-size: 12px;
+    }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .field,
+    .button {
+      height: 34px;
+      border-radius: 6px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface-panel);
+      color: var(--ink-strong);
+      padding: 0 10px;
+      min-width: 112px;
+    }
+
+    .date-field {
+      min-width: 128px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--brand-600);
+    }
+
+    .button {
+      min-width: 92px;
+      border-color: var(--brand-600);
+      color: var(--brand-600);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .button.primary {
+      background: var(--brand-600);
+      color: #fff;
+    }
+
+    .updated {
+      color: var(--ink-muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .kpi {
+      min-height: 112px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface-panel);
+      padding: 14px 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .kpi-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--ink-body);
+      font-weight: 700;
+    }
+
+    .kpi-value {
+      margin-top: 8px;
+      font-size: 30px;
+      line-height: 1;
+      font-weight: 850;
+      letter-spacing: 0;
+    }
+
+    .kpi-value.blue { color: var(--blue); }
+    .kpi-value.green { color: var(--success); }
+    .kpi-value.red { color: var(--danger); }
+    .kpi-value.orange { color: #ea580c; }
+    .kpi-value.purple { color: var(--purple); }
+
+    .kpi-note {
+      margin-top: 8px;
+      color: var(--ink-muted);
+      font-size: 13px;
+    }
+
+    .kpi.skeleton {
+      pointer-events: none;
+    }
+
+    .kpi-skel-line,
+    .kpi-skel-value,
+    .kpi-skel-note {
+      display: block;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #eef2f7 0%, #f8fafc 50%, #eef2f7 100%);
+      animation: ads-skeleton-pulse 1.2s ease-in-out infinite;
+    }
+
+    .kpi-skel-line {
+      width: 74%;
+      height: 14px;
+    }
+
+    .kpi-skel-value {
+      width: 62%;
+      height: 30px;
+      margin-top: 14px;
+    }
+
+    .kpi-skel-note {
+      width: 88%;
+      height: 12px;
+      margin-top: 14px;
+    }
+
+    @keyframes ads-skeleton-pulse {
+      0%, 100% { opacity: 0.62; }
+      50% { opacity: 1; }
+    }
+
+    .delta {
+      font-weight: 750;
+      color: var(--success);
+    }
+
+    .delta.bad { color: var(--danger); }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 380px;
+      gap: 14px;
+      margin-top: 14px;
+      align-items: start;
+    }
+
+    .main-stack {
+      display: grid;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface-panel);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.2;
+      font-weight: 850;
+      letter-spacing: 0;
+    }
+
+    .panel-sub {
+      margin-top: 3px;
+      color: var(--ink-muted);
+      font-size: 13px;
+    }
+
+    .priority-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      padding: 12px;
+    }
+
+    .product-priority {
+      border-bottom: 1px solid var(--line);
+      background: #fbfdff;
+    }
+
+    .priority {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 10px;
+      align-items: center;
+      min-height: 82px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fff;
+    }
+
+    .priority.active {
+      border-color: var(--brand-600);
+      background: var(--brand-50);
+      box-shadow: inset 3px 0 0 var(--brand-600);
+    }
+
+    .rank {
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--brand-50);
+      color: var(--brand-600);
+      font-weight: 800;
+    }
+
+    .priority-name {
+      font-weight: 800;
+      color: var(--ink-strong);
+    }
+
+    .priority-hint {
+      margin-top: 3px;
+      color: var(--ink-muted);
+      font-size: 13px;
+    }
+
+    .priority-count {
+      font-size: 24px;
+      font-weight: 850;
+      color: var(--danger);
+      text-align: right;
+    }
+
+    .chart-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .segmented,
+    .metric-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #f8fafc;
+    }
+
+    .segmented button,
+    .metric-toggle button {
+      height: 28px;
+      border: 0;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--ink-body);
+      padding: 0 10px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .segmented button.active,
+    .metric-toggle button.active {
+      background: var(--surface-panel);
+      color: var(--brand-600);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+
+    .chart-wrap {
+      padding: 14px 16px 8px;
+    }
+
+    .chart {
+      width: 100%;
+      height: 272px;
+      display: block;
+    }
+
+    .chart-summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 16px 14px;
+      color: var(--ink-body);
+      font-size: 13px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--warning);
+      flex: 0 0 auto;
+    }
+
+    .table-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+
+    .table-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      height: 31px;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink-body);
+      padding: 0 10px;
+      cursor: pointer;
+      font-weight: 750;
+    }
+
+    .pill.active {
+      border-color: var(--brand-600);
+      background: var(--brand-50);
+      color: var(--brand-600);
+    }
+
+    .table-scroll {
+      overflow: auto;
+      max-height: 520px;
+    }
+
+    table {
+      width: 100%;
+      min-width: 1180px;
+      border-collapse: collapse;
+    }
+
+    th,
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #f8fafc;
+      color: var(--ink-muted);
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    tbody tr {
+      cursor: pointer;
+    }
+
+    tbody tr:hover,
+    tbody tr.selected {
+      background: #eef5ff;
+    }
+
+    .sku-cell {
+      display: grid;
+      grid-template-columns: 42px minmax(160px, 1fr);
+      gap: 10px;
+      align-items: center;
+    }
+
+    .thumb {
+      width: 42px;
+      height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background:
+        linear-gradient(135deg, rgba(59, 130, 246, 0.18), transparent 45%),
+        linear-gradient(45deg, rgba(16, 185, 129, 0.16), transparent 55%),
+        #fff;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .thumb::after {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border: 2px solid rgba(15, 23, 42, 0.12);
+      border-radius: 4px;
+    }
+
+    .sku-title {
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-weight: 800;
+      color: var(--ink-strong);
+    }
+
+    .sku-sub {
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--ink-muted);
+      font-size: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--line-strong);
+      font-weight: 800;
+      font-size: 12px;
+      color: var(--ink-body);
+      background: #fff;
+    }
+
+    .badge.red { color: var(--danger); border-color: rgba(239, 68, 68, 0.45); background: #fff5f5; }
+    .badge.orange { color: #d97706; border-color: rgba(245, 158, 11, 0.5); background: #fffbeb; }
+    .badge.green { color: #059669; border-color: rgba(16, 185, 129, 0.5); background: #ecfdf5; }
+    .badge.blue { color: var(--brand-600); border-color: rgba(21, 91, 212, 0.35); background: var(--brand-50); }
+    .badge.grade-s { color: #047857; border-color: rgba(4, 120, 87, 0.5); background: #ecfdf5; }
+    .badge.grade-a { color: #2563eb; border-color: rgba(37, 99, 235, 0.45); background: #eff6ff; }
+    .badge.grade-b { color: #d97706; border-color: rgba(217, 119, 6, 0.55); background: #fffbeb; }
+    .badge.grade-c { color: #64748b; border-color: rgba(100, 116, 139, 0.45); background: #f8fafc; }
+    .badge.grade-d { color: #dc2626; border-color: rgba(220, 38, 38, 0.5); background: #fef2f2; }
+    .badge.grade-new { color: #7c3aed; border-color: rgba(124, 58, 237, 0.45); background: #f5f3ff; }
+    .badge.grade-missing { color: #155bd4; border-color: rgba(21, 91, 212, 0.35); background: #eff6ff; }
+    .badge.grade-unrated { color: #475569; border-color: rgba(71, 85, 105, 0.35); background: #f8fafc; }
+    .badge.grade-empty { color: var(--ink-muted); border-color: var(--line); background: #f8fafc; }
+
+    .recommendation-td {
+      min-width: 250px;
+      white-space: normal;
+    }
+
+    .recommendation-cell {
+      display: grid;
+      gap: 4px;
+      line-height: 1.35;
+    }
+
+    .recommendation-main {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-weight: 850;
+      color: var(--ink-strong);
+    }
+
+    .recommendation-bid {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--brand-600);
+      font-weight: 850;
+    }
+
+    .recommendation-note {
+      color: var(--ink-muted);
+      font-size: 12px;
+    }
+
+    .recommendation-note strong {
+      color: var(--ink-body);
+      font-weight: 850;
+    }
+
+    .number {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 800;
+      color: var(--ink-strong);
+    }
+
+    .money { color: var(--brand-600); }
+    .risk { color: var(--danger); }
+    .ok { color: var(--success); }
+    .warn { color: var(--warning); }
+
+    .drawer {
+      position: sticky;
+      top: 74px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface-panel);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .drawer-head {
+      padding: 16px;
+      border-bottom: 1px solid var(--line);
+      background: #fbfdff;
+    }
+
+    .drawer-title {
+      margin: 0;
+      font-size: 20px;
+      line-height: 1.2;
+      font-weight: 850;
+    }
+
+    .drawer-meta {
+      margin-top: 4px;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+
+    .drawer-body {
+      padding: 14px 16px 16px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .issue-box {
+      border-left: 3px solid var(--danger);
+      padding: 8px 10px;
+      background: #fff5f5;
+      color: var(--ink-body);
+      border-radius: 0 6px 6px 0;
+    }
+
+    .decision-box {
+      display: grid;
+      gap: 8px;
+      padding: 10px 12px;
+      border: 1px solid rgba(21, 91, 212, 0.18);
+      border-radius: 7px;
+      background: #f8fbff;
+    }
+
+    .decision-title {
+      color: var(--ink-muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .decision-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: var(--ink-strong);
+      font-weight: 900;
+    }
+
+    .decision-bid {
+      color: var(--brand-600);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: nowrap;
+    }
+
+    .decision-evidence {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink-body);
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    .detail-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--line);
+      color: var(--ink-body);
+    }
+
+    .detail-row strong {
+      color: var(--ink-strong);
+    }
+
+    .detail-status {
+      padding: 8px 10px;
+      border: 1px dashed var(--line-strong);
+      border-radius: 6px;
+      color: var(--ink-muted);
+      background: #f8fafc;
+      font-size: 13px;
+    }
+
+    .detail-kpis,
+    .bid-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .mini-metric {
+      min-width: 0;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fbfdff;
+    }
+
+    .mini-label {
+      color: var(--ink-muted);
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    .mini-value {
+      margin-top: 3px;
+      color: var(--ink-strong);
+      font-size: 16px;
+      line-height: 1.15;
+      font-weight: 850;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .mini-value.ok { color: var(--success); }
+    .mini-value.warn { color: var(--warning); }
+    .mini-value.risk { color: var(--danger); }
+    .mini-note {
+      margin-top: 3px;
+      color: var(--ink-muted);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .detail-section {
+      display: grid;
+      gap: 8px;
+    }
+
+    .detail-section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-weight: 850;
+      color: var(--ink-strong);
+    }
+
+    .section-count {
+      color: var(--ink-muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .ad-list {
+      display: grid;
+      gap: 8px;
+      max-height: 330px;
+      overflow: auto;
+      padding-right: 2px;
+    }
+
+    .ad-card {
+      display: grid;
+      gap: 7px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #fff;
+    }
+
+    .ad-card.missing-daily {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: #fffbeb;
+    }
+
+    .ad-card.ad-name-only {
+      padding: 10px 12px;
+    }
+
+    .ad-card.ad-name-only.closed {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      border-style: solid;
+      filter: grayscale(1);
+      opacity: 0.82;
+    }
+
+    .ad-title-row,
+    .ad-metrics,
+    .ad-bids {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ad-title {
+      flex: 1 1 180px;
+      min-width: 0;
+      color: var(--ink-strong);
+      font-weight: 850;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .ad-card.ad-name-only .ad-title-row {
+      flex-wrap: nowrap;
+    }
+
+    .ad-card.ad-name-only.closed .ad-title {
+      color: #64748b;
+    }
+
+    .ad-closed-badge {
+      flex: 0 0 auto;
+      border-color: #cbd5e1;
+      background: #e2e8f0;
+      color: #64748b;
+    }
+
+    .ad-meta {
+      color: var(--ink-muted);
+      font-size: 12px;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .ad-metrics span,
+    .ad-bids span {
+      display: inline-flex;
+      gap: 4px;
+      color: var(--ink-body);
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    .ad-metrics strong,
+    .ad-bids strong {
+      color: var(--ink-strong);
+      font-weight: 850;
+    }
+
+    .suggestions {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--ink-body);
+    }
+
+    .suggestions li + li {
+      margin-top: 6px;
+    }
+
+    .footer-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      color: var(--ink-muted);
+      border-top: 1px solid var(--line);
+      background: #fbfdff;
+    }
+
+    .pager {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+
+    .page-btn {
+      min-width: 56px;
+      height: 30px;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--brand-600);
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .page-btn:hover:not(:disabled) {
+      border-color: var(--brand-600);
+      background: var(--brand-50);
+    }
+
+    .page-btn:disabled {
+      color: var(--ink-muted);
+      background: #f8fafc;
+      cursor: not-allowed;
+      opacity: 0.58;
+    }
+
+    @media (max-width: 1280px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .workspace { grid-template-columns: 1fr; }
+      .drawer { position: static; }
+    }
+
+    @media (max-width: 760px) {
+      .page { padding: 10px; }
+      .command-bar { grid-template-columns: 1fr; }
+      .filters { justify-content: flex-start; }
+      .field, .button { flex: 1 1 136px; min-width: 0; }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .priority-grid { grid-template-columns: 1fr; }
+      .panel-head { align-items: flex-start; flex-direction: column; }
+      .chart { height: 220px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="command-bar">
+      <div class="title-block">
+        <div class="title-mark"></div>
+        <div>
+          <h1 class="title-main">广告效率工作台</h1>
+          <div class="title-sub" id="scopeLabel">全部店铺 · 本月</div>
+        </div>
+      </div>
+      <div></div>
+      <div class="filters">
+        <select class="field" id="shopSelect" aria-label="店铺">
+          <option value="all">全部店铺</option>
+        </select>
+        <select class="field" id="periodSelect" aria-label="周期">
+          <option>本月</option>
+          <option>上月</option>
+          <option>今年</option>
+          <option>自定义</option>
+        </select>
+        <input class="field date-field" value="2026/06/01" aria-label="开始日期" />
+        <input class="field date-field" value="2026/06/22" aria-label="结束日期" />
+        <button class="button primary" type="button">刷新数据</button>
+        <span class="updated">更新 15:58:20</span>
+      </div>
+    </section>
+
+    <section class="kpi-grid" aria-label="核心指标">
+      <article class="kpi">
+        <div class="kpi-label">广告销售额 <span class="delta bad">-12.4%</span></div>
+        <div class="kpi-value blue">£1,581</div>
+        <div class="kpi-note">30d 广告销售 · 同期 £1,805</div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-label">广告花费 <span class="delta">-8.4%</span></div>
+        <div class="kpi-value orange">£42.99</div>
+        <div class="kpi-note">花费占比 2.7%</div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-label">ACOS <span class="delta bad">+3.2%</span></div>
+        <div class="kpi-value red">34.8%</div>
+        <div class="kpi-note">目标 20% · 高于目标 14.8%</div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-label">TACOS <span class="delta bad">+1.1%</span></div>
+        <div class="kpi-value purple">5.1%</div>
+        <div class="kpi-note">广告花费 / 店铺总销售额</div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-label">点击 / 订单 <span class="delta">+6</span></div>
+        <div class="kpi-value green">218 / 16</div>
+        <div class="kpi-note">转化率 7.3%</div>
+      </article>
+      <article class="kpi">
+        <div class="kpi-label">待处理 ASIN <span class="delta bad">高风险 10</span></div>
+        <div class="kpi-value red">33</div>
+        <div class="kpi-note">按风险优先级排序</div>
+      </article>
+    </section>
+
+    <section class="workspace">
+      <div class="main-stack">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2 class="panel-title" id="chartTitle">广告趋势(本月)</h2>
+              <div class="panel-sub">花费、广告销售额、ACOS、TACOS 与订单趋势</div>
+            </div>
+            <div class="chart-controls">
+              <div class="segmented" aria-label="趋势维度">
+                <button type="button" class="active" data-chart="日">日</button>
+                <button type="button" data-chart="周">周</button>
+                <button type="button" data-chart="月">月</button>
+              </div>
+              <div class="metric-toggle" aria-label="指标">
+                <button type="button" class="active">花费</button>
+                <button type="button" class="active">销售额</button>
+                <button type="button" class="active">ACOS</button>
+                <button type="button">TACOS</button>
+              </div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <svg class="chart" viewBox="0 0 920 272" role="img" aria-label="广告趋势图">
+              <defs>
+                <linearGradient id="barBlue" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color="#3b82f6" stop-opacity="0.92" />
+                  <stop offset="1" stop-color="#60a5fa" stop-opacity="0.92" />
+                </linearGradient>
+                <linearGradient id="barRed" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color="#ef4444" stop-opacity="0.92" />
+                  <stop offset="1" stop-color="#f87171" stop-opacity="0.92" />
+                </linearGradient>
+              </defs>
+              <g stroke="#e2e8f0" stroke-width="1">
+                <line x1="48" y1="26" x2="880" y2="26" />
+                <line x1="48" y1="78" x2="880" y2="78" />
+                <line x1="48" y1="130" x2="880" y2="130" />
+                <line x1="48" y1="182" x2="880" y2="182" />
+                <line x1="48" y1="234" x2="880" y2="234" />
+              </g>
+              <g fill="#64748b" font-size="12" id="moneyAxisLabels">
+                <text x="28" y="239">0</text>
+              </g>
+              <g fill="#64748b" font-size="12">
+                <text x="888" y="31">50%</text>
+                <text x="888" y="83">40%</text>
+                <text x="888" y="135">30%</text>
+                <text x="888" y="187">20%</text>
+                <text x="888" y="239">0</text>
+              </g>
+              <g id="chartBars"></g>
+              <polyline id="acosLine" points="" fill="none" stroke="#10b981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+              <g id="chartLabels"></g>
+              <g fill="#64748b" font-size="13" id="xLabels"></g>
+              <g transform="translate(350 258)" font-size="13">
+                <rect x="0" y="-10" width="18" height="10" rx="2" fill="#3b82f6"></rect>
+                <text x="24" y="0" fill="#334155">广告销售额</text>
+                <rect x="112" y="-10" width="18" height="10" rx="2" fill="#ef4444"></rect>
+                <text x="136" y="0" fill="#334155">广告花费</text>
+                <circle cx="236" cy="-5" r="5" fill="#10b981"></circle>
+                <text x="248" y="0" fill="#334155">ACOS</text>
+              </g>
+            </svg>
+          </div>
+          <div class="chart-summary">
+            <span class="dot"></span>
+            <span>本周期广告花费下降 8.4%，但 ACOS 上升 3.2%，主要来自高花费低转化 ASIN。</span>
+          </div>
+        </section>
+
+        <section class="panel" data-products-panel>
+          <div class="table-toolbar">
+            <div>
+              <h2 class="panel-title">广告产品明细</h2>
+              <div class="panel-sub">点击优先项筛选，下方查看具体产品和处理建议</div>
+            </div>
+            <div class="table-actions">
+              <div class="pills">
+                <button class="pill active" type="button">全部 317</button>
+                <button class="pill" type="button">高风险 10</button>
+                <button class="pill" type="button">点击无订单 18</button>
+                <button class="pill" type="button">偏低竞价 10</button>
+                <button class="pill" type="button">正常竞价 33</button>
+                <button class="pill" type="button">观察期 55</button>
+              </div>
+              <button class="button" type="button" data-export-list>导出清单</button>
+            </div>
+          </div>
+          <div class="priority-grid product-priority">
+            <article class="priority">
+              <span class="rank">1</span>
+              <div>
+                <div class="priority-name">高 ACOS 且有花费</div>
+                <div class="priority-hint">优先降竞价 / 查搜索词</div>
+              </div>
+              <div class="priority-count">10</div>
+            </article>
+            <article class="priority">
+              <span class="rank">2</span>
+              <div>
+                <div class="priority-name">有点击无订单</div>
+                <div class="priority-hint">查主图、价格、评论</div>
+              </div>
+              <div class="priority-count">18</div>
+            </article>
+            <article class="priority">
+              <span class="rank">3</span>
+              <div>
+                <div class="priority-name">偏低竞价</div>
+                <div class="priority-hint">有转化潜力可提价</div>
+              </div>
+              <div class="priority-count">10</div>
+            </article>
+            <article class="priority">
+              <span class="rank">4</span>
+              <div>
+                <div class="priority-name">调价观察期</div>
+                <div class="priority-hint">到期后再判断动作</div>
+              </div>
+              <div class="priority-count">55</div>
+            </article>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>SKU / ASIN</th>
+                  <th>店铺</th>
+                  <th>运营</th>
+                  <th>等级</th>
+                  <th>问题类型</th>
+                  <th>处理建议</th>
+                  <th>CPC / 售价</th>
+                  <th>ACOS</th>
+                  <th>TACOS</th>
+                  <th>点击 / 订单</th>
+                  <th>30d 花费 / 销售</th>
+                  <th>数据截止</th>
+                </tr>
+              </thead>
+              <tbody id="tableBody"><tr><td colspan="13" class="loading">&#21152;&#36733;&#20013;...</td></tr></tbody>
+            </table>
+          </div>
+          <div class="footer-line">
+            <span id="paginationInfo">第 1 / 1 页 · 每页 20</span>
+            <div class="pager" aria-label="广告产品分页">
+              <button type="button" class="page-btn" data-page-dir="-1">上一页</button>
+              <button type="button" class="page-btn" data-page-dir="1">下一页</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="drawer" aria-label="广告详情">
+        <div class="drawer-head">
+          <h2 class="drawer-title" id="drawerSku">-</h2>
+          <div class="drawer-meta" id="drawerMeta">-</div>
+        </div>
+        <div class="drawer-body">
+          <div class="issue-box" id="drawerIssue">等待数据加载</div>
+          <div class="decision-box" id="drawerDecision">
+            <div class="decision-title">处理建议</div>
+            <div class="decision-main"><span>等待数据加载</span><span class="decision-bid">-</span></div>
+          </div>
+          <div class="detail-status" id="drawerDetailStatus">-</div>
+          <div class="detail-kpis" id="drawerSummaryGrid"></div>
+          <div class="detail-list">
+            <div class="detail-row"><span>30d 花费</span><strong id="drawerSpend">-</strong></div>
+            <div class="detail-row"><span>广告销售额</span><strong id="drawerSales">-</strong></div>
+            <div class="detail-row"><span>CPC / 售价</span><strong id="drawerCpc">-</strong></div>
+            <div class="detail-row"><span>ACOS / TACOS</span><strong id="drawerAcos">-</strong></div>
+            <div class="detail-row"><span>点击 / 订单</span><strong id="drawerClicks">-</strong></div>
+          </div>
+          <div class="detail-section">
+            <div class="detail-section-head">
+              <div class="section-title" id="drawerBidTitle">-</div>
+              <div class="section-count" id="drawerBidMeta">-</div>
+            </div>
+            <div class="bid-grid" id="drawerBidGrid"></div>
+            <div class="ad-list" id="drawerBidSuggestions"></div>
+          </div>
+          <div class="detail-section">
+            <div class="detail-section-head">
+              <div class="section-title" id="drawerDailyTitle">-</div>
+              <div class="section-count" id="drawerDailyCount">-</div>
+            </div>
+            <div class="ad-list" id="drawerCampaigns"></div>
+          </div>
+          <div>
+            <div class="priority-name">建议</div>
+            <ol class="suggestions" id="drawerSuggestions"><li>等待数据加载</li></ol>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+
+(function () {
+  const TXT = {
+    allShop: '\u5168\u90e8\u5e97\u94fa',
+    month: '\u672c\u6708',
+    prevMonth: '\u4e0a\u6708',
+    year: '\u672c\u5e74',
+    custom: '\u81ea\u5b9a\u4e49',
+    refresh: '\u5237\u65b0\u6570\u636e',
+    updated: '\u66f4\u65b0',
+    loading: '\u52a0\u8f7d\u4e2d...',
+    noData: '\u6682\u65e0\u6570\u636e',
+    workbench: '\u5e7f\u544a\u6548\u7387\u5de5\u4f5c\u53f0',
+    sales: '\u5e7f\u544a\u9500\u552e\u989d',
+    spend: '\u5e7f\u544a\u82b1\u8d39',
+    acos: 'ACOS',
+    tacos: 'TACOS',
+    clicksOrders: '\u70b9\u51fb / \u8ba2\u5355',
+    pending: '\u5f85\u5904\u7406 ASIN',
+    todayPriority: '\u4eca\u65e5\u4f18\u5148\u5904\u7406',
+    prioritySub: '\u6309\u82b1\u8d39\u3001ACOS\u3001\u70b9\u51fb\u65e0\u8ba2\u5355\u548c\u89c2\u5bdf\u5230\u671f\u7efc\u5408\u6392\u5e8f',
+    export: '\u5bfc\u51fa\u6e05\u5355',
+    highAcos: '\u9ad8 ACOS \u4e14\u6709\u82b1\u8d39',
+    highAcosHint: '\u4f18\u5148\u964d\u7ade\u4ef7 / \u67e5\u641c\u7d22\u8bcd',
+    noOrder: '\u6709\u70b9\u51fb\u65e0\u8ba2\u5355',
+    noOrderHint: '\u67e5\u4e3b\u56fe\u3001\u4ef7\u683c\u3001\u8bc4\u8bba',
+    lowBid: '\u504f\u4f4e\u7ade\u4ef7',
+    lowBidHint: '\u6709\u8f6c\u5316\u6f5c\u529b\u53ef\u63d0\u4ef7',
+    observe: '\u8c03\u4ef7\u89c2\u5bdf\u671f',
+    observeHint: '\u5230\u671f\u540e\u518d\u5224\u65ad\u52a8\u4f5c',
+    trendBase: '\u5e7f\u544a\u8d8b\u52bf',
+    day: '\u65e5',
+    week: '\u5468',
+    mon: '\u6708',
+    productDetail: '\u5e7f\u544a\u4ea7\u54c1\u660e\u7ec6',
+    tableSub: '\u70b9\u51fb\u884c\u67e5\u770b\u5904\u7406\u5efa\u8bae',
+    all: '\u5168\u90e8',
+    highRisk: '\u9ad8\u98ce\u9669',
+    normalBid: '\u6b63\u5e38\u7ade\u4ef7',
+    review: '\u5f85\u590d\u6838',
+    sku: 'SKU / ASIN',
+    shop: '\u5e97\u94fa',
+    op: '\u8fd0\u8425',
+    grade: '\u7b49\u7ea7',
+    issue: '\u95ee\u9898\u7c7b\u578b',
+    bid: '\u5904\u7406\u5efa\u8bae',
+    cpcPrice: 'CPC / \u552e\u4ef7',
+    spendSales: '30d \u82b1\u8d39 / \u9500\u552e',
+    action: '\u5efa\u8bae\u52a8\u4f5c',
+    deadline: '\u6570\u636e\u622a\u6b62',
+    detail: '\u6570\u636e\u8be6\u60c5',
+    advice: '\u5efa\u8bae',
+    reduceBid: '\u964d\u7ade\u4ef7',
+    pauseObserve: '\u6682\u505c / \u5426\u8bcd',
+    raiseBid: '\u63d0\u7ade\u4ef7',
+    keepObserve: '\u7ee7\u7eed\u89c2\u5bdf',
+    checkData: '\u67e5\u770b\u6570\u636e',
+    currencyDash: '-',
+    dataLoadFail: '\u6570\u636e\u52a0\u8f7d\u5931\u8d25\uff0c\u8bf7\u5237\u65b0\u91cd\u8bd5'
+  };
+
+  let currentShop = 'all';
+  let period = 'month';
+  let rangeStart = '';
+  let rangeEnd = '';
+  let products = [];
+  let summary = null;
+  let trend = null;
+  let stats = null;
+  let page = 1;
+  const pageSize = 20;
+  let activeFilter = 'all';
+  let chartMode = 'day';
+  let refreshSeq = 0;
+  let forceNextReloadRefresh = false;
+  let currentRefreshToken = '';
+  let drawerDetailSeq = 0;
+
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const num = v => Number.isFinite(Number(v)) ? Number(v) : 0;
+  const fmt = (v, d = 0) => Number.isFinite(Number(v)) ? Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : '-';
+  const pct = v => Number.isFinite(Number(v)) ? Number(v).toFixed(1) + '%' : '-';
+  const money = (v, c = '') => (c || '$') + fmt(v, 2);
+  const today = new Date();
+  const yday = new Date(today); yday.setDate(today.getDate() - 1);
+  const dateText = d => d.toISOString().slice(0, 10);
+  const slashDate = d => String(d || '').replaceAll('-', '/');
+  const monthStart = () => dateText(new Date(yday.getFullYear(), yday.getMonth(), 1));
+  const prevMonthStart = () => dateText(new Date(yday.getFullYear(), yday.getMonth() - 1, 1));
+  const prevMonthEnd = () => dateText(new Date(yday.getFullYear(), yday.getMonth(), 0));
+  const yearStart = () => dateText(new Date(yday.getFullYear(), 0, 1));
+
+  const shopSelect = $('shopSelect');
+  const periodSelect = $('periodSelect');
+  const scopeLabel = $('scopeLabel');
+  const chartTitle = $('chartTitle');
+  const chartBars = $('chartBars');
+  const chartLabels = $('chartLabels');
+  const xLabels = $('xLabels');
+  const moneyAxisLabels = $('moneyAxisLabels');
+  const acosLine = $('acosLine');
+  const tableBody = $('tableBody');
+  const dateInputs = Array.from(document.querySelectorAll('.date-field'));
+  const kpiGrid = document.querySelector('.kpi-grid');
+  const updated = document.querySelector('.updated');
+  const refreshBtn = document.querySelector('.button.primary');
+  const productPanel = document.querySelector('[data-products-panel]');
+  const priorityGrid = productPanel.querySelector('.priority-grid');
+  const pills = productPanel.querySelector('.pills');
+  const exportBtn = productPanel.querySelector('[data-export-list]');
+  const tableScroll = productPanel.querySelector('.table-scroll');
+  const paginationInfo = $('paginationInfo');
+  const pager = productPanel.querySelector('.pager');
+
+  function initStatic() {
+    document.title = TXT.workbench;
+    document.querySelector('.title-main').textContent = TXT.workbench;
+    refreshBtn.textContent = TXT.refresh;
+    dateInputs.forEach(input => { input.type = 'date'; input.removeAttribute('value'); });
+    periodSelect.innerHTML = [
+      ['month', TXT.month], ['prevMonth', TXT.prevMonth], ['year', TXT.year], ['custom', TXT.custom]
+    ].map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('');
+    document.querySelectorAll('.segmented button').forEach(btn => {
+      const map = { '\u65e5': 'day', '\u5468': 'week', '\u6708': 'month' };
+      btn.dataset.chart = map[btn.textContent.trim()] || btn.dataset.chart || 'day';
+    });
+    exportBtn.textContent = TXT.export;
+    productPanel.querySelector('.panel-title').textContent = TXT.productDetail;
+    productPanel.querySelector('.panel-sub').textContent = TXT.tableSub;
+    pills.innerHTML = [
+      ['all', TXT.all], ['high', TXT.highRisk], ['noorder', TXT.noOrder], ['low', TXT.lowBid], ['normal', TXT.normalBid], ['observe', TXT.observe]
+    ].map(([v, t], i) => '<button class="pill' + (i === 0 ? ' active' : '') + '" type="button" data-filter="' + v + '">' + t + '</button>').join('');
+    const headers = [TXT.sku, TXT.shop, TXT.op, TXT.grade, TXT.issue, TXT.bid, TXT.cpcPrice, 'ACOS', 'TACOS', TXT.clicksOrders, TXT.spendSales, TXT.deadline];
+    document.querySelector('thead tr').innerHTML = headers.map(h => '<th>' + h + '</th>').join('');
+  }
+
+  function applyRange() {
+    if (period === 'prevMonth') { rangeStart = prevMonthStart(); rangeEnd = prevMonthEnd(); }
+    else if (period === 'year') { rangeStart = yearStart(); rangeEnd = dateText(yday); }
+    else if (period === 'month') { rangeStart = monthStart(); rangeEnd = dateText(yday); }
+    dateInputs[0].value = rangeStart;
+    dateInputs[1].value = rangeEnd;
+  }
+
+  function periodLabel() {
+    return periodSelect.options[periodSelect.selectedIndex]?.textContent || TXT.month;
+  }
+
+  function updateScope() {
+    const shopLabel = shopSelect.options[shopSelect.selectedIndex]?.textContent || TXT.allShop;
+    scopeLabel.textContent = shopLabel + ' \u00b7 ' + periodLabel();
+  }
+
+  function qsBase(refreshToken = '') {
+    const q = new URLSearchParams({ group: 'ph', start: rangeStart, end: rangeEnd });
+    if (currentShop !== 'all') q.set('shop', currentShop);
+    if (refreshToken) q.set('refresh', refreshToken);
+    return q;
+  }
+
+  async function fetchJSON(url) {
+    const token = window.AUTH && AUTH.getToken ? AUTH.getToken() : '';
+    const res = await fetch(url, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
+    if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
+    return res.json();
+  }
+
+  function compare(cur, base, invert = false) {
+    cur = num(cur); base = num(base);
+    if (!base) return { text: '-', bad: false };
+    const d = (cur - base) / base * 100;
+    const improved = invert ? d <= 0 : d >= 0;
+    return { text: (d > 0 ? '+' : '') + d.toFixed(1) + '%', bad: !improved };
+  }
+
+  function positive(v) {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  function actionFor(p) {
+    const cost = num(p.cost), sales = num(p.sales), clicks = num(p.clicks), orders = num(p.orders), acos = num(p.acos);
+    const tier = String(p.bid_business_tier || '');
+    if (cost > 0 && sales > 0 && acos >= 45) return { label: TXT.reduceBid, cls: 'red', key: 'high', issue: TXT.highAcos };
+    if (cost > 0 && clicks >= 8 && orders <= 0) return { label: TXT.pauseObserve, cls: 'orange', key: 'noorder', issue: TXT.noOrder };
+    if (tier.includes('\u8c03\u4ef7\u89c2\u5bdf')) return { label: TXT.keepObserve, cls: 'blue', key: 'observe', issue: TXT.observe };
+    if (tier.includes('\u504f\u4f4e') || (orders > 0 && acos > 0 && acos <= 20)) return { label: TXT.raiseBid, cls: 'green', key: 'low', issue: TXT.lowBid };
+    return { label: TXT.keepObserve, cls: 'green', key: 'normal', issue: TXT.normalBid };
+  }
+
+  function actionDetailFor(p) {
+    const act = actionFor(p);
+    if (act.key === 'high') {
+      return ['先降竞价 10%-15%', '检查搜索词，否定高点击无订单词', '3 天后复盘 ACOS 和订单'];
+    }
+    if (act.key === 'noorder') {
+      return ['检查主图、价格和评论是否影响转化', '暂停或否定无订单高点击词', '必要时暂停观察'];
+    }
+    if (act.key === 'low') {
+      return ['提竞价 5%-10%', '观察曝光、点击和订单是否上升', 'ACOS 超过目标后回调'];
+    }
+    if (act.key === 'observe') {
+      return ['先不动，等观察期结束', '复盘近 3 天点击、订单和 ACOS', '异常再降价或否词'];
+    }
+    return ['暂不调价', '继续观察近 7 天转化', '无异常时不做当天调整'];
+  }
+
+  function suggestedBidFor(p, suggestions = []) {
+    const direct = positive(p?.modified_bid) || positive(p?.suggested_bid);
+    const fromDetail = (suggestions || []).map(s => positive(s.modified_bid) || positive(s.suggested_bid)).find(Boolean);
+    if (direct || fromDetail) return direct || fromDetail;
+    const current = currentBidFor(p);
+    if (!current) return null;
+    const act = actionFor(p);
+    if (act.key === 'high') return current * 0.88;
+    if (act.key === 'low') {
+      const cap = positive(p.safe_bid_cap);
+      const raised = current * 1.08;
+      return cap ? Math.min(raised, cap) : raised;
+    }
+    return null;
+  }
+
+  function recommendationBidText(p, suggestions = []) {
+    const bid = suggestedBidFor(p, suggestions);
+    if (bid != null) return money(bid, p.currency || '');
+    const act = actionFor(p);
+    if (act.key === 'high') return '-10%~15%';
+    if (act.key === 'low') return '+5%~10%';
+    if (act.key === 'noorder') return '先否词/暂停';
+    return '暂不调价';
+  }
+
+  function recommendationEvidence(p) {
+    const evidence = [
+      'ACOS ' + pct(p.acos),
+      '点击/单 ' + fmt(p.clicks) + '/' + fmt(p.orders),
+      '花费 ' + money(p.cost, p.currency || '')
+    ];
+    const tier = p.bid_business_tier || '';
+    if (tier) evidence.unshift(tier);
+    if (p.bid_risk_status && p.bid_risk_status.length) evidence.push(p.bid_risk_status.slice(0, 2).join('、'));
+    if (p.bid_logic_desc) evidence.push(p.bid_logic_desc);
+    return evidence.filter(Boolean);
+  }
+
+  function renderRecommendationCell(p) {
+    const act = actionFor(p);
+    const firstStep = actionDetailFor(p)[0];
+    const evidence = recommendationEvidence(p).slice(0, 2).join(' · ');
+    return '<div class="recommendation-cell">' +
+      '<div class="recommendation-main"><span class="badge ' + act.cls + '">' + esc(firstStep) + '</span><span class="recommendation-bid">' + esc(recommendationBidText(p)) + '</span></div>' +
+      '<div class="recommendation-note"><strong>' + esc(act.issue) + '</strong>' + (evidence ? ' · ' + esc(evidence) : '') + '</div>' +
+    '</div>';
+  }
+
+  function renderDecisionBox(p, suggestions = []) {
+    const act = actionFor(p);
+    const steps = actionDetailFor(p);
+    const chips = recommendationEvidence(p).slice(0, 4).map(x => '<span class="chip">' + esc(x) + '</span>').join('');
+    return '<div class="decision-title">处理建议</div>' +
+      '<div class="decision-main"><span>' + esc(steps[0]) + '</span><span class="decision-bid">' + esc(recommendationBidText(p, suggestions)) + '</span></div>' +
+      '<div class="decision-evidence"><span class="chip">' + esc(act.issue) + '</span>' + chips + '</div>';
+  }
+
+  const GRADE_META = {
+    S: 'grade-s',
+    A: 'grade-a',
+    B: 'grade-b',
+    C: 'grade-c',
+    D: 'grade-d',
+    E: 'grade-d',
+    NEW: 'grade-new'
+  };
+
+  function gradeMetaFor(p) {
+    const raw = String(p.product_grade || p.grade || p.product_level || '').trim();
+    if (!raw) return { label: '-', cls: 'grade-empty', title: '\u6682\u65e0\u7b49\u7ea7' };
+    const upper = raw.toUpperCase();
+    const normalized = upper.replace(/^\u65b0/, '');
+    let cls = GRADE_META[upper] || GRADE_META[normalized] || 'grade-empty';
+    if (raw.includes('\u8bc4\u5206\u7f3a\u5931')) cls = 'grade-missing';
+    if (raw.includes('\u672a\u8bc4\u7ea7') || raw.includes('\u672a\u77e5')) cls = 'grade-unrated';
+    const tips = [
+      p.product_grade_reason || '',
+      p.grade_sales_90d_per_day != null ? '90d\u65e5\u5747: ' + fmt(p.grade_sales_90d_per_day, 2) : '',
+      p.grade_sales_30d_units != null ? '30d\u9500\u91cf: ' + fmt(p.grade_sales_30d_units) : '',
+      p.grade_gross_margin_pct != null ? '\u6bdb\u5229\u7387: ' + pct(num(p.grade_gross_margin_pct) * 100) : ''
+    ].filter(Boolean).join('\n');
+    return { label: raw, cls, title: tips || raw };
+  }
+
+  function gradeFor(p) {
+    return gradeMetaFor(p).label;
+  }
+
+  function renderGradeBadge(p) {
+    const meta = gradeMetaFor(p);
+    return '<span class="badge ' + meta.cls + '" title="' + esc(meta.title) + '">' + esc(meta.label) + '</span>';
+  }
+
+  function currentBidFor(p) {
+    return positive(p?.current_bid);
+  }
+
+  function productPriceFor(p) {
+    const direct = positive(p?.price) || positive(p?.avg_sale_price_d30);
+    if (direct) return direct;
+    const cpc = positive(p?.cpc);
+    const ratio = positive(p?.cpc_price_ratio);
+    return cpc && ratio ? cpc / ratio : null;
+  }
+
+  function compactNumberMaybe(v, d = 2) {
+    return positive(v) == null ? '-' : fmt(v, d);
+  }
+
+  function cpcPriceText(p) {
+    return compactNumberMaybe(p?.cpc, 2) + ' / ' + compactNumberMaybe(productPriceFor(p), 2);
+  }
+
+  function drawerCpcPriceText(summary, row, bid, currency) {
+    const price = productPriceFor(bid) || productPriceFor(row);
+    return moneyMaybe(summary.cpc, currency) + ' / ' + moneyPositiveMaybe(price, bid.currency || currency || row.currency || '');
+  }
+
+  function highCount() { return products.filter(p => actionFor(p).key === 'high').length; }
+  function noOrderCount() { return products.filter(p => actionFor(p).key === 'noorder').length; }
+  function tierCount(match) { return (stats?.tiers || []).find(t => String(t.tier || '').includes(match))?.sku_count || 0; }
+
+  function renderKpiSkeleton() {
+    kpiGrid.innerHTML = Array.from({ length: 6 }, (_, i) => (
+      '<article class="kpi skeleton" aria-hidden="true">' +
+        '<span class="kpi-skel-line"></span>' +
+        '<span class="kpi-skel-value" style="width:' + (i % 2 ? 54 : 66) + '%"></span>' +
+        '<span class="kpi-skel-note"></span>' +
+      '</article>'
+    )).join('');
+  }
+
+  function renderKpis() {
+    const y = summary?.yesterday || {};
+    const b = summary?.baseline_7d || {};
+    const values = [
+      [TXT.sales, money(y.sales, '$'), '30d ' + TXT.sales + ' \u00b7 ' + money(b.sales, '$'), compare(y.sales, b.sales), 'blue'],
+      [TXT.spend, money(y.cost, '$'), TXT.tacos + ' ' + pct(y.tcos), compare(y.cost, b.cost, true), 'orange'],
+      [TXT.acos, pct(y.acos), '\u76ee\u6807 20% \u00b7 \u9ad8\u4e8e\u76ee\u6807 ' + pct(num(y.acos) - 20), compare(y.acos, b.acos, true), 'red'],
+      [TXT.tacos, pct(y.tcos), TXT.spend + ' / \u5e97\u94fa\u603b\u9500\u552e\u989d', compare(y.tcos, b.tcos, true), 'purple'],
+      [TXT.clicksOrders, fmt(y.clicks) + ' / ' + fmt(y.orders), '\u8f6c\u5316\u7387 ' + pct(y.cvr), compare(y.orders, b.orders), 'green'],
+      [TXT.pending, fmt(stats?.total || products.length), '\u6309\u98ce\u9669\u4f18\u5148\u7ea7\u6392\u5e8f', { text: TXT.highRisk + ' ' + fmt(highCount()), bad: true }, 'red']
+    ];
+    kpiGrid.innerHTML = values.map(([label, value, note, d, color]) => '<article class="kpi"><div class="kpi-label">' + label + '<span class="delta ' + (d.bad ? 'bad' : '') + '">' + d.text + '</span></div><div class="kpi-value ' + color + '">' + value + '</div><div class="kpi-note">' + note + '</div></article>').join('');
+  }
+
+  function renderPriority() {
+    const low = tierCount('\u504f\u4f4e') || products.filter(p => actionFor(p).key === 'low').length;
+    const observe = tierCount('\u89c2\u5bdf') || 0;
+    const cards = [
+      [1, TXT.highAcos, TXT.highAcosHint, highCount(), 'high'],
+      [2, TXT.noOrder, TXT.noOrderHint, noOrderCount(), 'noorder'],
+      [3, TXT.lowBid, TXT.lowBidHint, low, 'low'],
+      [4, TXT.observe, TXT.observeHint, observe, 'observe']
+    ];
+    priorityGrid.innerHTML = cards.map(c => '<article class="priority' + (activeFilter === c[4] ? ' active' : '') + '" data-filter="' + c[4] + '"><span class="rank">' + c[0] + '</span><div><div class="priority-name">' + c[1] + '</div><div class="priority-hint">' + c[2] + '</div></div><div class="priority-count">' + fmt(c[3]) + '</div></article>').join('');
+  }
+
+  function filteredProducts() {
+    let arr = products.slice();
+    if (activeFilter === 'high') arr = arr.filter(p => actionFor(p).key === 'high');
+    if (activeFilter === 'noorder') arr = arr.filter(p => actionFor(p).key === 'noorder');
+    if (activeFilter === 'low') arr = arr.filter(p => actionFor(p).key === 'low');
+    if (activeFilter === 'normal') arr = arr.filter(p => actionFor(p).key === 'normal');
+    if (activeFilter === 'observe') arr = arr.filter(p => actionFor(p).key === 'observe');
+    arr.sort((a, b) => num(b.cost) - num(a.cost));
+    return arr;
+  }
+
+  function syncFilterControls() {
+    document.querySelectorAll('.pill').forEach(b => b.classList.toggle('active', b.dataset.filter === activeFilter));
+    priorityGrid.querySelectorAll('.priority').forEach(card => card.classList.toggle('active', card.dataset.filter === activeFilter));
+  }
+
+  function renderTable() {
+    const arr = filteredProducts();
+    const pages = Math.max(1, Math.ceil(arr.length / pageSize));
+    page = Math.min(page, pages);
+    const rows = arr.slice((page - 1) * pageSize, page * pageSize);
+    paginationInfo.textContent = '\u7b2c ' + page + ' / ' + pages + ' \u9875 \u00b7 \u6bcf\u9875 20';
+    pager.querySelector('[data-page-dir="-1"]').disabled = page <= 1;
+    pager.querySelector('[data-page-dir="1"]').disabled = page >= pages || !arr.length;
+    if (!rows.length) {
+      tableBody.innerHTML = '<tr><td colspan="12" class="loading">' + TXT.noData + '</td></tr>';
+      return;
+    }
+    tableBody.innerHTML = rows.map((p, i) => {
+      const act = actionFor(p);
+      const idx = (page - 1) * pageSize + i;
+      const img = p.image_url ? '<img class="thumb" src="' + esc(localProductImage(p.image_url, true)) + '" loading="lazy" onerror="this.className=\'thumb\';this.removeAttribute(\'src\');">' : '<div class="thumb"></div>';
+      const displaySku = p.local_sku || p.sku || p.seller_sku || p.ad_sku || p.asin_masked || '-';
+      const asinText = p.asin || p.asin_masked || '';
+      const title = p.product_name || p.seller_sku || p.ad_sku || '-';
+      const sub = (asinText ? asinText + ' \u00b7 ' : '') + title;
+      return '<tr data-index="' + idx + '" class="' + (i === 0 ? 'selected' : '') + '"><td><div class="sku-cell">' + img + '<div><div class="sku-title">' + esc(displaySku) + '</div><div class="sku-sub">' + esc(sub) + '</div></div></div></td><td><strong>' + esc(p.shop_name || '-') + '</strong></td><td>' + esc(p.merchandising || '-') + '</td><td>' + renderGradeBadge(p) + '</td><td><span class="badge ' + act.cls + '">' + act.issue + '</span></td><td class="recommendation-td">' + renderRecommendationCell(p) + '</td><td class="number">' + esc(cpcPriceText(p)) + '</td><td class="number ' + (num(p.acos) > 45 ? 'risk' : 'ok') + '">' + pct(p.acos) + '</td><td class="number">-</td><td class="number">' + fmt(p.clicks) + ' / ' + fmt(p.orders) + '</td><td class="number money">' + money(p.cost, p.currency || '') + ' / ' + money(p.sales, p.currency || '') + '</td><td>' + esc(rangeEnd || '-') + '</td></tr>';
+    }).join('');
+  }
+
+  function changeProductPage(delta) {
+    const total = filteredProducts().length;
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const nextPage = Math.max(1, Math.min(pages, page + delta));
+    if (nextPage === page) return;
+    page = nextPage;
+    renderTable();
+    setDrawer(filteredProducts()[(page - 1) * pageSize] || filteredProducts()[0]);
+    if (tableScroll) tableScroll.scrollTop = 0;
+  }
+
+  function moneyMaybe(v, c = '') {
+    return Number.isFinite(Number(v)) ? money(v, c) : '-';
+  }
+
+  function moneyPositiveMaybe(v, c = '') {
+    const n = positive(v);
+    return n == null ? '-' : money(n, c);
+  }
+
+  function miniMetric(label, value, tone = '', note = '') {
+    return '<div class="mini-metric">' +
+      '<div class="mini-label">' + esc(label) + '</div>' +
+      '<div class="mini-value ' + tone + '">' + esc(value) + '</div>' +
+      (note ? '<div class="mini-note">' + esc(note) + '</div>' : '') +
+    '</div>';
+  }
+
+  function campaignName(c) {
+    return c.campaign_name || (c.campaign_id ? '广告活动 ' + c.campaign_id : '-');
+  }
+
+  function campaignClosedLabel(c) {
+    if (!c || !c.is_closed) return '';
+    const reason = String(c.closed_reason || '');
+    if (reason.includes('暂停') || reason.toLowerCase().includes('paused')) return '已暂停';
+    return '已关闭';
+  }
+
+  function campaignCard(c) {
+    const name = campaignName(c);
+    const closedLabel = campaignClosedLabel(c);
+    return '<div class="ad-card ad-name-only' + (closedLabel ? ' closed' : '') + '">' +
+      '<div class="ad-title-row"><div class="ad-title" title="' + esc(name) + '">' + esc(name) + '</div>' +
+      (closedLabel ? '<span class="badge ad-closed-badge" title="' + esc(c.closed_reason || closedLabel) + '">' + esc(closedLabel) + '</span>' : '') +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderCampaignList(list) {
+    if (!list || !list.length) {
+      return '<div class="detail-status">BI统计暂无匹配广告</div>';
+    }
+    return list.map(item => campaignCard(item)).join('');
+  }
+
+  function renderBidSuggestions(list, currency) {
+    if (!list || !list.length) return '';
+    return list.map(s => {
+      const title = s.campaign || s.placement || '竞价建议';
+      const meta = [s.placement, s.review_status, s.created_at].filter(Boolean).join(' · ');
+      const placementLine = [
+        s.current_placement_pct != null ? '当前加价 ' + pct(num(s.current_placement_pct)) : '',
+        s.suggested_placement_pct != null ? '建议加价 ' + pct(num(s.suggested_placement_pct)) : '',
+        s.modified_placement_pct != null ? '已改加价 ' + pct(num(s.modified_placement_pct)) : '',
+        s.budget_adj_pct != null ? '预算调整 ' + pct(num(s.budget_adj_pct)) : '',
+        s.target_acos != null ? '目标 ACOS ' + pct(num(s.target_acos)) : ''
+      ].filter(Boolean).join(' · ');
+      return '<div class="ad-card">' +
+        '<div class="ad-title-row"><div class="ad-title" title="' + esc(title) + '">' + esc(title) + '</div><span class="badge blue">建议</span></div>' +
+        (meta ? '<div class="ad-meta">' + esc(meta) + '</div>' : '') +
+        '<div class="ad-bids">' + renderSuggestionBidLine(s, currency) + '</div>' +
+        (placementLine ? '<div class="ad-meta">' + esc(placementLine) + '</div>' : '') +
+        (s.logic_desc ? '<div class="ad-meta">' + esc(s.logic_desc) + '</div>' : '') +
+      '</div>';
+    }).join('');
+  }
+
+  function renderSuggestionBidLine(s, currency) {
+    const items = [
+      ['当前', moneyPositiveMaybe(s.current_bid, currency)],
+      ['建议', moneyPositiveMaybe(s.suggested_bid, currency)],
+      ['修改', moneyPositiveMaybe(s.modified_bid, currency)]
+    ].filter(x => x[1] !== '-');
+    return items.length ? items.map(x => '<span>' + x[0] + '<strong>' + esc(x[1]) + '</strong></span>').join('') : '<span>暂无有效竞价<strong>-</strong></span>';
+  }
+
+  function renderBidReferenceGrid(row, bid, suggestions, currency) {
+    const cur = bid.currency || currency || '';
+    const suggested = positive(suggestedBidFor(row, suggestions));
+    const current = positive(bid.current_bid) || positive(row.current_bid);
+    const safeCap = positive(bid.safe_bid_cap) || positive(row.safe_bid_cap);
+    const price = positive(bid.price) || positive(bid.avg_sale_price_d30);
+    const metrics = [
+      suggested ? ['建议竞价', money(suggested, cur), actionFor(row).key === 'high' ? 'risk' : 'ok', actionDetailFor(row)[0]] : null,
+      current ? ['当前竞价', money(current, cur)] : null,
+      positive(bid.effective_bid) ? ['有效竞价', money(positive(bid.effective_bid), cur)] : null,
+      positive(bid.configured_bid) ? ['配置竞价', money(positive(bid.configured_bid), cur)] : null,
+      positive(bid.final_bid) ? ['最终竞价', money(positive(bid.final_bid), cur)] : null,
+      safeCap ? ['安全上限', money(safeCap, cur)] : null,
+      price ? ['售价', money(price, cur)] : null,
+      positive(bid.actual_cpc_d30) ? ['30d CPC', money(positive(bid.actual_cpc_d30), cur)] : null,
+      positive(bid.cpc_price_ratio) ? ['CPC/售价', pct(positive(bid.cpc_price_ratio) * 100)] : null
+    ].filter(Boolean);
+    if (!metrics.length) {
+      return '<div class="detail-status" style="grid-column:1/-1">暂无有效竞价参考</div>';
+    }
+    return metrics.map(x => miniMetric(x[0], x[1], x[2] || '', x[3] || '')).join('');
+  }
+
+  function productDetailQuery(row) {
+    const q = qsBase(currentRefreshToken);
+    if (row.shop_name) q.set('shop_name', row.shop_name);
+    if (row.asin) q.set('asin', row.asin);
+    if (row.ad_sku) q.set('ad_sku', row.ad_sku);
+    if (row.seller_sku) q.set('seller_sku', row.seller_sku);
+    if (row.local_sku) q.set('local_sku', row.local_sku);
+    return q;
+  }
+
+  function renderDrawerDetail(row, detail) {
+    const campaigns = detail.campaigns || [];
+    const detailSummary = detail.summary || {};
+    const hasDetailSummary = ['cost', 'sales', 'clicks', 'orders', 'impressions'].some(k => num(detailSummary[k]) > 0);
+    const summary = hasDetailSummary ? detailSummary : row;
+    const currency = summary.currency || row.currency || '';
+    const bid = detail.bid_snapshot || {};
+    const suggestions = detail.bid_suggestions || [];
+
+    $('drawerDecision').innerHTML = renderDecisionBox(row, suggestions);
+    $('drawerSpend').textContent = moneyMaybe(summary.cost, currency);
+    $('drawerSales').textContent = moneyMaybe(summary.sales, currency);
+    $('drawerCpc').textContent = drawerCpcPriceText(summary, row, bid, currency);
+    $('drawerAcos').textContent = pct(summary.acos) + ' / -';
+    $('drawerClicks').textContent = fmt(summary.clicks) + ' / ' + fmt(summary.orders);
+    $('drawerSummaryGrid').innerHTML = [
+      miniMetric('领星广告活动', fmt(campaigns.length), '', '含关闭/暂停'),
+      miniMetric('曝光', fmt(summary.impressions), '', 'CTR ' + pct(summary.ctr)),
+      miniMetric('转化率', pct(summary.cvr), num(summary.cvr) > 0 ? 'ok' : '')
+    ].join('');
+
+    $('drawerBidTitle').textContent = '竞价参考';
+    $('drawerBidMeta').textContent = bid.snapshot_date || bid.latest_report_date || '-';
+    $('drawerBidGrid').innerHTML = renderBidReferenceGrid(row, bid, suggestions, currency);
+    $('drawerBidSuggestions').innerHTML = renderBidSuggestions(suggestions, bid.currency || currency);
+
+    $('drawerDailyTitle').textContent = '领星广告活动';
+    $('drawerDailyCount').textContent = fmt(campaigns.length) + ' 条';
+    $('drawerCampaigns').innerHTML = renderCampaignList(campaigns);
+    $('drawerDetailStatus').textContent = '领星广告活动 ' + fmt(campaigns.length) + ' 条';
+  }
+
+  async function loadDrawerDetail(row) {
+    const seq = ++drawerDetailSeq;
+    $('drawerDetailStatus').textContent = '正在加载 SKU 广告明细...';
+    $('drawerSummaryGrid').innerHTML = '';
+    $('drawerBidGrid').innerHTML = '';
+    $('drawerBidSuggestions').innerHTML = '';
+    $('drawerCampaigns').innerHTML = '';
+    $('drawerBidTitle').textContent = '竞价参考';
+    $('drawerBidMeta').textContent = '-';
+    $('drawerDailyTitle').textContent = '领星广告活动';
+    $('drawerDailyCount').textContent = '-';
+    try {
+      const detail = await fetchJSON('/api/ads-overview/product-detail?' + productDetailQuery(row).toString());
+      if (seq !== drawerDetailSeq) return;
+      renderDrawerDetail(row, detail);
+    } catch (err) {
+      if (seq !== drawerDetailSeq) return;
+      console.error(err);
+      $('drawerDetailStatus').textContent = '明细加载失败：' + (err && err.message ? err.message : '请刷新重试');
+    }
+  }
+
+  function setDrawer(row) {
+    if (!row) return;
+    const act = actionFor(row);
+    $('drawerSku').textContent = row.local_sku || row.sku || row.seller_sku || row.ad_sku || row.asin_masked || '-';
+    const grade = gradeFor(row);
+    const metaParts = [row.shop_name || '-', row.merchandising || '-'];
+    if (row.asin) metaParts.push('ASIN ' + row.asin);
+    if (grade) metaParts.push(grade);
+    $('drawerMeta').textContent = metaParts.join(' \u00b7 ');
+    $('drawerIssue').textContent = act.issue + '\uff1a' + TXT.spend + ' ' + money(row.cost, row.currency || '') + '\uff0c' + TXT.sales + ' ' + money(row.sales, row.currency || '') + '\uff0c' + TXT.clicksOrders + ' ' + fmt(row.clicks) + ' / ' + fmt(row.orders);
+    $('drawerDecision').innerHTML = renderDecisionBox(row);
+    $('drawerSpend').textContent = money(row.cost, row.currency || '');
+    $('drawerSales').textContent = money(row.sales, row.currency || '');
+    $('drawerCpc').textContent = fmt(row.cpc, 2) + ' / -';
+    $('drawerAcos').textContent = pct(row.acos) + ' / -';
+    $('drawerClicks').textContent = fmt(row.clicks) + ' / ' + fmt(row.orders);
+    const tips = actionDetailFor(row);
+    $('drawerSuggestions').innerHTML = tips.map(t => '<li>' + t + '</li>').join('');
+    loadDrawerDetail(row);
+  }
+
+  function csvCell(value) {
+    return '"' + String(value ?? '').replace(/"/g, '""') + '"';
+  }
+
+  function exportActionList() {
+    const rows = filteredProducts();
+    if (!rows.length) {
+      exportBtn.textContent = TXT.noData;
+      setTimeout(() => { exportBtn.textContent = TXT.export; }, 1200);
+      return;
+    }
+    const headers = ['店铺', '运营', 'SKU', 'ASIN', '问题类型', '操作建议', '建议竞价/幅度', '判断依据', '具体步骤', 'ACOS', '点击', '订单', '30d花费', '广告销售额', 'CPC', '数据截止'];
+    const lines = rows.map(p => {
+      const act = actionFor(p);
+      const sku = p.local_sku || p.sku || p.seller_sku || p.ad_sku || '';
+      return [
+        p.shop_name || '',
+        p.merchandising || '',
+        sku,
+        p.asin || p.asin_masked || '',
+        act.issue,
+        act.label,
+        recommendationBidText(p),
+        recommendationEvidence(p).join('；'),
+        actionDetailFor(p).join('；'),
+        pct(p.acos),
+        fmt(p.clicks),
+        fmt(p.orders),
+        money(p.cost, p.currency || ''),
+        money(p.sales, p.currency || ''),
+        fmt(p.cpc, 2),
+        rangeEnd || '',
+      ].map(csvCell).join(',');
+    });
+    const csv = '\ufeff' + [headers.map(csvCell).join(','), ...lines].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '广告处理清单_' + (rangeEnd || dateText(yday)) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function trendData() {
+    const points = trend && trend.mode === chartMode && Array.isArray(trend.points) ? trend.points : [];
+    return {
+      labels: points.map(p => p.label || p.key || ''),
+      sales: points.map(p => num(p.sales)),
+      spend: points.map(p => num(p.cost)),
+      acos: points.map(p => num(p.acos))
+    };
+  }
+
+  function niceTrendAxisMax(value) {
+    if (!Number.isFinite(Number(value)) || Number(value) <= 0) return 1;
+    const raw = Number(value) * 1.15;
+    const exp = Math.floor(Math.log10(raw));
+    const unit = Math.pow(10, exp);
+    const base = raw / unit;
+    const step = base <= 1 ? 1 : base <= 2 ? 2 : base <= 3 ? 3 : base <= 6 ? 6 : 10;
+    return step * unit;
+  }
+
+  function formatTrendMoney(value) {
+    const n = Number(value) || 0;
+    const abs = Math.abs(n);
+    if (abs >= 10000) return '$' + fmt(n / 10000, abs >= 100000 ? 0 : 1) + 'W';
+    if (abs >= 1000) return '$' + fmt(n / 1000, abs >= 10000 ? 0 : 1) + 'K';
+    if (abs >= 100) return '$' + fmt(n, 0);
+    if (abs >= 10) return '$' + fmt(n, 1);
+    if (abs > 0) return '$' + fmt(n, 2);
+    return '0';
+  }
+
+  function renderChart(type) {
+    chartMode = type || chartMode;
+    const set = trendData();
+    const titleMap = { day: '\u8fd17\u5929', week: '\u8fd14\u5468', month: '\u8fd14\u6708' };
+    chartTitle.textContent = titleMap[chartMode] + TXT.trendBase + '(' + periodLabel() + ')';
+    chartBars.innerHTML = '';
+    chartLabels.innerHTML = '';
+    xLabels.innerHTML = '';
+    moneyAxisLabels.innerHTML = '';
+    const count = set.labels.length;
+    const startX = 84;
+    const endX = 820;
+    const gap = count > 1 ? (endX - startX) / (count - 1) : 1;
+    const maxMoney = Math.max(0, ...set.sales, ...set.spend);
+    const axisMax = niceTrendAxisMax(maxMoney);
+    [axisMax, axisMax * 0.8, axisMax * 0.6, axisMax * 0.4, 0].forEach((value, tickIndex) => {
+      moneyAxisLabels.insertAdjacentHTML('beforeend', '<text x="12" y="' + (31 + tickIndex * 52) + '">' + esc(formatTrendMoney(value)) + '</text>');
+    });
+    const maxAcos = Math.max(1, ...set.acos) * 1.2;
+    const points = [];
+    set.labels.forEach((label, index) => {
+      const x = startX + gap * index;
+      const salesValue = set.sales[index];
+      const spendValue = set.spend[index];
+      const salesHeight = salesValue > 0 ? Math.max(4, salesValue / axisMax * 184) : 0;
+      const spendHeight = spendValue > 0 ? Math.max(4, spendValue / axisMax * 184) : 0;
+      const salesY = 234 - salesHeight;
+      const spendY = 234 - spendHeight;
+      const acosY = 234 - (set.acos[index] / maxAcos * 184);
+      const barWidth = count > 5 ? 28 : 44;
+      if (salesValue > 0) {
+        chartBars.insertAdjacentHTML('beforeend', '<rect x="' + (x - barWidth - 3) + '" y="' + salesY + '" width="' + barWidth + '" height="' + salesHeight + '" rx="3" fill="url(#barBlue)"></rect>');
+        chartLabels.insertAdjacentHTML('beforeend', '<text x="' + (x - barWidth) + '" y="' + (salesY - 8) + '" fill="#3b82f6" font-size="13" font-weight="800">' + esc(formatTrendMoney(set.sales[index])) + '</text>');
+      }
+      if (spendValue > 0) {
+        chartBars.insertAdjacentHTML('beforeend', '<rect x="' + (x + 3) + '" y="' + spendY + '" width="' + barWidth + '" height="' + spendHeight + '" rx="3" fill="url(#barRed)"></rect>');
+        chartLabels.insertAdjacentHTML('beforeend', '<text x="' + (x + 4) + '" y="' + (spendY - 8) + '" fill="#ef4444" font-size="13" font-weight="800">' + esc(formatTrendMoney(set.spend[index])) + '</text>');
+      }
+      chartLabels.insertAdjacentHTML('beforeend', '<text x="' + (x - 18) + '" y="' + (acosY - 10) + '" fill="#10b981" font-size="13" font-weight="850">' + pct(set.acos[index]) + '</text>');
+      xLabels.insertAdjacentHTML('beforeend', '<text x="' + (x - 28) + '" y="250">' + label + '</text>');
+      points.push(x + ',' + acosY);
+    });
+    acosLine.setAttribute('points', points.join(' '));
+  }
+
+  async function loadShops(refreshToken = '') {
+    const q = qsBase(refreshToken);
+    q.delete('shop');
+    const data = await fetchJSON('/api/ads-overview/shop-options?' + q.toString());
+    const opts = ['<option value="all">' + TXT.allShop + '</option>'].concat((data.shops || []).map(s => '<option value="' + esc(s.shop_name) + '">' + esc(s.shop_name) + (s.merchandising ? ' \u00b7 ' + esc(s.merchandising) : '') + '</option>'));
+    shopSelect.innerHTML = opts.join('');
+    if (![...shopSelect.options].some(o => o.value === currentShop)) currentShop = 'all';
+    shopSelect.value = currentShop;
+  }
+
+  async function loadTrend(refreshToken = currentRefreshToken) {
+    const q = qsBase(refreshToken);
+    q.set('mode', chartMode);
+    trend = await fetchJSON('/api/ads-overview/trend?' + q.toString());
+    renderChart(chartMode);
+    return trend;
+  }
+
+  async function reload() {
+    updateScope();
+    const refreshToken = forceNextReloadRefresh ? String(++refreshSeq) : '';
+    currentRefreshToken = refreshToken;
+    forceNextReloadRefresh = false;
+    products = [];
+    stats = null;
+    summary = null;
+    trend = null;
+    page = 1;
+    renderKpiSkeleton();
+    renderChart(chartMode);
+    tableBody.innerHTML = '<tr><td colspan="12" class="loading">' + TXT.loading + '</td></tr>';
+    const q = qsBase(refreshToken);
+    const shopOptionsPromise = loadShops(refreshToken).catch(err => console.warn('店铺选项加载失败:', err));
+    const summaryPromise = fetchJSON('/api/ads-overview/summary?' + q.toString());
+    const trendPromise = loadTrend(refreshToken).catch(err => { console.warn('趋势加载失败:', err); trend = null; renderChart(chartMode); });
+    const productPromise = fetchJSON('/api/ads-overview/products?' + q.toString() + '&limit=300');
+    const statPromise = fetchJSON('/api/ad-bid-risk-stats?' + q.toString());
+    summary = await summaryPromise;
+    renderKpis();
+    products = (await productPromise).products || [];
+    await preloadProductImages(products.map(p => p.image_url), AUTH.fetch.bind(AUTH));
+    renderPriority();
+    renderTable();
+    setDrawer(filteredProducts()[0] || products[0]);
+    stats = await statPromise;
+    renderKpis();
+    renderPriority();
+    await trendPromise;
+    await shopOptionsPromise;
+    updated.textContent = TXT.updated + ' ' + new Date().toLocaleTimeString('zh-CN', { hour12: false });
+    updateScope();
+  }
+
+  function bind() {
+    periodSelect.addEventListener('change', () => { period = periodSelect.value; if (period !== 'custom') applyRange(); reload().catch(showError); });
+    dateInputs.forEach((input, i) => input.addEventListener('change', () => { period = 'custom'; periodSelect.value = 'custom'; if (i === 0) rangeStart = input.value; else rangeEnd = input.value; reload().catch(showError); }));
+    shopSelect.addEventListener('change', () => { currentShop = shopSelect.value; reload().catch(showError); });
+    refreshBtn.addEventListener('click', () => { forceNextReloadRefresh = true; reload().catch(showError); });
+    exportBtn.addEventListener('click', exportActionList);
+    pager.addEventListener('click', event => {
+      const btn = event.target.closest('[data-page-dir]');
+      if (!btn || btn.disabled) return;
+      changeProductPage(Number(btn.dataset.pageDir || 0));
+    });
+    document.querySelectorAll('.segmented button').forEach(button => button.addEventListener('click', () => {
+      document.querySelectorAll('.segmented button').forEach(b => b.classList.remove('active'));
+      button.classList.add('active');
+      chartMode = button.dataset.chart || 'day';
+      trend = null;
+      renderChart(chartMode);
+      loadTrend().catch(err => { console.warn('趋势加载失败:', err); trend = null; renderChart(chartMode); });
+    }));
+    pills.addEventListener('click', event => { const btn = event.target.closest('.pill'); if (!btn) return; activeFilter = btn.dataset.filter || 'all'; page = 1; syncFilterControls(); renderTable(); setDrawer(filteredProducts()[0]); });
+    priorityGrid.addEventListener('click', event => { const card = event.target.closest('.priority'); if (!card) return; activeFilter = card.dataset.filter || 'all'; page = 1; syncFilterControls(); renderTable(); setDrawer(filteredProducts()[0]); });
+    tableBody.addEventListener('click', event => { const tr = event.target.closest('tr[data-index]'); if (!tr) return; tableBody.querySelectorAll('tr').forEach(row => row.classList.remove('selected')); tr.classList.add('selected'); setDrawer(filteredProducts()[Number(tr.dataset.index)]); });
+  }
+
+  function showError(err) {
+    console.error(err);
+    kpiGrid.innerHTML = '<div class="loading" style="grid-column:1/-1;color:#ef4444">' + TXT.dataLoadFail + '</div>';
+  }
+
+  async function boot() {
+    initStatic();
+    bind();
+    period = 'month';
+    periodSelect.value = period;
+    applyRange();
+    const ok = window.AUTH && AUTH.checkAuth ? await AUTH.checkAuth() : true;
+    if (!ok) return;
+    await reload();
+  }
+
+  boot().catch(showError);
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>物流轨迹地图</title>
+<link rel="stylesheet" href="/product-lifecycle-app/style.css">
+<script src="/product-lifecycle-app/auth.js"></script>
+<script src="/product-lifecycle-app/ui.js" defer></script>
+</head>
+<body>
+<div class="aura"></div>
+<header>
+  <h1>物流渠道洞察</h1>
+  <nav>
+    <a href="/product-lifecycle-app/index.html">BI 看板</a>
+    <a href="/product-lifecycle-app/map.html" class="on">轨迹地图</a>
+    <a href="/product-lifecycle-app/quotes.html">报价对比</a>
+    <a href="/product-lifecycle-app/flow.html">发货流向</a>
+    <a href="/product-lifecycle-app/verify.html">数据校验</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="meta" id="meta">加载中…</div>
+</header>
+
+<div class="wrap">
+  <div class="note" id="honest"></div>
+
+  <div class="controls">
+    <button id="mLane" class="on">航线总览</button>
+    <button id="mShip">单票轨迹</button>
+    <span class="spacer"></span>
+    <select id="fCarrier"><option value="">全部物流商</option></select>
+    <select id="fCountry"><option value="">全部目的国</option></select>
+    <select id="fStatus"><option value="">全部状态</option><option>已签收</option><option>在途</option></select>
+    <input type="text" id="q" placeholder="搜单号 / 货件号 / 店铺">
+    <button id="anim" class="on">动画</button>
+  </div>
+
+  <div class="maprow">
+    <div>
+      <svg id="map" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="legend">
+        <span><i class="swatch" style="background:#4493f8"></i>空运</span>
+        <span><i class="swatch" style="background:#3fb950"></i>卡航</span>
+        <span><i class="swatch" style="background:#d29922"></i>铁路</span>
+        <span><i class="swatch" style="background:#a371f7"></i>海运</span>
+        <span style="color:var(--tx3)">线粗 = 票数;实心节点 = 实测,空心虚线 = 推算</span>
+      </div>
+    </div>
+    <div class="side" id="side"><div class="empty">左侧选一条航线或一票货</div></div>
+  </div>
+</div>
+
+<script src="/product-lifecycle-app/world.js"></script>
+<script>
+const $=(s,r)=>(r||document).querySelector(s);
+const NS="http://www.w3.org/2000/svg";
+const W=1000,H=500;
+// 等距圆柱投影。经度裁到 -170..190,让太平洋航线(中国→加拿大/美国)不至于横穿整张图。
+const LON0=-170, LON1=190, LAT0=83, LAT1=-58;
+const px = lon => { let l=lon; if(l<LON0) l+=360; return (l-LON0)/(LON1-LON0)*W; };
+const py = lat => (LAT0-lat)/(LAT0-LAT1)*H;
+const MODE_COLOR = {"空派":"#4493f8","空运":"#4493f8","卡航":"#3fb950","铁路":"#d29922",
+                    "海派":"#a371f7","海运":"#a371f7"};
+let STATE={mode:"lane", lanes:[], ships:[], sel:null, anim:true};
+
+function el(t,a={}){ const e=document.createElementNS(NS,t);
+  for(const k in a) e.setAttribute(k,a[k]); return e; }
+
+function drawBase(){
+  const svg=$("#map"); svg.innerHTML="";
+  const defs=el("defs");
+  defs.innerHTML=`<filter id="glow"><feGaussianBlur stdDeviation="2.6" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+  svg.appendChild(defs);
+  // 经纬网
+  const grid=el("g",{opacity:".18"});
+  for(let lo=-180; lo<=180; lo+=30){ const x=px(lo);
+    if(x>=0&&x<=W) grid.appendChild(el("line",{x1:x,y1:0,x2:x,y2:H,stroke:"rgba(90,110,150,.22)","stroke-width":.5})); }
+  for(let la=-60; la<=80; la+=20){ const y=py(la);
+    grid.appendChild(el("line",{x1:0,y1:y,x2:W,y2:y,stroke:"rgba(90,110,150,.22)","stroke-width":.5})); }
+  svg.appendChild(grid);
+  // 陆地
+  const land=el("g",{class:"land"});
+  WORLD.land.forEach(poly=>{
+    // 跨投影边界的多边形会被拉成一条横线,拆成段画
+    let d="", prev=null;
+    poly.forEach(([lo,la])=>{
+      const x=px(lo), y=py(la);
+      d += (prev===null || Math.abs(x-prev)>W*0.55) ? `M${x.toFixed(1)},${y.toFixed(1)}`
+                                                    : `L${x.toFixed(1)},${y.toFixed(1)}`;
+      prev=x;
+    });
+    land.appendChild(el("path",{d:d+"Z"}));
+  });
+  svg.appendChild(land);
+  svg.appendChild(el("g",{id:"routes"}));
+  svg.appendChild(el("g",{id:"pins"}));
+  return svg;
+}
+
+function pathD(pts){
+  let d="", prev=null;
+  pts.forEach(([lo,la])=>{
+    const x=px(lo), y=py(la);
+    d += (prev===null || Math.abs(x-prev)>W*0.55) ? `M${x.toFixed(1)},${y.toFixed(1)}`
+                                                  : `L${x.toFixed(1)},${y.toFixed(1)}`;
+    prev=x;
+  });
+  return d;
+}
+
+function pin(p,label,cls){
+  const g=el("g");
+  g.appendChild(el("circle",{cx:px(p.lon),cy:py(p.lat),r:4,fill:"rgba(255,255,255,0)",
+    stroke:cls||"#5a6478","stroke-width":2}));
+  const t=el("text",{x:px(p.lon)+7,y:py(p.lat)-6,fill:"#6a7385","font-size":10});
+  t.textContent=label; g.appendChild(t);
+  return g;
+}
+
+function drawLanes(lanes){
+  const svg=drawBase(), R=$("#routes",svg), P=$("#pins",svg);
+  const mx=Math.max(...lanes.map(l=>l.shipments),1);
+  const seen=new Set();
+  lanes.forEach(l=>{
+    const c=MODE_COLOR[l.mode]||"#4493f8";
+    const w=1.1+Math.sqrt(l.shipments/mx)*4.2;
+    const p=el("path",{d:pathD(l.path),fill:"none",stroke:c,"stroke-width":w,
+      opacity:.62,"stroke-linecap":"round",filter:"url(#glow)",style:"cursor:pointer"});
+    p.onclick=()=>selectLane(l);
+    p.appendChild(el("title")).textContent =
+      `${l.carrier} · ${l.country}${l.mode} · ${l.shipments} 票 · 均 ${l.days_mean??"—"} 天`;
+    R.appendChild(p);
+    if(STATE.anim){
+      const dot=el("circle",{r:2.6,fill:"#0071e3",opacity:.9});
+      const m=el("animateMotion",{dur:(6+l.shipments/mx*5).toFixed(1)+"s",
+        repeatCount:"indefinite",path:pathD(l.path)});
+      dot.appendChild(m); R.appendChild(dot);
+    }
+    [["o",l.origin],["d",l.destination]].forEach(([k,pt])=>{
+      const id=k+pt.lon+pt.lat; if(seen.has(id)) return; seen.add(id);
+      P.appendChild(pin(pt,pt.name,k==="o"?"#3fb950":"#4493f8"));
+    });
+  });
+}
+
+function drawShip(r){
+  const svg=drawBase(), R=$("#routes",svg), P=$("#pins",svg);
+  const c=MODE_COLOR[r.mode]||"#4493f8";
+  R.appendChild(el("path",{d:pathD(r.path),fill:"none",stroke:c,"stroke-width":2.4,
+    opacity:.85,filter:"url(#glow)"}));
+  r.nodes.forEach(n=>{
+    const g=el("g");
+    g.appendChild(el("circle",{cx:px(n.lon),cy:py(n.lat),r:n.measured?5:3.6,
+      fill:n.measured?c:"rgba(255,255,255,0)",stroke:c,"stroke-width":2,
+      "stroke-dasharray":n.measured?"":"2 2"}));
+    g.appendChild(el("title")).textContent=`${n.name} ${n.date}${n.measured?"(实测)":"(推算)"}`;
+    R.appendChild(g);
+  });
+  P.appendChild(pin(r.origin,r.origin.name,"#3fb950"));
+  P.appendChild(pin(r.destination,r.destination.name,"#4493f8"));
+}
+
+function selectLane(l){
+  STATE.sel=l;
+  $("#side").innerHTML = `<h3>${l.carrier} · ${l.country}${l.mode_label}</h3>
+    <div class="meta">${l.origin.name} → ${l.destination.name}</div>
+    <div class="cards" style="grid-template-columns:1fr 1fr;margin:11px 0">
+      <div class="card"><div class="k">票数</div><div class="v">${l.shipments}</div></div>
+      <div class="card"><div class="k">平均天数</div><div class="v">${l.days_mean??"—"}</div>
+        <div class="s">波动 σ ${l.days_sd}</div></div>
+    </div>
+    <button onclick="showShips('${l.carrier}','${l.country}')">看这条线的具体票</button>`;
+}
+
+async function showShips(carrier,country){
+  const d = await (await fetch(`/api/shipments?carrier=${encodeURIComponent(carrier)}&country=${encodeURIComponent(country)}&limit=120`)).json();
+  $("#side").innerHTML = `<h3>${carrier} · ${country} <span class="meta">${d.total} 票</span></h3>
+    <ul class="list">${d.shipments.map(s=>`<li onclick="pickShip(${s.id})">
+      <div class="t">${s.tracking_no||s.shipment_no||"(无单号)"} <span class="tag ${s.status==="已签收"?"g":"y"}">${s.status}</span></div>
+      <div class="d">${s.ship_date||"?"} → ${s.sign_date||"在途"} · ${s.days??"—"} 天 · ${s.shop||""}</div>
+    </li>`).join("")}</ul>`;
+}
+
+async function pickShip(id){
+  const r = await (await fetch("/api/product-lifecycle/shipment/"+id)).json();
+  if(r.detail){ $("#side").innerHTML=`<div class="err">${r.detail}</div>`; return; }
+  drawShip(r);
+  $("#side").innerHTML = `<h3>${r.carrier} · ${r.channel}</h3>
+    <div class="meta">${r.tracking_no||"(无单号)"} · ${r.shop||""}</div>
+    <div class="cards" style="grid-template-columns:1fr 1fr;margin:11px 0">
+      <div class="card"><div class="k">总天数</div><div class="v">${r.days??"—"}</div></div>
+      <div class="card"><div class="k">计费重</div><div class="v">${r.billed_weight??"—"}</div><div class="s">kg</div></div>
+    </div>
+    <ul class="tl">${r.nodes.map(n=>`<li class="${n.measured?"":"est"}">
+      <div class="nm">${n.name} ${n.measured?'<span class="tag g">实测</span>':'<span class="tag d">推算</span>'}</div>
+      <div class="dt">${n.date}</div>
+      ${n.measured?"":'<div class="no">'+n.note+'</div>'}
+    </li>`).join("")}</ul>
+    <div class="note" style="margin-top:11px;font-size:11.5px">${r.scan_source}</div>`;
+}
+
+async function loadLanes(){
+  const q=new URLSearchParams(); const c=$("#fCarrier").value; if(c) q.set("carrier",c);
+  const d=await (await fetch("/api/product-lifecycle/lanes?"+q)).json();
+  STATE.lanes=d.lanes; drawLanes(d.lanes);
+  $("#meta").textContent = `${d.lanes.length} 条航线` + (d.unmapped? ` · ${d.unmapped} 票渠道名认不出目的国,未上图`:"");
+}
+
+async function loadShips(){
+  const q=new URLSearchParams({limit:400});
+  ["fCarrier","fCountry","fStatus"].forEach((id,i)=>{
+    const v=$("#"+id).value; if(v) q.set(["carrier","country","status"][i],v); });
+  if($("#q").value.trim()) q.set("q",$("#q").value.trim());
+  const d=await (await fetch("/api/product-lifecycle/shipments?"+q)).json();
+  STATE.ships=d.shipments;
+  const svg=drawBase(), R=$("#routes",svg);
+  d.shipments.forEach(s=> R.appendChild(el("path",{d:pathD(s.path),fill:"none",
+    stroke:MODE_COLOR[s.mode]||"#4493f8","stroke-width":.8,opacity:.2})));
+  $("#meta").textContent = `${d.total} 票(显示前 ${d.shipments.length})`;
+  $("#side").innerHTML = `<h3>发货明细</h3><ul class="list">${d.shipments.slice(0,150).map(s=>
+    `<li onclick="pickShip(${s.id})"><div class="t">${s.tracking_no||s.shipment_no||"(无单号)"}
+     <span class="tag ${s.status==="已签收"?"g":"y"}">${s.status}</span></div>
+     <div class="d">${s.carrier} · ${s.channel} · ${s.days??"—"} 天</div></li>`).join("")}</ul>`;
+}
+
+function setMode(m){
+  STATE.mode=m;
+  $("#mLane").classList.toggle("on",m==="lane");
+  $("#mShip").classList.toggle("on",m==="ship");
+  // ★ 先把底图画出来再去拉数据。原来 drawBase() 只在 API 成功后才被调到,
+  //   一旦 401/超时,整块地图就是一片空白 —— 看起来像页面坏了,其实只是没登录。
+  drawBase();
+  (m==="lane"?loadLanes:loadShips)().catch(e=>{
+    $("#side").innerHTML=`<div class="err">数据加载失败:${e.message}<br>
+      <span style="color:var(--ink3);font-size:12px">底图已画出,登录门户后刷新即可看到航线</span></div>`;
+  });
+}
+$("#mLane").onclick=()=>setMode("lane");
+$("#mShip").onclick=()=>setMode("ship");
+$("#anim").onclick=e=>{ STATE.anim=!STATE.anim; e.target.classList.toggle("on",STATE.anim); setMode(STATE.mode); };
+["fCarrier","fCountry","fStatus"].forEach(id=> $("#"+id).onchange=()=>setMode(STATE.mode));
+$("#q").onkeydown=e=>{ if(e.key==="Enter") setMode("ship"); };
+
+$("#honest").innerHTML = `<b>先说清楚哪些是真数据</b>：
+  起点 / 终点 / 发货日 / 签收日 / 总天数来自 logistics_plan，是<b>实测</b>；
+  中间节点（报关、干线、到港、清关、派送）的时间点是<b>按运输方式的阶段占比推算</b>的 ——
+  我们没有接货代的轨迹推送，推不出真实扫描点。地图上实测节点画实心，推算节点画空心虚线，
+  两者永远不长一个样。接上货代 API 后即可换成真轨迹。`;
+
+// ★ 填筛选框失败不能阻塞画图。原来这里 401 时 d.channels 是 undefined,
+//   .map 直接抛异常,setMode 根本没被调到 —— 结果整页白屏,看着像页面坏了。
+//   筛选框是锦上添花,地图才是主体,顺序不能反。
+(async()=>{
+  try{
+    const r=await fetch("/api/product-lifecycle/channels?scene=balanced");
+    const d=await r.json();
+    const list=(d&&d.channels)||[];
+    const cs=[...new Set(list.map(x=>x.carrier))].sort();
+    const co=[...new Set(list.map(x=>x.country).filter(Boolean))].sort();
+    $("#fCarrier").innerHTML='<option value="">全部物流商</option>'+cs.map(x=>`<option>${x}</option>`).join("");
+    $("#fCountry").innerHTML='<option value="">全部目的国</option>'+co.map(x=>`<option>${x}</option>`).join("");
+  }catch(e){ /* 筛选框留空,不影响地图 */ }
+  setMode("lane");
+})();
+</script>
+</body>
+</html>

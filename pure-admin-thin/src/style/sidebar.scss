@@ -1,0 +1,980 @@
+/* $sideBarWidth: vertical 模式下主体内容距离网页文档左侧的距离 */
+@mixin merge-style($sideBarWidth) {
+  @media screen and (width >= 150px) and (width <= 420px) {
+    .app-main-nofixed-header {
+      overflow-y: hidden;
+    }
+  }
+
+  @media screen and (width >= 420px) {
+    .app-main-nofixed-header {
+      overflow: hidden;
+    }
+  }
+
+  /* 修复 windows 下双滚动条问题 https://github.com/pure-admin/vue-pure-admin/pull/936#issuecomment-1968125992 */
+  .el-popper.pure-scrollbar {
+    overflow: hidden;
+  }
+
+  /* popper menu 超出内容区可滚动 */
+  .pure-scrollbar {
+    max-height: calc(100svh - calc(50px * 2.5));
+    overflow: hidden auto;
+  }
+
+  .sub-menu-icon {
+    margin-right: 5px;
+    font-size: 18px;
+
+    svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  .set-icon,
+  .fullscreen-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 48px;
+    cursor: pointer;
+  }
+
+  .main-container {
+    position: relative;
+    height: 100svh;
+    min-height: 100%;
+    margin-left: $sideBarWidth;
+    /* 拍平为单一底色，去掉品牌径向/线性渐变，保持与侧边栏一致的克制底色 */
+    background: var(--surface-base);
+
+    /* main-content 属性动画 */
+    transition: margin-left var(--pure-transition-duration);
+
+    .el-scrollbar__wrap {
+      height: 100%;
+      overflow: auto;
+    }
+  }
+
+  .fixed-header {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 998;
+    width: calc(100% - #{$sideBarWidth});
+    box-sizing: border-box;
+    padding: 8px 12px 0;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface-base) 96%, transparent),
+      color-mix(in srgb, var(--surface-base) 76%, transparent)
+    );
+    backdrop-filter: blur(10px);
+
+    /* fixed-header 属性左上角动画 */
+    transition: width var(--pure-transition-duration);
+  }
+
+  .main-hidden {
+    margin-left: 0 !important;
+
+    .fixed-header {
+      width: 100% !important;
+
+      + .app-main {
+        padding-top: 37px !important;
+      }
+    }
+  }
+
+  .sidebar-container {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1001;
+    width: $sideBarWidth !important;
+    height: 100%;
+    overflow: visible;
+    font-size: 0;
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--surface-panel) 96%, var(--brand-50)),
+      color-mix(in srgb, var(--surface-panel) 88%, var(--surface-base))
+    ) !important;
+    border-right: 1px solid color-mix(in srgb, var(--line) 84%, transparent);
+    border-radius: 0 calc(var(--radius-lg) + 14px) calc(var(--radius-lg) + 14px) 0;
+    box-shadow:
+      inset -1px 0 0 var(--studio-topline),
+      10px 0 28px color-mix(in srgb, var(--ink-900) 5%, transparent);
+
+    /* 展开动画 */
+    transition: width var(--pure-transition-duration);
+
+    .scrollbar-wrapper {
+      overflow-x: hidden !important;
+    }
+
+    .el-scrollbar__bar.is-vertical {
+      right: 0;
+    }
+
+    &.has-logo {
+      .el-scrollbar.pc {
+        /* logo: 48px、leftCollapse: 40px、leftCollapse-shadow: 4px */
+        height: calc(100% - 92px);
+      }
+
+      /* logo: 48px */
+      .el-scrollbar.mobile {
+        height: calc(100% - 48px);
+      }
+    }
+
+    &.no-logo {
+      .el-scrollbar.pc {
+        /* leftCollapse: 40px、leftCollapse-shadow: 4px */
+        height: calc(100% - 44px);
+      }
+
+      .el-scrollbar.mobile {
+        height: 100%;
+      }
+    }
+
+    .is-horizontal {
+      display: none;
+    }
+
+    a {
+      display: flex;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .el-menu {
+      height: 100%;
+      background-color: transparent !important;
+      border: none;
+    }
+
+    .el-menu-item,
+    .el-sub-menu__title {
+      height: 50px;
+      color: var(--pure-theme-menu-text);
+      background-color: transparent !important;
+
+      &:hover {
+        color: var(--pure-theme-menu-title-hover) !important;
+      }
+
+      div,
+      span {
+        height: 50px;
+        line-height: 50px;
+      }
+    }
+
+    .submenu-title-noDropdown,
+    .el-sub-menu__title {
+      &:hover {
+        background-color: transparent;
+      }
+    }
+
+    .is-active > .el-sub-menu__title,
+    .is-active.submenu-title-noDropdown {
+      color: var(--pure-theme-sub-menu-active-text) !important;
+    }
+
+    .is-active {
+      color: var(--pure-theme-sub-menu-active-text) !important;
+      transition: color 0.3s;
+    }
+
+    .el-menu-item.is-active.nest-menu > * {
+      z-index: 1;
+      color: var(--ink-0);
+    }
+
+    .el-menu-item.is-active.nest-menu::before {
+      position: absolute;
+      inset: 0 8px;
+      clear: both;
+      margin: 4px 0;
+      content: "";
+      background: var(--el-color-primary) !important;
+      border-radius: calc(var(--radius-lg) + 2px);
+    }
+
+    .el-menu .el-menu--inline .el-sub-menu__title,
+    & .el-sub-menu .el-menu-item {
+      min-width: $sideBarWidth !important;
+      font-size: 14px;
+      background-color: var(--pure-theme-sub-menu-bg) !important;
+    }
+
+    /* 有子集的激活菜单左侧小竖条 */
+    .el-menu--collapse
+      .is-active.outer-most.el-sub-menu
+      > .el-sub-menu__title::before {
+      position: absolute;
+      top: 0;
+      left: 0;
+      clear: both;
+      width: 2px;
+      height: 100%;
+      content: "";
+      background-color: var(--pure-theme-menu-active-before);
+      transform: translateY(0);
+      transition: all var(--pure-transition-duration) ease-in-out;
+    }
+
+    .el-menu--collapse .outer-most.el-sub-menu > .el-sub-menu__title::before {
+      position: absolute;
+      top: 50%;
+      display: block;
+      width: 3px;
+      height: 0;
+      content: "";
+      transform: translateY(-50%);
+    }
+
+    /* 无子集的激活菜单背景 */
+    .is-active.submenu-title-noDropdown.outer-most > * {
+      z-index: 1;
+      color: var(--ink-0);
+    }
+
+    .is-active.submenu-title-noDropdown.outer-most::before {
+      position: absolute;
+      inset: 0 8px;
+      clear: both;
+      margin: 4px 0;
+      content: "";
+      background: var(--el-color-primary) !important;
+      border-radius: calc(var(--radius-lg) + 2px);
+    }
+  }
+
+  /* vertical 菜单折叠 */
+  .el-menu--vertical {
+    .el-menu--popup {
+      background-color: var(--pure-theme-sub-menu-bg) !important;
+
+      .el-menu-item {
+        span {
+          font-size: 14px;
+        }
+      }
+    }
+
+    & > .el-menu {
+      i,
+      svg {
+        margin-right: 5px;
+      }
+    }
+
+    .is-active > .el-sub-menu__title,
+    .is-active.submenu-title-noDropdown {
+      color: var(--pure-theme-sub-menu-active-text) !important;
+    }
+
+    /* 子菜单中还有子菜单 */
+    .el-menu .el-sub-menu__title {
+      min-width: $sideBarWidth !important;
+      font-size: 14px;
+      background-color: var(--pure-theme-sub-menu-bg) !important;
+    }
+
+    .el-menu-item,
+    .el-sub-menu__title {
+      height: 50px;
+      line-height: 50px;
+      color: var(--pure-theme-menu-text);
+      background-color: var(--pure-theme-sub-menu-bg);
+
+      &:hover {
+        color: var(--pure-theme-menu-title-hover) !important;
+      }
+    }
+
+    .is-active {
+      color: var(--pure-theme-sub-menu-active-text) !important;
+      transition: color 0.3s;
+    }
+
+    .el-menu-item.is-active.nest-menu > * {
+      z-index: 1;
+      color: var(--ink-0);
+    }
+
+    .el-menu-item.is-active.nest-menu::before {
+      position: absolute;
+      inset: 0 8px;
+      clear: both;
+      content: "";
+      background: var(--el-color-primary) !important;
+      border-radius: calc(var(--radius-lg) + 2px);
+    }
+
+    .el-menu-item,
+    .el-sub-menu {
+      .iconfont {
+        font-size: 18px;
+      }
+
+      .el-menu-tooltip__trigger {
+        width: 54px;
+        padding: 0;
+      }
+    }
+  }
+
+  /* horizontal 菜单 */
+  .el-menu--horizontal {
+    & > .el-sub-menu .el-sub-menu__icon-arrow {
+      position: static !important;
+      margin-top: 0;
+    }
+
+    /* 无子菜单时激活 border-bottom */
+    a > .is-active.submenu-title-noDropdown {
+      border-bottom: 2px solid var(--el-menu-active-color);
+    }
+
+    .el-menu--popup {
+      background-color: var(--pure-theme-sub-menu-bg) !important;
+
+      a > .is-active.submenu-title-noDropdown {
+        border-bottom: none;
+      }
+
+      .el-menu-item {
+        color: var(--pure-theme-menu-text);
+        background-color: var(--pure-theme-sub-menu-bg);
+
+        span {
+          font-size: 14px;
+        }
+      }
+
+      .el-sub-menu__title {
+        color: var(--pure-theme-menu-text);
+      }
+    }
+
+    /* 子菜单中还有子菜单 */
+    .el-menu .el-sub-menu__title {
+      min-width: $sideBarWidth !important;
+      font-size: 14px;
+      background-color: var(--pure-theme-sub-menu-bg) !important;
+
+      &:hover {
+        color: var(--pure-theme-menu-title-hover) !important;
+      }
+    }
+
+    .is-active > .el-sub-menu__title,
+    .is-active.submenu-title-noDropdown {
+      color: var(--pure-theme-sub-menu-active-text) !important;
+    }
+
+    .nest-menu .el-sub-menu > .el-sub-menu__title,
+    .el-menu-item {
+      &:hover {
+        color: var(--pure-theme-menu-title-hover) !important;
+      }
+    }
+
+    .el-menu-item.is-active {
+      color: var(--pure-theme-sub-menu-active-text) !important;
+      transition: color 0.3s;
+    }
+
+    .el-menu-item.is-active.nest-menu > * {
+      z-index: 1;
+      color: var(--ink-0);
+    }
+
+    .el-menu-item.is-active.nest-menu::before {
+      position: absolute;
+      inset: 0 5px;
+      clear: both;
+      content: "";
+      background: var(--el-color-primary) !important;
+      border-radius: calc(var(--radius-lg) + 2px);
+    }
+  }
+
+  .horizontal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    width: 100%;
+    height: 48px;
+    background: var(--pure-theme-menu-bg) !important;
+
+    .horizontal-header-left {
+      display: flex;
+      align-items: center;
+      width: auto;
+      min-width: 200px;
+      height: 100%;
+      padding-left: 10px;
+      cursor: pointer;
+      transition: all var(--pure-transition-duration) ease;
+
+      img {
+        display: inline-block;
+        height: 32px;
+      }
+
+      span {
+        display: inline-block;
+        height: 32px;
+        margin: 2px 0 0 12px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 32px;
+        color: var(--pure-theme-sub-menu-active-text);
+        white-space: nowrap;
+      }
+    }
+
+    .horizontal-header-menu {
+      flex: 1;
+      align-items: center;
+      min-width: 0;
+      height: 100%;
+    }
+
+    .horizontal-header-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-width: 340px;
+      color: var(--pure-theme-sub-menu-active-text);
+
+      /* 搜索 */
+      .search-container,
+      /* 国际化 */
+      .globalization,
+      /* 全屏 */
+      .fullscreen-icon,
+      /* 消息通知 */
+      .dropdown-badge,
+      /* 用户名 */
+      .el-dropdown-link,
+      /* 设置 */
+      .set-icon {
+        &:hover {
+          background: var(--pure-theme-menu-hover);
+        }
+      }
+
+      .dropdown-badge {
+        height: 48px;
+        color: var(--pure-theme-sub-menu-active-text);
+      }
+
+      .globalization {
+        width: 40px;
+        height: 48px;
+        padding: 11px;
+        color: var(--pure-theme-sub-menu-active-text);
+        cursor: pointer;
+        outline: none;
+      }
+
+      .el-dropdown-link {
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        height: 48px;
+        padding: 10px;
+        color: var(--pure-theme-sub-menu-active-text);
+        cursor: pointer;
+
+        p {
+          font-size: 14px;
+        }
+
+        img {
+          width: 22px;
+          height: 22px;
+          border-radius: 50%;
+        }
+      }
+    }
+
+    .el-menu {
+      width: 100% !important;
+      height: 100%;
+      background-color: transparent;
+      border: none;
+    }
+
+    .el-menu-item,
+    .el-sub-menu__title {
+      padding-right: var(--el-menu-base-level-padding);
+      color: var(--pure-theme-menu-text);
+
+      &:hover {
+        color: var(--pure-theme-menu-title-hover) !important;
+      }
+    }
+
+    .submenu-title-noDropdown,
+    .el-sub-menu__title {
+      height: 48px;
+      line-height: 48px;
+      background: var(--pure-theme-menu-bg) !important;
+
+      svg {
+        position: static !important;
+      }
+    }
+
+    .is-active > .el-sub-menu__title,
+    .is-active.submenu-title-noDropdown {
+      color: var(--pure-theme-sub-menu-active-text) !important;
+    }
+
+    .is-active {
+      color: var(--pure-theme-sub-menu-active-text) !important;
+      transition: color 0.3s;
+    }
+  }
+
+  .el-menu--collapse .el-menu .el-sub-menu {
+    min-width: $sideBarWidth !important;
+  }
+
+  /* 手机端:菜单是独立的底部弹层组件(lay-mobile-menu + lay-bottom-sheet),
+     手机端根本不渲染 NavVertical,故这里不再有任何 .sidebar-container 相关规则。
+     只剩下"没有侧边栏占位"这两条对主区域的影响。 */
+  .mobile {
+    .fixed-header {
+      width: 100% !important;
+      transition: width var(--pure-transition-duration);
+    }
+
+    .main-container {
+      margin-left: 0 !important;
+    }
+  }
+}
+
+body[layout="vertical"] {
+  $sideBarWidth: 210px;
+
+  @include merge-style($sideBarWidth);
+
+  .el-menu--collapse {
+    width: 54px;
+  }
+
+  .sidebar-logo-container {
+    background: transparent;
+  }
+
+  .hideSidebar {
+    .fixed-header {
+      width: calc(100% - 54px);
+      transition: width var(--pure-transition-duration);
+    }
+
+    .sidebar-container {
+      width: 54px !important;
+      transition: width var(--pure-transition-duration);
+
+      .is-active.submenu-title-noDropdown.outer-most {
+        background: transparent !important;
+      }
+    }
+
+    .main-container {
+      margin-left: 54px;
+    }
+
+    /* 菜单折叠 */
+    .el-menu--collapse {
+      .el-sub-menu {
+        & > .el-sub-menu__title {
+          & > span {
+            visibility: visible;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+          }
+        }
+      }
+
+      .submenu-title-noDropdown {
+        background: transparent !important;
+      }
+
+      .el-sub-menu__title {
+        padding: 0;
+      }
+    }
+
+    .sub-menu-icon {
+      margin-right: 0;
+    }
+  }
+
+  /* 搜索 */
+  .search-container,
+  /* 国际化 */
+  .globalization,
+  /* 全屏 */
+  .fullscreen-icon,
+  /* 消息通知 */
+  .dropdown-badge,
+  /* 用户名 */
+  .el-dropdown-link,
+  /* 设置 */
+  .set-icon {
+    &:hover {
+      background: color-mix(in srgb, var(--surface-panel) 80%, var(--surface-base));
+    }
+  }
+}
+
+/* 图标栏导航模式：窄图标栏（图标 + 下方小文字）+ hover 悬浮二级菜单
+   仅在 vertical 布局下生效，与 sidebar 展开/折叠状态解耦 */
+body[layout="vertical"][icon-rail="true"] {
+  $railWidth: 84px;
+
+  .sidebar-container {
+    width: $railWidth !important;
+  }
+
+  .el-menu--collapse {
+    width: $railWidth !important;
+  }
+
+  .main-container {
+    margin-left: $railWidth !important;
+  }
+
+  .fixed-header {
+    width: calc(100% - #{$railWidth}) !important;
+  }
+
+  /* 图标栏隐藏了底部折叠按钮，收回它原本预留的高度，避免底部出现空白/末项被遮挡 */
+  .sidebar-container.has-logo .el-scrollbar.pc {
+    height: calc(100% - 48px) !important;
+  }
+
+  .sidebar-container.no-logo .el-scrollbar.pc {
+    height: 100% !important;
+  }
+
+  .sidebar-container {
+    /* 顶层项：图标在上、文字在下 */
+    .outer-most.el-sub-menu > .el-sub-menu__title,
+    .submenu-title-noDropdown.outer-most {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 4px;
+      align-items: center !important;
+      justify-content: center !important;
+      height: auto !important;
+      min-height: 52px !important;
+      margin: 5px 6px !important;
+      padding: 6px 2px !important;
+      line-height: 1 !important;
+      border-radius: 10px;
+      transition: background-color 0.18s ease;
+    }
+
+    /* hover 高亮（非选中项） */
+    .outer-most.el-sub-menu:not(.is-active) > .el-sub-menu__title:hover,
+    .submenu-title-noDropdown.outer-most:not(.is-active):hover {
+      background: color-mix(in srgb, var(--brand-600) 8%, transparent) !important;
+    }
+
+    .outer-most.el-sub-menu > .el-sub-menu__title > *,
+    .submenu-title-noDropdown.outer-most > * {
+      height: auto !important;
+      line-height: 1 !important;
+    }
+
+    .sub-menu-icon {
+      height: 22px !important;
+      margin: 0 !important;
+      font-size: 22px;
+      line-height: 1 !important;
+
+      svg {
+        width: 22px;
+        height: 22px;
+      }
+    }
+
+    /* 叶子菜单折叠态被包在 tooltip trigger 里且被锁成 54px，这里放开为整宽并纵向排列 */
+    /* 叶子菜单的 trigger 是 position:absolute（脱离 flex），需撑满高度后自身居中 */
+    .el-menu-item .el-menu-tooltip__trigger {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 4px;
+      align-items: center !important;
+      justify-content: center !important;
+      top: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      padding: 0 !important;
+    }
+
+    /* 顶层文字标签：优先单行，超长最多两行 */
+    .icon-rail-label {
+      display: -webkit-box !important;
+      width: 100% !important;
+      max-width: 78px;
+      height: auto !important;
+      max-height: 32px;
+      padding: 0 !important;
+      overflow: hidden;
+      font-size: 12px !important;
+      line-height: 1.25 !important;
+      color: inherit;
+      text-align: center !important;
+      word-break: break-word;
+      white-space: normal !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+      -webkit-line-clamp: 2 !important;
+      -webkit-box-orient: vertical !important;
+    }
+
+    /* 选中态：取消原折叠竖条 / 整条蓝 pill，改用轻品牌底 + 品牌色（贴近领星） */
+    .el-menu--collapse
+      .is-active.outer-most.el-sub-menu
+      > .el-sub-menu__title::before,
+    .is-active.submenu-title-noDropdown.outer-most::before {
+      display: none !important;
+    }
+
+    .is-active.outer-most.el-sub-menu > .el-sub-menu__title,
+    .is-active.submenu-title-noDropdown.outer-most {
+      background: color-mix(in srgb, var(--brand-600) 10%, transparent) !important;
+      border-radius: 12px;
+    }
+
+    .is-active.outer-most.el-sub-menu > .el-sub-menu__title,
+    .is-active.outer-most.el-sub-menu > .el-sub-menu__title *,
+    .is-active.submenu-title-noDropdown.outer-most,
+    .is-active.submenu-title-noDropdown.outer-most > * {
+      color: var(--brand-600) !important;
+    }
+  }
+}
+
+/* 手机端强制退出图标栏模式 —— 必须放在上面 icon-rail 块之后。
+ *
+ * 图标栏是桌面导航形态（窄栏 + hover 悬浮二级菜单），触屏没有 hover。它那组规则把
+ * .main-container 锁成 margin-left:84px、.fixed-header 锁成 calc(100% - 84px)，
+ * 与 merge-style 里 `.mobile` 那组特异度完全相同（都是 0,3,1）、又都带 !important，
+ * 于是靠源码顺序决胜 —— icon-rail 在后，恒赢。后果：手机上内容被一直推到右边 84px。
+ * 这里用「多一个 .mobile 类」把特异度抬到 (0,4,1) 压回去。
+ *
+ * 菜单本身已不受影响：手机端渲染的是独立的底部弹层组件，根本没有 .sidebar-container，
+ * 图标栏那套「窄栏 + 磁贴式菜单项」的选择器全都挂在 .sidebar-container 下,命中不到。
+ * useNav 的 iconRail computed 也已排除 mobile（那边负责 isCollapse 等行为）。 */
+body[layout="vertical"][icon-rail="true"] .mobile {
+  .main-container {
+    margin-left: 0 !important;
+  }
+
+  .fixed-header {
+    width: 100% !important;
+  }
+}
+
+/* 顶层叶子菜单 #title 已置空，但 EP 仍渲染一个空 tooltip 壳（结构为：空内容 span + 箭头 span）：
+   隐藏「含一个空的非箭头 span」的 el-tooltip 浮层；有文字的 tooltip、含 .el-menu--popup 的飞出菜单均不受影响 */
+body[icon-rail="true"]
+  .el-popper.el-tooltip:has(> span:not(.el-popper__arrow):empty) {
+  display: none !important;
+}
+
+/* 二级飞出菜单（方案 A · 简洁面板）：白面板 + 发丝边 + 轻投影 + 圆角，
+   整行 hover 染色、品牌色选中 */
+body[icon-rail="true"] {
+  /* 浮层容器：浮起的白面板 */
+  .el-popper.pure-scrollbar {
+    padding: 0;
+    background: var(--surface-panel) !important;
+    border: 1px solid var(--line) !important;
+    border-radius: var(--radius-lg) !important;
+    box-shadow: 0 8px 24px
+      color-mix(in srgb, var(--ink-900) 12%, transparent) !important;
+  }
+
+  .el-menu--vertical .el-menu--popup {
+    min-width: 188px;
+    padding: 6px;
+    background: transparent !important;
+    border: none !important;
+    border-radius: var(--radius-lg);
+
+    .el-menu-item,
+    .el-sub-menu__title {
+      height: 36px !important;
+      margin: 1px 0;
+      line-height: 36px !important;
+      color: var(--ink-body) !important;
+      border-radius: 8px;
+    }
+
+    .el-menu-item div,
+    .el-menu-item span,
+    .el-sub-menu__title div,
+    .el-sub-menu__title span {
+      height: 36px !important;
+      line-height: 36px !important;
+    }
+
+    /* 整行 hover 染色 */
+    .el-menu-item:hover,
+    .el-sub-menu__title:hover {
+      background: color-mix(in srgb, var(--brand-600) 9%, transparent) !important;
+      color: var(--brand-600) !important;
+    }
+
+    /* 选中项 */
+    .el-menu-item.is-active {
+      background: color-mix(in srgb, var(--brand-600) 13%, transparent) !important;
+      color: var(--brand-600) !important;
+      font-weight: 500;
+    }
+  }
+}
+
+/* vertical 布局：标签页 + 右侧控件合并为一行（去掉单独面包屑行）。
+   整行用与原 navbar 一致的 pill 容器，内层 navbar 去掉自身 pill 融入整行。
+   LayHeader 是独立组件，样式需全局，不能用 index.vue 的 scoped */
+.chrome-merged {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 40px;
+  padding: 0 6px 0 10px;
+  background: color-mix(in srgb, var(--surface-panel) 94%, var(--surface-base));
+  border: 1px solid color-mix(in srgb, var(--line) 84%, transparent);
+  border-radius: calc(var(--radius-lg) + 6px);
+  box-shadow:
+    inset 0 1px 0 var(--studio-topline),
+    0 6px 18px color-mix(in srgb, var(--ink-900) 4%, transparent);
+
+  .chrome-tag-grow {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-top: 0 !important;
+  }
+
+  .chrome-nav-inline {
+    flex: 0 0 auto;
+  }
+
+  /* 内层 navbar 去掉自己的 pill，融入整行 */
+  .navbar {
+    width: auto !important;
+    min-width: 0;
+    height: 100%;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  /* 去掉右侧控件区的 280px 最小宽度，让控件紧贴 ▾ 下拉 */
+  .vertical-header-right {
+    min-width: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .breadcrumb-container {
+    display: none !important;
+  }
+}
+
+body[layout="horizontal"] {
+  $sideBarWidth: 0;
+
+  @include merge-style($sideBarWidth);
+
+  .el-menu {
+    --el-menu-hover-text-color: var(--pure-theme-menu-text) !important;
+  }
+
+  .fixed-header,
+  .main-container {
+    transition: none !important;
+  }
+
+  .fixed-header {
+    width: 100%;
+  }
+}
+
+body[layout="mix"] {
+  $sideBarWidth: 210px;
+
+  @include merge-style($sideBarWidth);
+
+  .el-menu--collapse {
+    width: 54px;
+  }
+
+  .el-menu {
+    --el-menu-hover-bg-color: transparent !important;
+    --el-menu-hover-text-color: var(--pure-theme-menu-text) !important;
+  }
+
+  .hideSidebar {
+    .fixed-header {
+      width: calc(100% - 54px);
+      transition: width var(--pure-transition-duration);
+    }
+
+    .sidebar-container {
+      width: 54px !important;
+      transition: width var(--pure-transition-duration);
+
+      .is-active.submenu-title-noDropdown.outer-most {
+        background: transparent !important;
+      }
+    }
+
+    .main-container {
+      margin-left: 54px;
+    }
+
+    /* 菜单折叠 */
+    .el-menu--collapse {
+      .el-sub-menu {
+        & > .el-sub-menu__title {
+          padding: 0;
+
+          & > span {
+            visibility: visible;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+          }
+        }
+      }
+    }
+  }
+}

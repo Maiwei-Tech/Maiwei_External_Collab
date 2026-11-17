@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>店铺在线 Listing - Amazon Listing 工作台</title>
+  <link rel="stylesheet" href="/listing-app/styles.css?v=20260701">
+  <script src="/listing-app/store-listing-charts.bundle.js?v=20260930" defer></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+      font-size: 14px;
+      background: var(--color-bg, #f5f5f7);
+      color: var(--color-text, #1d1d1f);
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 头部复用 styles.css 的 .app-header/.role-switch(与运营工作台其余三页同款);.sub 是本页描述文案 */
+    .app-header .sub { font-size: 12.5px; color: var(--color-text-tertiary, #86868b); }
+    .sl-filters {
+      display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap;
+      padding: 16px 24px; background: rgba(255,255,255,0.7);
+      border-bottom: 1px solid rgba(0,0,0,0.06);
+      position: sticky; top: 57px; z-index: 50;
+    }
+    .fg { display: flex; flex-direction: column; gap: 5px; }
+    .fg label { font-size: 11px; color: var(--color-text-tertiary, #86868b); font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+    .fg select, .fg input {
+      padding: 8px 12px; border: 1px solid var(--color-border, rgba(0,0,0,0.12));
+      border-radius: 9px; font-size: 13.5px; background: #fff; min-width: 150px;
+    }
+    .scope-pill {
+      min-width: 220px; min-height: 35px; display: flex; align-items: center;
+      padding: 0 12px; border: 1px solid var(--color-border, rgba(0,0,0,0.12));
+      border-radius: 9px; background: #fff; color: var(--color-text-secondary, #515154);
+      font-size: 13.5px;
+    }
+    .fg input.search { min-width: 240px; }
+    .btn {
+      padding: 8px 18px; border-radius: 9px; border: 1px solid transparent;
+      font-size: 13.5px; cursor: pointer; background: var(--color-accent, #0071e3); color: #fff; font-weight: 500;
+    }
+    .btn.ghost { background: #fff; color: var(--color-text, #1d1d1f); border-color: var(--color-border, rgba(0,0,0,0.15)); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .sl-summary { padding: 12px 24px 0; font-size: 13px; color: var(--color-text-secondary, #515154); }
+    .sl-wrap { padding: 12px 24px 40px; }
+    table.sl { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    table.sl th, table.sl td { padding: 10px 12px; text-align: left; font-size: 13px; border-bottom: 1px solid rgba(0,0,0,0.05); vertical-align: middle; }
+    table.sl th { background: #fafafa; font-weight: 600; font-size: 12px; color: var(--color-text-secondary,#515154); }
+    table.sl tr:hover td { background: #f7fbff; }
+    .thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #f0f0f0; }
+    .sku { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+    .asin { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--color-text-tertiary,#86868b); }
+    .asin-link { color: var(--color-accent); text-decoration: underline; text-underline-offset: .2em; }
+    .asin-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+    .shop-tag { display: inline-block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    .name { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .st { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 11.5px; font-weight: 600; }
+    .st.on { background: #e3f6e8; color: #1a7f37; }
+    .st.off { background: #f0f0f0; color: #86868b; }
+    .price { font-weight: 600; }
+    .pager { display: flex; gap: 12px; align-items: center; justify-content: center; padding: 20px 0 0; }
+    .pager .info { font-size: 13px; color: var(--color-text-secondary,#515154); }
+    .empty, .loading { text-align: center; padding: 48px; color: var(--color-text-tertiary,#86868b); }
+    .toast-box { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 999; }
+    .toast { padding: 10px 18px; border-radius: 10px; margin-top: 8px; color: #fff; font-size: 13.5px; box-shadow: 0 4px 16px rgba(0,0,0,0.18); }
+    .toast.info { background: #333; } .toast.success { background: #1a7f37; }
+    .toast.warning { background: #b26a00; } .toast.error { background: #c0392b; }
+    #tableArea { overflow-x: auto; }
+    table.sl .sku, table.sl .asin { white-space: nowrap; }
+    .source-heading { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; color: var(--color-text); }
+    .source-heading h2 { font-size: 16px; margin: 0; }
+    .source-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 12px; border-block: 1px solid var(--color-border-strong); font-size: 14px; }
+    .source-metric { padding: 14px 16px; min-width: 0; border-right: 1px solid var(--color-border-strong); }
+    .source-metric:last-child { border-right: 0; }
+    .source-metric b { display: block; font-size: 24px; line-height: 36px; color: var(--color-text); font-variant-numeric: tabular-nums; }
+    .source-metric.erp_submit b { color: var(--color-accent); }
+    .source-metric.amazon_backend b { color: color-mix(in srgb, var(--color-success) 55%, var(--color-text)); }
+    .source-metric small { font-size: 13.5px; }
+    .source-daily { margin-top: 12px; border-bottom: 1px solid var(--color-border-strong); padding-bottom: 12px; }
+    .source-daily summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--color-text); }
+    .source-daily-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
+    .source-daily-head input { min-width: 150px; padding: 6px 10px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-xs); background: var(--color-bg-elevated); color: var(--color-text); font: inherit; }
+    .source-days { overflow: auto; max-height: 250px; }
+    .source-days table { width: 100%; min-width: 610px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .source-days th, .source-days td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--color-border-strong); white-space: nowrap; }
+    .source-days th { position: sticky; top: 0; background: var(--color-bg-elevated); font-weight: 500; }
+    .source-days th:first-child, .source-days td:first-child { text-align: left; }
+    .source-note { margin-top: 6px; color: var(--color-text-sec); font-size: 13.5px; }
+    .source-cell { min-width: 142px; }
+    .source-badge {
+      display: inline-block; padding: 3px 8px; border-radius: var(--radius-xs);
+      border: 1px solid var(--color-border-strong); background: var(--color-bg);
+      color: var(--color-text-sec); font-size: 13.5px; line-height: 20px; white-space: nowrap;
+    }
+    .source-badge.erp_submit { color: var(--color-accent); background: var(--color-accent-soft); border-color: currentColor; }
+    .source-badge.erp_edit { color: var(--color-text); background: color-mix(in srgb, var(--color-warning) 13%, var(--color-bg-elevated)); }
+    .source-badge.amazon_backend { color: color-mix(in srgb, var(--color-success) 55%, var(--color-text)); background: color-mix(in srgb, var(--color-success) 8%, var(--color-bg-elevated)); }
+    .source-badge:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+    .source-time { margin-top: 4px; font-size: 12px; color: var(--color-text-sec); white-space: nowrap; }
+    .source-monthly { margin-top: 16px; }
+    .source-monthly h3 { color: var(--color-text); font-size: 14px; margin-bottom: 8px; }
+    .source-chart { height: 300px; min-width: 0; }
+    .source-month-button, .timeline-link { border: 0; background: transparent; color: var(--color-accent); cursor: pointer; font: inherit; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+    .source-month-button[aria-pressed="true"] { font-weight: 700; }
+    .source-metric .source-comparison { display: block; margin-top: 4px; }
+    .timeline-link { display: block; font-size: 13.5px; margin-top: 5px; }
+    .timeline-dialog { margin: auto; width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-bg-elevated); color: var(--color-text); box-shadow: var(--shadow-xl); }
+    .timeline-dialog::backdrop { background: color-mix(in srgb, var(--color-text) 28%, transparent); }
+    .timeline-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--color-border-strong); }
+    .timeline-head h2 { font-size: 18px; }
+    .timeline-body { padding: 16px 20px 24px; overflow-wrap: anywhere; font-size: 14px; }
+    .timeline-query { padding: 16px 20px 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+    .timeline-query .fg { flex: 1; min-width: 0; }
+    .timeline-query .fg select, .timeline-query .fg input { width: 100%; min-width: 0; background: var(--color-bg-elevated); color: var(--color-text); }
+    .timeline-query .fg label { font-size: 13.5px; text-transform: none; color: var(--color-text-sec); }
+    .timeline-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-block: 12px; border-block: 1px solid var(--color-border-strong); margin: 12px 0; }
+    .timeline-facts dt { color: var(--color-text-sec); margin-bottom: 3px; }
+    .timeline-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+    .timeline-events { list-style: none; padding: 0; margin: 16px 0 0; }
+    .timeline-event { position: relative; padding: 0 0 18px 20px; margin-left: 5px; border-left: 1px solid var(--color-border-strong); }
+    .timeline-event:last-child { padding-bottom: 0; border-left-color: transparent; }
+    .timeline-event::before { content: ''; width: 9px; height: 9px; border-radius: var(--radius-pill); background: var(--color-text-sec); position: absolute; left: -5px; top: 5px; }
+    .timeline-event.failure::before { background: var(--color-danger); }
+    .timeline-event.accepted::before, .timeline-event.confirmed::before, .timeline-event.buyable::before { background: var(--color-success); }
+    .timeline-event time { display: block; color: var(--color-text-sec); font-variant-numeric: tabular-nums; margin-bottom: 3px; }
+    .timeline-event ul { margin: 6px 0; padding-left: 20px; }
+    .timeline-event .source-note { line-height: 1.6; }
+    @media (max-width: 700px) {
+      .sl-filters { position: static; padding: 12px; gap: 10px; }
+      .sl-wrap { padding: 12px; }
+      .sl-summary { padding: 12px 12px 0; }
+      .sl-filters .fg { max-width: 100%; }
+      .sl-filters .fg input.search { min-width: 0; max-width: 100%; }
+      .app-header > div { flex-wrap: wrap; min-width: 0; }
+      .app-header .role-switch { max-width: 100%; overflow-x: auto; }
+      .app-header .role-switch a { flex: 0 0 auto; white-space: nowrap; }
+      .app-header .sub { display: none; }
+      .source-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .source-metric { padding: 10px; }
+      .source-metric:nth-child(2) { border-right: 0; }
+      .source-chart { height: 270px; }
+      .timeline-facts { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div style="display:flex; align-items:center; gap:18px;">
+      <a class="brand brand-home-link" href="/#/welcome" aria-label="返回门户首页" title="返回门户首页">
+        <span class="brand-mark" aria-label="迈为科技"></span>
+        <div><strong>运营工作台</strong></div>
+      </a>
+      <div class="role-switch">
+        <a href="/listing-app/products.html">产品列表</a>
+        <a href="/listing-app/copy-workbench.html">文案工作台</a>
+        <a href="/listing-app/index.html">Listing 创建</a>
+        <a href="/listing-app/ai-selection.html">AI选品</a>
+        <a href="/listing-app/store-listings.html" class="active">在线Listing</a>
+      </div>
+      <span class="sub">拉取店铺在售 listing → 点「编辑」进工作台修改并推回 Amazon</span>
+    </div>
+  </header>
+
+  <div class="sl-filters">
+    <div class="fg">
+      <label>运营</label>
+      <select id="merchSelect"><option value="">全部运营</option></select>
+    </div>
+    <div class="fg">
+      <label>店铺范围</label>
+      <div class="scope-pill" id="shopScopeText">自动显示可见店铺</div>
+    </div>
+    <div class="fg">
+      <label>状态</label>
+      <select id="statusSelect">
+        <option value="">全部</option>
+        <option value="1">在售</option>
+        <option value="0">停售</option>
+      </select>
+    </div>
+    <div class="fg">
+      <label>搜索(SKU / ASIN / 标题)</label>
+      <input id="searchInput" class="search" type="text" placeholder="输入关键词回车…">
+    </div>
+    <button id="loadBtn" class="btn">查询</button>
+  </div>
+
+  <div class="sl-summary" id="summary"></div>
+  <div class="sl-summary" id="sourceSummary" aria-live="polite"></div>
+  <div class="sl-wrap">
+    <div id="tableArea"><div class="empty">正在加载你可见店铺的在线 listing</div></div>
+    <div class="pager" id="pager" style="display:none;">
+      <button class="btn ghost" id="prevBtn">← 上一页</button>
+      <span class="info" id="pageInfo"></span>
+      <button class="btn ghost" id="nextBtn">下一页 →</button>
+    </div>
+  </div>
+  <div class="toast-box" id="toastBox"></div>
+  <dialog class="timeline-dialog" id="timelineDialog" aria-labelledby="timelineTitle">
+    <div class="timeline-head"><h2 id="timelineTitle">Listing 过程记录</h2><button type="button" class="btn ghost" id="timelineClose">关闭</button></div>
+    <form id="timelineQuery" class="timeline-query">
+      <div class="fg"><label for="timelineShop">店铺</label><select id="timelineShop" required></select></div>
+      <div class="fg"><label for="timelineSku">Seller SKU（卖家 SKU）</label><input id="timelineSku" required autocomplete="off" placeholder="输入尚未成功或已上架的 SKU"></div>
+      <button type="submit" class="btn" id="timelineQueryButton">查询过程</button>
+    </form>
+    <div class="timeline-body" id="timelineBody" aria-live="polite"></div>
+  </dialog>
+
+  <script>
+    // ── JWT 桥接 + fetch 包装(同 products.html)──
+    function _getMainPortalJwt() {
+      try {
+        const c = document.cookie.split('; ').find(x => x.startsWith('authorized-token='));
+        if (!c) return null;
+        const raw = decodeURIComponent(c.split('=').slice(1).join('='));
+        return JSON.parse(raw)?.accessToken || null;
+      } catch { return null; }
+    }
+    async function api(path) {
+      const headers = {};
+      const tk = _getMainPortalJwt();
+      if (tk) headers['Authorization'] = `Bearer ${tk}`;
+      const res = await fetch(`/api/listing${path}`, { headers });
+      if (res.status === 401) { window.top.location.href = "/#/login"; throw new Error("未登录"); }
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        try { const j = await res.json(); msg = j.detail || j.message || msg; } catch {}
+        throw new Error(msg);
+      }
+      return res.json();
+    }
+    function opTrack(action, opts) {
+      try {
+        const tk = _getMainPortalJwt();
+        fetch('/api/op-log/track', {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, tk ? { Authorization: `Bearer ${tk}` } : {}),
+          body: JSON.stringify(Object.assign({ module: 'ops', action }, opts || {})),
+          keepalive: true
+        }).catch(() => {});
+      } catch (e) {}
+    }
+    function toast(msg, kind) {
+      const box = document.getElementById('toastBox');
+      const el = document.createElement('div');
+      el.className = 'toast ' + (kind || 'info');
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 4200);
+    }
+    const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    // Marketplace identities follow app.js / config_data/marketplaces.json;
+    // storefront domains follow services/competitor_scraper.py (IE: amazon.ie).
+    const STOREFRONT_HOSTS = Object.freeze({
+      A1F83G8C2ARO7P: 'www.amazon.co.uk', A28R8C7NBKEWEA: 'www.amazon.ie',
+      A1PA6795UKMFR9: 'www.amazon.de', A13V1IB3VIYZZH: 'www.amazon.fr',
+      APJ6JRA9NG5V4: 'www.amazon.it', A1RKKUPIHCS9HS: 'www.amazon.es',
+      A1805IZSGTT6HS: 'www.amazon.nl', A2NODRKZP88ZB9: 'www.amazon.se',
+      A1C3SOZRARQ6R3: 'www.amazon.pl', ATVPDKIKX0DER: 'www.amazon.com',
+      A1AM78C64UM0Y8: 'www.amazon.com.mx', A2EUQ1WTGCTBG2: 'www.amazon.ca',
+      A39IBJ37TRP1C6: 'www.amazon.com.au', A1VC38T7YXB528: 'www.amazon.co.jp'
+    });
+    function asinLink(asin, marketplaceId) {
+      const value = String(asin || '').trim().toUpperCase();
+      const marketplace = String(marketplaceId || '').trim();
+      const validAsin = /^[A-Z0-9]{10}$/.test(value);
+      const host = Object.prototype.hasOwnProperty.call(STOREFRONT_HOSTS, marketplace) ? STOREFRONT_HOSTS[marketplace] : '';
+      if (!validAsin || !host) return `<span title="${validAsin ? '暂未识别该店铺的 Amazon 站点' : '暂无有效 ASIN'}">${esc(asin || '-')}</span>`;
+      const url = `https://${host}/dp/${encodeURIComponent(value)}`;
+      return `<a class="asin-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="在新标签页打开 Amazon 商品详情">${esc(value)}</a>`;
+    }
+
+    let SHOPS = [];
+    let ME = null;   // /shops 返回的当前用户(fullName / isAdmin)
+    let curPage = 1, curTotal = 0, curPageSize = 50;
+    let loadSequence = 0;
+    const initialSearch = new URLSearchParams(window.location.search).get('search') || '';
+    if (initialSearch) document.getElementById('searchInput').value = initialSearch;
+
+    async function loadShops() {
+      try {
+        const res = await api('/shops');
+        SHOPS = res.shops || res.items || [];
+        ME = res.me || null;
+        // 运营下拉
+        const merchSel = document.getElementById('merchSelect');
+        const merches = [...new Set(SHOPS.map(s => s.merchandising).filter(Boolean))].sort();
+        for (const m of merches) {
+          const o = document.createElement('option'); o.value = m; o.textContent = m; merchSel.appendChild(o);
+        }
+        // 非 admin:运营视角锁定为本人 —— 进来即选中自己,不能切到别人
+        // (店铺列表本就按 user_store_acl 过滤;本人不在任何店铺运营字段时保持「全部运营」兜底,避免店铺下拉为空)
+        let initMerch = '';
+        if (ME && !ME.isAdmin) {
+          const my = String(ME.fullName || '').trim();
+          if (my && merches.includes(my)) { merchSel.value = my; initMerch = my; }
+          merchSel.disabled = true;
+          merchSel.title = '运营视角固定为本人';
+        }
+        updateScopeText(initMerch);
+        loadListings(1);
+      } catch (e) {
+        toast('加载店铺失败:' + e.message, 'error');
+      }
+    }
+    function filteredShops(merch) {
+      return SHOPS
+        .filter(s => !merch || s.merchandising === merch)
+        .sort((a, b) => (b.hasAuth ? 1 : 0) - (a.hasAuth ? 1 : 0) || String(a.shopName).localeCompare(String(b.shopName)));
+    }
+    function updateScopeText(merch) {
+      const list = filteredShops(merch);
+      const authed = list.filter(s => s.hasAuth).length;
+      document.getElementById('shopScopeText').textContent =
+        list.length ? `${list.length} 个可见店铺 · ${authed} 个可编辑` : '暂无可见店铺';
+    }
+    function shopById(id) { return SHOPS.find(s => Number(s.id) === Number(id)) || null; }
+
+    async function loadListings(page) {
+      const sequence = ++loadSequence;
+      closeTimeline();
+      window.StoreListingCharts?.dispose();
+      curPage = page || 1;
+      const merch = document.getElementById('merchSelect').value;
+      const visibleShops = filteredShops(merch);
+      const status = document.getElementById('statusSelect').value;
+      const search = document.getElementById('searchInput').value.trim();
+      const area = document.getElementById('tableArea');
+      document.getElementById('summary').textContent = '';
+      document.getElementById('sourceSummary').textContent = '';
+      sourceStats = null;
+      updateScopeText(merch);
+      if (!visibleShops.length) {
+        curTotal = 0;
+        area.innerHTML = '<div class="empty">暂无可见店铺</div>';
+        document.getElementById('pager').style.display = 'none';
+        document.getElementById('summary').innerHTML = '';
+        return;
+      }
+      area.innerHTML = '<div class="loading">加载中…</div>';
+      document.getElementById('pager').style.display = 'none';
+      try {
+        const qs = new URLSearchParams({ page: String(curPage), pageSize: String(curPageSize) });
+        if (merch) qs.set('shopIds', visibleShops.map(s => s.id).join(','));
+        if (status !== '') qs.set('status', status);
+        if (search) qs.set('search', search);
+        const res = await api(`/store-listings?${qs.toString()}`);
+        if (sequence !== loadSequence) return;
+        curTotal = res.total || 0;
+        curPageSize = res.pageSize || curPageSize;
+        renderSummary(res);
+        renderSourceSummary(res);
+        renderTable(res.items || []);
+        renderPager();
+      } catch (e) {
+        if (sequence !== loadSequence) return;
+        area.innerHTML = `<div class="empty">加载失败:${esc(e.message)}</div>`;
+      }
+    }
+    const SOURCE_LABELS = { erp_submit: 'ERP提交', erp_edit: 'ERP仅编辑', amazon_backend: '未匹配 ERP 创建回执', unknown: '来源不可判定' };
+    const today = new Date();
+    const todayKey = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(today);
+    let sourceMonth = todayKey.slice(0, 7);
+    let sourceStats = null;
+    function sourceOf(item) {
+      const source = item.creationSource;
+      if (!source || source.lookupStatus === 'unavailable' || !Object.hasOwn(SOURCE_LABELS, source.code)) {
+        return { code: 'unknown', lookupStatus: 'unavailable', note: 'ERP历史记录暂时无法查询，不能判定创建渠道。' };
+      }
+      return source;
+    }
+    function renderSourceSummary(res) {
+      const area = document.getElementById('sourceSummary');
+      window.StoreListingCharts?.dispose();
+      sourceStats = res.sourceSummary;
+      if (sourceStats?.scope !== 'filtered' || sourceStats.lookupStatus !== 'complete'
+          || !sourceStats.counts || !Array.isArray(sourceStats.daily) || !Array.isArray(sourceStats.monthly)
+          || !sourceStats.activation?.startDate) {
+        sourceStats = null;
+        area.innerHTML = '<div class="source-heading"><h2>月度创建对比</h2><button type="button" class="btn ghost" data-query-timeline>查询创建过程</button></div><div class="source-note" role="status">月度统计暂不可用，或启用时间尚未确认，请重新查询。未将查询失败计入未匹配 ERP 创建回执。</div>';
+        return;
+      }
+      const activation = sourceStats.activation;
+      const firstMonth = activation.startDate.slice(0, 7);
+      const latestMonth = todayKey.slice(0, 7);
+      if (sourceMonth < firstMonth || sourceMonth > latestMonth) sourceMonth = latestMonth;
+      const excluded = sourceStats.excluded || {};
+      area.innerHTML = '<div class="source-heading"><h2>月度创建对比</h2><button type="button" class="btn ghost" data-query-timeline>查询创建过程</button></div><div class="source-note">当前筛选范围 · 按店铺 + Seller SKU 计数；尚未成功上架的 SKU 也可查询过程。</div>'
+        + `<div class="source-note">从 ${esc(activation.startDate)} 起统计，依据：${esc(activation.evidenceLabel)}${activation.startAt ? `（${esc(activation.startAt)}）` : ''}。上架日期精确到天，启用当月仅统计起点之后的数据。</div>`
+        + `<div class="source-note">已排除启用前 ${esc(excluded.beforeActivation ?? '未记录')} 条；上架日期缺失 ${esc(excluded.undated ?? sourceStats.undated ?? '未记录')} 条${excluded.future ? `、异常未来日期 ${esc(excluded.future)} 条` : ''}未计入月度统计。下方商品列表仍可查看历史 Listing。</div>`
+        + '<div class="source-daily-head"><label for="sourceMonth">对比月份</label>'
+        + `<input id="sourceMonth" type="month" value="${esc(sourceMonth)}" min="${esc(firstMonth)}" max="${esc(latestMonth)}"><span id="sourceMonthStatus"></span></div>`
+        + '<div id="sourceMonthMetrics" class="source-summary"></div><p id="sourceMonthNote" class="source-note"></p>'
+        + '<section class="source-monthly" aria-labelledby="sourceTrendTitle"><h3 id="sourceTrendTitle">ERP 提交 / 未匹配 ERP 创建回执 · 月度趋势</h3>'
+        + '<div id="sourceMonthlyChart" class="source-chart" role="img" aria-label="最近十二个月创建来源分组柱图，精确数值见下方月度数据"></div>'
+        + '<details class="source-daily"><summary>查看月度数据</summary><div id="sourceMonths" class="source-days"></div></details></section>'
+        + '<details class="source-daily"><summary>每日上架对比</summary><div class="source-daily-head"><span id="sourceMonthTotal"></span></div><div id="sourceDays" class="source-days"></div></details>'
+        + '<div class="source-note">业务口径：ERP提交含新建或整条更新；ERP仅编辑单列，不计入ERP提交。ERP提交已包含单个与批量创建；没有匹配到已接受的ERP创建回执，不代表已确认在Amazon后台手工创建。此处是来源占比，不是批量任务成功率。按领星上架日期归属月份，不按ERP操作时间；当前未结束月份、启用首月不与完整月份直接计算环比。</div>';
+      document.getElementById('sourceMonth').addEventListener('change', event => {
+        if (!/^(20\d{2})-(0[1-9]|1[0-2])$/.test(event.target.value)
+            || event.target.value < firstMonth || event.target.value > latestMonth) {
+          event.target.value = sourceMonth;
+          return;
+        }
+        sourceMonth = event.target.value;
+        renderSelectedMonth();
+      });
+      document.getElementById('sourceMonths').addEventListener('click', event => {
+        const button = event.target.closest('[data-source-month]');
+        if (!button) return;
+        sourceMonth = button.dataset.sourceMonth;
+        document.getElementById('sourceMonth').value = sourceMonth;
+        renderSelectedMonth();
+      });
+      renderSelectedMonth();
+    }
+    function previousMonth(month) {
+      const [year, number] = month.split('-').map(Number);
+      return `${number === 1 ? year - 1 : year}-${String(number === 1 ? 12 : number - 1).padStart(2, '0')}`;
+    }
+    function renderSelectedMonth() {
+      if (!sourceStats) return;
+      const row = sourceStats.monthly.find(item => item.month === sourceMonth);
+      const previous = sourceStats.monthly.find(item => item.month === previousMonth(sourceMonth));
+      const metrics = document.getElementById('sourceMonthMetrics');
+      if (!row) {
+        metrics.innerHTML = '<div class="source-metric">所选月份未取得统计</div>';
+        document.getElementById('sourceMonthNote').textContent = '未取得的数据不会显示为零。';
+        document.getElementById('sourceMonthStatus').textContent = '待核实';
+      } else {
+        const comparable = previous && !row.isPartial && !previous.isPartial;
+        const state = row.isCurrent ? '本月尚未结束' : row.isPartial ? '启用当月 · 部分月' : '完整月';
+        document.getElementById('sourceMonthStatus').textContent = state;
+        const entries = [['total', '当月上架总数'], ['erp_submit', SOURCE_LABELS.erp_submit], ['amazon_backend', SOURCE_LABELS.amazon_backend], ['erp_edit', SOURCE_LABELS.erp_edit]];
+        metrics.innerHTML = entries.map(([code, label]) => {
+          const value = code === 'total' ? row.total : row.counts[code];
+          const previousValue = previous ? (code === 'total' ? previous.total : previous.counts[code]) : null;
+          const delta = comparable ? value - previousValue : null;
+          const comparison = previousValue == null ? '上月不在统计范围' : `上月 ${previousValue} 条${delta === null ? '' : ` · 较上月 ${delta > 0 ? '+' : ''}${delta} 条`}`;
+          return `<div class="source-metric ${code}"><span>${label}</span><b ${code === 'total' ? 'data-source-total' : `data-source-count="${code}"`}>${esc(value)}</b><small>${code === 'total' ? `${esc(sourceMonth)} · ${state}` : `占当月 ${row.total ? (value / row.total * 100).toFixed(1) : '0.0'}%`}</small><small class="source-comparison">${esc(comparison)}</small></div>`;
+        }).join('');
+        document.getElementById('sourceMonthNote').textContent = `${Number.isInteger(row.bulkSubmittedCount) ? `ERP提交已包含批量创建 ${row.bulkSubmittedCount} 条${Number.isInteger(previous?.bulkSubmittedCount) ? `，上月 ${previous.bulkSubmittedCount} 条` : ''}。` : '批量创建子项暂未取得；不能视为零。'}来源不可判定 ${row.counts.unknown || 0} 条。${comparable ? '两个月均为完整月，可对照数量变化。' : '当月或上月不是完整统计月，仅并列数量，不计算环比。'}`;
+      }
+      renderSourceMonths();
+      renderSourceDays();
+      const chart = document.getElementById('sourceMonthlyChart');
+      const months = sourceStats.monthly.filter(item => item.month <= sourceMonth).slice(-12);
+      if (window.StoreListingCharts) window.StoreListingCharts.render(chart, months);
+      else chart.textContent = '趋势图暂不可用，可展开月度数据表查看。';
+    }
+    function renderSourceMonths() {
+      const rows = [...sourceStats.monthly].reverse().map(row => `<tr><td><button type="button" class="source-month-button" data-source-month="${esc(row.month)}" aria-pressed="${row.month === sourceMonth}">${esc(row.month)}</button>${row.isPartial ? ` · ${row.isCurrent ? '未结束' : '部分月'}` : ''}</td><td>${esc(row.total)}</td>${Object.keys(SOURCE_LABELS).map(code => `<td>${esc(row.counts[code])}</td>`).join('')}</tr>`);
+      document.getElementById('sourceMonths').innerHTML = `<table aria-label="月度上架来源数量"><thead><tr><th>月份</th><th>总数</th>${Object.values(SOURCE_LABELS).map(label => `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+    }
+    function renderSourceDays() {
+      if (!sourceStats) return;
+      if (!sourceStats.monthly.some(row => row.month === sourceMonth)) {
+        document.getElementById('sourceMonthTotal').textContent = '所选月份未取得统计';
+        document.getElementById('sourceDays').textContent = '';
+        return;
+      }
+      const [year, month] = sourceMonth.split('-').map(Number);
+      const days = new Map(sourceStats.daily.map(row => [row.date, row]));
+      const end = new Date(year, month, 0).getDate();
+      const rows = [];
+      const totals = Object.fromEntries(Object.keys(SOURCE_LABELS).map(code => [code, 0]));
+      let monthTotal = 0;
+      for (let day = end; day >= 1; day--) {
+        const key = `${sourceMonth}-${String(day).padStart(2, '0')}`;
+        if (key < sourceStats.activation.startDate || key > todayKey) continue;
+        const row = days.get(key) || { total: 0, counts: {} };
+        monthTotal += row.total;
+        Object.keys(totals).forEach(code => { totals[code] += row.counts[code] || 0; });
+        rows.push(`<tr data-day="${key}"><td>${key}</td><td>${esc(row.total)}</td>${Object.keys(SOURCE_LABELS).map(code => `<td>${esc(row.counts[code] || 0)}</td>`).join('')}</tr>`);
+      }
+      document.getElementById('sourceMonthTotal').textContent = `当月合计 ${monthTotal} 条 · ERP提交 ${totals.erp_submit} · ERP仅编辑 ${totals.erp_edit} · 未匹配 ERP 创建回执 ${totals.amazon_backend}`;
+      document.getElementById('sourceDays').innerHTML = rows.length
+        ? `<table aria-label="每日上架来源数量"><thead><tr><th>上架日期</th><th>总数</th>${Object.values(SOURCE_LABELS).map(label => `<th>${label}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`
+        : '<div class="source-note">该月份暂无上架记录</div>';
+    }
+    function sourceCell(item) {
+      const source = sourceOf(item);
+      const evidence = source.evidence;
+      const details = [source.note || '原始创建渠道待核实。'];
+      if (evidence) {
+        details.push(`已接受记录 #${evidence.eventId}`, `操作 ${evidence.operation}`);
+        if (evidence.recordedAt) details.push(`首次记录 ${evidence.recordedAt}`);
+        if (evidence.submissionId) details.push(`提交回执 ${evidence.submissionId}`);
+      }
+      const title = esc(details.join('\n'));
+      const label = source.lookupStatus === 'unavailable' ? '查询暂不可用' : SOURCE_LABELS[source.code];
+      return `<td class="source-cell"><span class="source-badge ${source.code}" tabindex="0" title="${title}" aria-label="${esc(label)}：${title}">${label}</span>`
+        + (evidence?.recordedAt ? `<div class="source-time">${esc(String(evidence.recordedAt).slice(0, 10))}</div>` : '')
+        + (item.shopId && item.sellerSku ? `<button type="button" class="timeline-link" data-action="timeline" data-shop-id="${esc(item.shopId)}" data-sku="${esc(item.sellerSku)}">过程记录</button>` : '') + '</td>';
+    }
+    let timelineSequence = 0;
+    function closeTimeline() {
+      ++timelineSequence;
+      const dialog = document.getElementById('timelineDialog');
+      if (dialog.open) dialog.close();
+    }
+    function openTimeline(sku = '', shopId = '') {
+      ++timelineSequence;
+      const dialog = document.getElementById('timelineDialog');
+      const shops = filteredShops(document.getElementById('merchSelect').value);
+      document.getElementById('timelineShop').innerHTML = shops.map(shop => `<option value="${esc(shop.id)}">${esc(shop.shopName || shop.id)}</option>`).join('');
+      if (shopId) document.getElementById('timelineShop').value = String(shopId);
+      document.getElementById('timelineSku').value = sku;
+      document.getElementById('timelineQueryButton').disabled = !shops.length;
+      document.getElementById('timelineBody').textContent = shops.length ? '选择店铺并输入 Seller SKU，查询失败、重试和后续确认的已记录节点。' : '暂无可见店铺。';
+      if (!dialog.open) dialog.showModal();
+      if (sku && shopId) loadTimeline();
+      else document.getElementById('timelineSku').focus();
+    }
+    function durationText(value) {
+      if (value == null || !Number.isFinite(Number(value)) || Number(value) < 0) return '未记录';
+      const seconds = Math.floor(Number(value));
+      if (seconds < 60) return `${seconds} 秒`;
+      if (seconds < 3600) return `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`;
+      if (seconds < 86400) return `${Math.floor(seconds / 3600)} 小时 ${Math.floor(seconds % 3600 / 60)} 分`;
+      return `${Math.floor(seconds / 86400)} 天 ${Math.floor(seconds % 86400 / 3600)} 小时`;
+    }
+    function recordedTime(value) {
+      if (!value) return '未记录';
+      const text = String(value).replace(' ', 'T');
+      const date = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/.test(text) ? text : `${text}+08:00`);
+      if (!Number.isFinite(date.getTime())) return '时间未记录';
+      return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(date);
+    }
+    async function loadTimeline() {
+      const form = document.getElementById('timelineQuery');
+      if (!form.reportValidity()) return;
+      const sequence = ++timelineSequence;
+      const sku = document.getElementById('timelineSku').value;
+      const shopId = document.getElementById('timelineShop').value;
+      const body = document.getElementById('timelineBody');
+      const button = document.getElementById('timelineQueryButton');
+      body.textContent = '正在加载过程记录…'; button.disabled = true;
+      try {
+        const result = await api(`/listing-timeline?${new URLSearchParams({ shopId, sku })}`);
+        if (sequence !== timelineSequence || !document.getElementById('timelineDialog').open) return;
+        if (String(result.shopId) !== shopId || result.sku !== sku || !Array.isArray(result.events)) throw new Error('过程记录与当前查询不一致，请重试。');
+        renderTimeline(result);
+      } catch (error) {
+        if (sequence !== timelineSequence) return;
+        body.textContent = `过程记录加载失败：${error.message}。可以点击“查询过程”重试。`;
+      } finally {
+        if (sequence === timelineSequence) button.disabled = false;
+      }
+    }
+    function renderTimeline(result) {
+      const summary = result.summary || {};
+      const stages = new Set(['failure', 'retry', 'submitting', 'accepted', 'confirmed', 'buyable', 'unknown', 'validation', 'fix']);
+      const facts = [['首次尝试', recordedTime(summary.firstAttemptAt)], ['首次失败', recordedTime(summary.firstFailureAt)], ['Amazon 已受理', recordedTime(summary.acceptedAt)], ['查询确认存在', recordedTime(summary.confirmedAt)], ['查询确认可售', recordedTime(summary.buyableAt)], ['提交尝试次数', summary.attemptCount]];
+      const recoveryLabels = { confirmed: '首次失败 → 查询确认存在', buyable: '首次失败 → 查询确认可售' };
+      document.getElementById('timelineBody').innerHTML = `<strong>${esc(shopById(result.shopId)?.shopName || result.shopId)} · ${esc(result.sku)}</strong>`
+        + `<p class="source-note">${esc(result.historyNote || (result.historyComplete ? '展示已记录的过程节点。' : '早期记录可能不完整，无法补还原当时未记录的过程。'))}</p>`
+        + '<p class="source-note">“已受理”表示 Amazon 接收请求，不代表已成功上架；确认存在、可售节点分别展示。时间均为北京时间，表示系统记录或查询首次观察到的节点。</p>'
+        + `<dl class="timeline-facts">${facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value ?? '未记录')}</dd></div>`).join('')}<div><dt>${recoveryLabels[summary.recoveryTarget] || '首次失败 → 查询确认恢复'}</dt><dd>${esc(durationText(summary.recoverySeconds))}</dd></div></dl>`
+        + (result.events.length ? `<ol class="timeline-events">${result.events.map(event => {
+          const stage = stages.has(event.stage) ? event.stage : 'unknown';
+          const issues = Array.isArray(event.issues) ? event.issues : [];
+          return `<li class="timeline-event ${stage}"><time>${esc(recordedTime(event.occurredAt))}</time><strong>${esc(event.label || '已记录节点')}</strong>`
+            + `<div class="source-note">${esc(event.status || '')}${event.actorName ? ` · 操作人 ${esc(event.actorName)}` : ''}${event.durationSincePreviousSeconds != null ? ` · 距上个节点 ${esc(durationText(event.durationSincePreviousSeconds))}` : ''}</div>`
+            + (issues.length ? `<ul>${issues.map(issue => `<li>${issue.code ? `${esc(issue.code)}：` : ''}${esc(issue.message || '未记录详细原因')}</li>`).join('')}</ul>` : '')
+            + (event.submissionId ? `<div class="source-note">提交回执：${esc(event.submissionId)}</div>` : '') + '</li>';
+        }).join('')}</ol>` : '<p class="source-note">未查到该店铺、Seller SKU 的 ERP 过程记录；这不表示创建成功，也不据此判定失败原因。</p>');
+    }
+    function renderSummary(res) {
+      const s = document.getElementById('summary');
+      const shop = res.shop;
+      const total = res.total || 0;
+      const shops = res.shops || [];
+      const auth = shop && shop.hasAuth;
+      if (shop) {
+        s.innerHTML = `店铺 <b>${esc(shop.shopName)}</b> · 站点 ${esc(shop.marketplaceId)} · 共 <b>${total}</b> 条`
+          + (auth ? ' · <span style="color:#1a7f37">已授权 SP-API,可编辑推回</span>'
+                  : ' · <span style="color:#b26a00">未授权 SP-API,仅可查看</span>');
+        return;
+      }
+      const shopCount = res.shopCount != null ? res.shopCount : shops.length;
+      const authCount = res.authorizedShopCount != null ? res.authorizedShopCount : shops.filter(x => x.hasAuth).length;
+      s.innerHTML = `已显示 <b>${shopCount}</b> 个可见店铺的在线 listing · 共 <b>${total}</b> 条`
+        + ` · <span style="color:#1a7f37">${authCount}</span> 个店铺可编辑推回`;
+    }
+    function renderTable(items) {
+      const area = document.getElementById('tableArea');
+      if (!items.length) { area.innerHTML = '<div class="empty">当前范围没有匹配的在线 listing</div>'; return; }
+      const rows = items.map(it => {
+        const on = String(it.status) === '1';
+        const price = it.price ? `${esc(it.currencyCode || '')} ${esc(it.price)}` : '-';
+        const shop = shopById(it.shopId) || {};
+        const shopName = it.shopName || shop.shopName || it.storeType || it.sid || '-';
+        const marketplace = it.marketplaceId || shop.marketplaceId || it.marketplace || '';
+        const shopId = it.shopId || shop.id || '';
+        const canEdit = !!(it.hasAuth || shop.hasAuth);
+        return `<tr>
+          <td>${it.smallImageUrl ? `<img class="thumb" src="${esc(it.smallImageUrl)}" alt="">` : '<div class="thumb"></div>'}</td>
+          <td><span class="shop-tag" title="${esc(shopName)}">${esc(shopName)}</span>${marketplace ? `<div class="asin">${esc(marketplace)}</div>` : ''}</td>
+          <td><div class="sku">${esc(it.sellerSku || '-')}</div>${it.localSku ? `<div class="asin">本地 ${esc(it.localSku)}</div>` : ''}</td>
+          <td class="asin">${asinLink(it.asin, marketplace)}</td>
+          <td class="name" title="${esc(it.itemName || '')}">${esc(it.itemName || '-')}</td>
+          <td><span class="st ${on ? 'on' : 'off'}">${on ? '在售' : '停售'}</span></td>
+          ${sourceCell(it)}
+          <td class="price">${price}</td>
+          <td>${esc(it.quantity != null ? it.quantity : '-')}</td>
+          <td>
+            <button class="btn ${canEdit ? '' : 'ghost'}" ${canEdit ? '' : 'disabled title="店铺未授权 SP-API,无法编辑"'}
+              data-action="edit" data-sku="${esc(it.sellerSku || '')}" data-shop-id="${esc(shopId)}">编辑</button>
+          </td>
+        </tr>`;
+      }).join('');
+      area.innerHTML = `<table class="sl">
+        <thead><tr>
+          <th>图</th><th>店铺</th><th>Seller SKU</th><th>ASIN</th><th>标题</th><th>状态</th><th>创建来源核对</th><th>价格</th><th>库存</th><th></th>
+        </tr></thead>
+        <tbody>${rows}</tbody></table>`;
+    }
+    function renderPager() {
+      const pager = document.getElementById('pager');
+      const totalPages = Math.max(1, Math.ceil(curTotal / curPageSize));
+      if (curTotal === 0) { pager.style.display = 'none'; return; }
+      pager.style.display = 'flex';
+      document.getElementById('pageInfo').textContent = `第 ${curPage} / ${totalPages} 页 · 共 ${curTotal} 条`;
+      document.getElementById('prevBtn').disabled = curPage <= 1;
+      document.getElementById('nextBtn').disabled = curPage >= totalPages;
+    }
+    function editRow(sellerSku, shopId) {
+      const shop = shopById(shopId);
+      if (!shop) { toast('未找到该行对应店铺', 'warning'); return; }
+      if (!shop.hasAuth) { toast('该店铺未授权 SP-API,无法编辑', 'warning'); return; }
+      opTrack('store-listing-edit', { sku: sellerSku, target: shop.shopName });
+      window.location.href = `/listing-app/index.html?sku=${encodeURIComponent(sellerSku)}&shopId=${encodeURIComponent(shop.id)}&live=1`;
+    }
+
+    // 事件
+    document.getElementById('merchSelect').addEventListener('change', (e) => { updateScopeText(e.target.value); loadListings(1); });
+    document.getElementById('loadBtn').addEventListener('click', () => loadListings(1));
+    document.getElementById('statusSelect').addEventListener('change', () => loadListings(1));
+    document.getElementById('searchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadListings(1); });
+    document.getElementById('tableArea').addEventListener('click', (e) => {
+      const timeline = e.target.closest('[data-action="timeline"]');
+      if (timeline) { openTimeline(timeline.dataset.sku, timeline.dataset.shopId); return; }
+      const btn = e.target.closest('[data-action="edit"]');
+      if (!btn) return;
+      editRow(btn.dataset.sku, btn.dataset.shopId);
+    });
+    document.getElementById('prevBtn').addEventListener('click', () => { if (curPage > 1) loadListings(curPage - 1); });
+    document.getElementById('nextBtn').addEventListener('click', () => loadListings(curPage + 1));
+    document.getElementById('sourceSummary').addEventListener('click', event => { if (event.target.closest('[data-query-timeline]')) openTimeline(); });
+    document.getElementById('timelineClose').addEventListener('click', closeTimeline);
+    document.getElementById('timelineDialog').addEventListener('close', () => { if (!document.getElementById('timelineDialog').open) ++timelineSequence; });
+    document.getElementById('timelineQuery').addEventListener('submit', event => { event.preventDefault(); loadTimeline(); });
+    document.getElementById('timelineQuery').addEventListener('input', () => {
+      ++timelineSequence;
+      document.getElementById('timelineQueryButton').disabled = !document.getElementById('timelineShop').value;
+      document.getElementById('timelineBody').textContent = '查询条件已变更，请点击“查询过程”。';
+    });
+    window.addEventListener('store-listing-charts-ready', () => { if (sourceStats) renderSelectedMonth(); });
+
+    loadShops();
+  </script>
+</body>
+</html>

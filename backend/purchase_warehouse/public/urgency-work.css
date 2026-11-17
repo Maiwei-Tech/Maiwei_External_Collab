@@ -1,0 +1,181 @@
+.urgency-work {
+  box-sizing: border-box;
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font:
+    15px/1.6 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.urgency-work * {
+  box-sizing: border-box;
+}
+.urgency-work::backdrop {
+  background: var(--dialog-backdrop, rgb(0 0 0 / 0.4));
+}
+.urgency-work h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.urgency-work h3 {
+  font-size: 17px;
+  margin: 18px 0 8px;
+}
+.urgency-work p {
+  margin: 8px 0;
+}
+.urgency-work button,
+.urgency-work input,
+.urgency-work select,
+.urgency-work textarea {
+  font: inherit;
+  min-height: 44px;
+  max-width: 100%;
+  color: inherit;
+}
+.urgency-work button {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  cursor: pointer;
+}
+.urgency-work button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.urgency-work button:focus-visible,
+.urgency-work input:focus-visible,
+.urgency-work select:focus-visible,
+.urgency-work textarea:focus-visible,
+.urgency-work a:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.urgency-work a {
+  color: var(--brand-d);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.urgency-work .uw-primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-brand);
+}
+.urgency-work .uw-head,
+.urgency-work .uw-actions,
+.urgency-work .uw-search {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.urgency-work .uw-head {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.urgency-work .uw-progress-row {
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+}
+.urgency-work .uw-progress-row h4 {
+  margin: 0 0 8px;
+  font-size: inherit;
+}
+.urgency-work .uw-progress-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.urgency-work .uw-progress-check input {
+  flex: 0 0 20px;
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+}
+.urgency-work .uw-progress-check:focus-within,
+.urgency-work summary:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.urgency-work .uw-actions {
+  margin: 14px 0;
+}
+.urgency-work .uw-muted {
+  color: var(--ink2);
+}
+.urgency-work .uw-notice {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--warn);
+}
+.urgency-work .uw-error {
+  color: var(--danger-ink);
+}
+.urgency-work .uw-list-row {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.urgency-work .uw-list-row b {
+  display: block;
+  font-size: 16px;
+}
+.urgency-work label {
+  display: block;
+  margin: 14px 0 6px;
+}
+.urgency-work select,
+.urgency-work textarea,
+.urgency-work input {
+  width: 100%;
+  background: var(--card);
+  border: 1px solid var(--line);
+  padding: 8px;
+}
+.urgency-work .uw-search input {
+  flex: 1;
+  min-width: 100px;
+}
+.urgency-work [hidden] {
+  display: none !important;
+}
+.urgency-work .uw-history {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.urgency-work details {
+  margin-top: 16px;
+}
+.urgency-work summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding: 8px 0;
+}
+.urgency-work-shell {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    15px/1.6 -apple-system,
+    BlinkMacSystemFont,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+}
+.urgency-work-shell > main {
+  max-width: 640px;
+  margin: 20px auto;
+  padding: 14px;
+}

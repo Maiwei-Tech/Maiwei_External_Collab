@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>发货流向</title>
+<link rel="stylesheet" href="/product-lifecycle-app/style.css">
+<link rel="stylesheet" href="/product-lifecycle-app/flow.css?v=20261109-channel-groups">
+<script src="/product-lifecycle-app/auth.js"></script>
+<script src="/product-lifecycle-app/ui.js" defer></script>
+</head>
+<body class="flow-page">
+<div class="aura"></div>
+<header>
+  <h1>物流渠道洞察</h1>
+  <nav>
+    <a href="/product-lifecycle-app/index.html">BI 看板</a>
+    <a href="/product-lifecycle-app/map.html">轨迹地图</a>
+    <a href="/product-lifecycle-app/quotes.html">报价对比</a>
+    <a href="/product-lifecycle-app/flow.html" class="on">发货流向</a>
+    <a href="/product-lifecycle-app/verify.html">数据校验</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="meta" id="meta">加载中…</div>
+</header>
+
+<div class="wrap">
+  <div class="note" id="honest"></div>
+
+  <div class="panel">
+    <h2>各小组用了哪些承运商</h2>
+    <div class="sub">数据源 <code>仓库出货数据</code>。<b>按票统计</b> —— 重量在原表里是整票值重复写在每个 SKU 行上,按行加会虚高约 18 倍,这里已按审批编号去重。件数是行级的,按行加。</div>
+    <div class="controls">
+      <label style="color:var(--tx2);font-size:13px">起 <input type="date" id="since"></label>
+      <label style="color:var(--tx2);font-size:13px">止 <input type="date" id="until"></label>
+      <button id="go" type="button">查询</button>
+      <select id="metric">
+        <option value="tickets">按票数</option>
+        <option value="qty">按件数</option>
+        <option value="weight">按重量</option>
+      </select>
+      <label style="color:var(--tx2);font-size:13px">
+        <input type="checkbox" id="hideMissing" checked style="cursor:pointer"> 隐藏「未填渠道」</label>
+    </div>
+    <div class="scroll"><table id="mx" class="sticky-1"><thead></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="panel flow-channels" aria-labelledby="channelTitle">
+    <h2 id="channelTitle">按标准渠道汇总</h2>
+    <p class="sub">按物流商 → 国家/区域 → 运输方式 → 具体渠道展示。相同渠道的等价写法合并，包税/递延、卡派/快递、线路编号及货型差异保留。缺少信息的单列待核实，不并入已明确的线路。</p>
+    <div class="flow-filters" role="group" aria-label="筛选标准渠道">
+      <label>物流商<select id="channelCarrier"><option value="">全部物流商</option></select></label>
+      <label>国家 / 区域<select id="channelCountry"><option value="">全部国家 / 区域</option></select></label>
+      <label>运输方式<select id="channelMode"><option value="">全部方式</option></select></label>
+      <label class="flow-search">渠道 / 原始名称<input id="channelSearch" type="search" maxlength="200" placeholder="可搜索线路编号或旧名称"></label>
+      <label class="flow-check"><input type="checkbox" id="onlyWeak">只看待核实</label>
+    </div>
+    <p id="channelSummary" class="flow-summary" role="status">正在读取渠道汇总…</p>
+    <div id="channelGroups"></div>
+    <p class="sub">点击渠道名称查看各个原始写法及对应票数。搜索原始名称时展示所属整组统计。票数沿用按审批编号去重的口径；重量只合计已记录值，未记录数量单独标出。</p>
+  </div>
+
+  <div class="panel">
+    <h2>渠道字段覆盖率</h2>
+    <div class="sub">这个字段是后来才开始填的。<b>2026-05 之前一条都没有</b> —— 那几个月不是没发货,是没记渠道。所以默认从 2026-05 起统计。</div>
+    <div class="scroll"><table id="cov">
+      <thead><tr><th>月份</th><th>出货明细行</th><th>其中有渠道</th><th>覆盖率</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+</div>
+
+<script>
+const $=(s,r)=>(r||document).querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let D=null, loadSeq=0;
+
+const CONF={direct:"自带前缀",suffix:"同名后缀",single_carrier:"线路独家",
+            unknown:"待认领",missing:"没填渠道"};
+const fmt=(v,m)=>m==="weight"?Math.round(v).toLocaleString():v.toLocaleString();
+
+function renderMatrix(){
+  const m=$("#metric").value, hide=$("#hideMissing").checked;
+  const rows=D.matrix.filter(x=>!(hide&&x.carrier==="未填渠道"));
+  const teams=[...new Set(rows.map(r=>r.team))];
+  const carriers=[...new Set(rows.map(r=>r.carrier))];
+  // 承运商按总量排,大的在左边 —— 一眼看出主力是谁
+  const tot={};
+  carriers.forEach(c=>tot[c]=rows.filter(r=>r.carrier===c).reduce((a,b)=>a+b[m],0));
+  carriers.sort((a,b)=>tot[b]-tot[a]);
+  const cell={};
+  rows.forEach(r=>cell[r.team+"\u0000"+r.carrier]=r[m]);
+
+  $("#mx thead").innerHTML='<tr><th>营销小组</th>'+
+    carriers.map(c=>`<th class="n">${esc(c)}</th>`).join("")+
+    '<th class="n">合计</th><th class="n">集中度</th></tr>';
+  $("#mx tbody").innerHTML=teams.map(t=>{
+    const vals=carriers.map(c=>cell[t+"\u0000"+c]||0);
+    const sum=vals.reduce((a,b)=>a+b,0);
+    const top=Math.max(...vals,0);
+    // 集中度 = 最大一家占比。100% 说明这个小组只用一家,值得问一句是不是没比过价
+    const pct=sum?Math.round(100*top/sum):0;
+    return `<tr><td>${esc(t)}</td>`+
+      // 数字之外再叠一条量感条(占本行最大值的比例)——
+      // 满屏数字里光看数看不出谁是主力,一条 2px 的横线就够了
+      vals.map(v=>v
+        ? `<td class="n">${fmt(v,m)}<i class="cellbar" style="width:${
+            Math.round(100*v/(top||1))}%"></i></td>`
+        : '<td class="n" style="color:var(--ink-3)">·</td>').join("")+
+      `<td class="n"><b>${fmt(sum,m)}</b></td>`+
+      `<td class="n">${pct>=100?'<span class="tag y">独家</span>':pct+"%"}</td></tr>`;
+  }).join("")||`<tr><td colspan="${carriers.length+3}" class="empty">这个时间段没有数据</td></tr>`;
+}
+
+function weightText(row){
+  const missing=row.weight_missing||0;
+  if(missing>=row.tickets&&row.tickets) return '未记录';
+  return `${Number(row.weight||0).toLocaleString('zh-CN',{maximumFractionDigits:1})} kg${missing?`（${missing}票未记录）`:''}`;
+}
+function channelOptions(id,key,label,unknown){
+  const el=$(id), selected=el.value, values=[...new Set(D.channel_groups.map(g=>g[key]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
+  if(selected&&selected!=='__unknown__'&&!values.includes(selected)) values.push(selected);
+  el.innerHTML=`<option value="">${esc(label)}</option>`+values.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')+`<option value="__unknown__">${esc(unknown)}</option>`;
+  el.value=selected;
+}
+function aliasTable(group){
+  return `<div class="flow-scroll"><table class="flow-alias-table"><thead><tr><th>原始名称</th><th>物流商识别依据</th><th class="n">票数</th><th class="n">件数</th><th class="n">已记录重量</th></tr></thead><tbody>${group.aliases.map(a=>`<tr><td>${esc(a.raw)}</td><td>${esc(CONF[a.confidence]||a.confidence)} · ${esc(a.evidence)}${a.mode_inferred?`<p>完整渠道名唯一对应运输方式：${esc(a.mode_inferred)}</p>`:''}</td><td class="n">${a.tickets}</td><td class="n">${a.qty.toLocaleString()}</td><td class="n">${esc(weightText(a))}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function renderChannels(){
+  if(!D) return;
+  if(!Array.isArray(D.channel_groups)){
+    $('#channelSummary').textContent='标准渠道汇总暂不可用，请刷新或检查服务版本。'; $('#channelGroups').innerHTML=''; return;
+  }
+  const query=$('#channelSearch').value.trim().toLowerCase();
+  const selected=(group,id,key)=>!$(id).value||($(id).value==='__unknown__'?!group[key]:group[key]===$(id).value);
+  const rows=D.channel_groups.map((group,index)=>({group,index})).filter(({group:g})=>
+    (!$('#onlyWeak').checked||g.needs_review)&&selected(g,'#channelCarrier','carrier')&&selected(g,'#channelCountry','country')&&selected(g,'#channelMode','mode')&&
+    (!query||[g.carrier,g.country,g.mode,g.channel,...g.aliases.map(a=>a.raw)].join('\n').toLowerCase().includes(query)));
+  const byCarrier=new Map();
+  rows.forEach(item=>{
+    const carrier=item.group.carrier||'物流商待认领';
+    if(!byCarrier.has(carrier)) byCarrier.set(carrier,new Map());
+    const lanes=byCarrier.get(carrier), lane=JSON.stringify([item.group.country,item.group.mode]);
+    if(!lanes.has(lane)) lanes.set(lane,[]);
+    lanes.get(lane).push(item);
+  });
+  $('#channelSummary').textContent=`原始名称 ${D.channels.length} 种 → ${D.channel_groups.length} 个渠道组，其中 ${D.channel_groups.filter(g=>g.needs_review).length} 组待核实。当前显示 ${rows.length} 组 · ${rows.reduce((n,x)=>n+x.group.tickets,0).toLocaleString()} 票。`;
+  $('#channelGroups').innerHTML=[...byCarrier].map(([carrier,lanes])=>`<section class="flow-carrier"><h3>${esc(carrier)}</h3>${[...lanes.values()].map(items=>{
+    const first=items[0].group;
+    return `<section class="flow-lane"><h4>${esc(first.country||'国家/区域待核实')} · ${esc(first.mode||'运输方式待核实')}</h4><div class="flow-scroll" role="region" aria-label="${esc(carrier)}渠道汇总" tabindex="0"><table class="flow-channel-table"><thead><tr><th>具体渠道 / 原始写法</th><th>税制</th><th>派送方式</th><th>核对状态</th><th class="n">票数</th><th class="n">件数</th><th class="n">已记录重量</th></tr></thead><tbody>${items.map(({group:g,index})=>`<tr data-channel-group="${index}"><td><button type="button" class="flow-channel-toggle" data-alias-index="${index}" aria-expanded="false" aria-controls="channel-alias-${index}">${esc(g.channel)}<span>展开原始写法（${g.aliases.length}种）</span></button></td><td>${esc(g.tax||'未注明')}</td><td>${esc(g.delivery||'未注明')}</td><td><span class="flow-status" data-review="${g.needs_review}">${g.needs_review?'待核实':g.aliases.length>1?`已归并 ${g.aliases.length} 种写法`:'名称已识别'}</span>${g.needs_review?`<p>${esc(g.review_reasons.join('；'))}</p>`:''}</td><td class="n">${g.tickets}</td><td class="n">${g.qty.toLocaleString()}</td><td class="n">${esc(weightText(g))}</td></tr><tr id="channel-alias-${index}" class="flow-alias-row" hidden><td colspan="7"></td></tr>`).join('')}</tbody></table></div></section>`;
+  }).join('')}</section>`).join('')||'<p class="flow-empty">没有符合条件的渠道组，试试调整筛选。</p>';
+}
+
+// 查询要扫 27000 行明细,慢的时候表格区一片空白很像页面挂了 ——
+// 铺几行和真实表格同形的骨架,比转圈更告诉人「等的是一张表」
+function skeleton(sel,cols,rows){
+  $(sel+" tbody").innerHTML=Array.from({length:rows},()=>
+    "<tr>"+Array.from({length:cols},()=>
+      '<td><span class="skel" style="display:block"></span></td>').join("")+"</tr>").join("");
+}
+
+async function load(){
+  const seq=++loadSeq; D=null;
+  const p=new URLSearchParams();
+  if($("#since").value) p.set("since",$("#since").value);
+  if($("#until").value) p.set("until",$("#until").value);
+  $("#meta").textContent="查询中…";
+  $('#go').disabled=true; $('#channelSummary').textContent='正在读取渠道汇总…'; $('#channelGroups').innerHTML='';
+  skeleton("#mx",6,6); skeleton("#cov",4,5);
+  try{
+  const response=await fetch("/api/product-lifecycle/shipment-flow?"+p);
+  const data=await response.json();
+  if(seq!==loadSeq) return;
+  if(!response.ok){
+    const error=new Error(typeof data.detail==='string'?data.detail:`读取失败（HTTP ${response.status}）`);
+    error.status=response.status; throw error;
+  }
+  if(!Array.isArray(data.channels)||!Array.isArray(data.matrix)) throw new Error('发货流向返回数据不完整');
+  D=data;
+
+  const c=D.confidence||{};
+  const named=(c.direct||0)+(c.suffix||0)+(c.single_carrier||0);
+  $("#honest").innerHTML=
+    `<b>${D.tickets.toLocaleString()}</b> 票 · <b>${D.qty.toLocaleString()}</b> 件 · `+
+    `<b>${Math.round(D.weight).toLocaleString()}</b> kg(${esc(D.since||"最早")} 起)<br>`+
+    `其中 <b>${named}</b> 票能归到具体承运商`+
+    (c.missing?`,<b>${c.missing}</b> 票原表就没填渠道`:"")+
+    (c.unknown?`,<b>${c.unknown}</b> 票待认领`:"")+
+    `。<br><span style="color:var(--tx3);font-size:12px">`+
+    (D.caveats||[]).map(esc).join(" ")+`</span>`;
+
+  $("#meta").textContent=`${D.tickets.toLocaleString()} 票`;
+  renderMatrix();
+  if(Array.isArray(D.channel_groups)){
+    channelOptions('#channelCarrier','carrier','全部物流商','物流商待核实');
+    channelOptions('#channelCountry','country','全部国家 / 区域','国家/区域待核实');
+    channelOptions('#channelMode','mode','全部方式','方式待核实');
+  }
+  renderChannels();
+  $("#cov tbody").innerHTML=(D.coverage||[]).map(x=>`<tr>
+    <td>${esc(x.month)}</td><td>${x.rows.toLocaleString()}</td>
+    <td>${x.with_channel.toLocaleString()}</td>
+    <td>${x.pct?x.pct+"%":'<span class="tag d">0%(该字段还没开始填)</span>'}</td>
+  </tr>`).join("");
+  }catch(error){
+    if(seq!==loadSeq) return;
+    D=null; $('#meta').textContent='读取失败'; $('#honest').textContent=`读取失败：${error.message}，请点击“查询”重试。`;
+    $('#channelSummary').textContent='读取失败，请点击“查询”重试。'; $('#channelGroups').innerHTML='';
+    ['#mx','#cov'].forEach(id=>$(id+' tbody').innerHTML='');
+    if(error.status===401||error.status===403){
+      $('#mx thead').innerHTML=''; $('#channelSearch').value=''; $('#onlyWeak').checked=false;
+      ['#channelCarrier','#channelCountry','#channelMode'].forEach(id=>$(id).innerHTML='<option value="">重新验证权限后查询</option>');
+    }
+  }finally{if(seq===loadSeq) $('#go').disabled=false;}
+}
+
+(async()=>{
+  $("#go").onclick=load;
+  ["metric","hideMissing"].forEach(i=>$("#"+i).onchange=()=>{if(D)renderMatrix();});
+  ['onlyWeak','channelCarrier','channelCountry','channelMode'].forEach(id=>$('#'+id).onchange=renderChannels);
+  $('#channelSearch').oninput=renderChannels;
+  $('#channelGroups').onclick=event=>{
+    const button=event.target.closest('[data-alias-index]'); if(!button||!D) return;
+    const index=Number(button.dataset.aliasIndex), group=D.channel_groups[index], row=$('#channel-alias-'+index);
+    if(!group||!row) return;
+    if(row.hidden) row.querySelector('td').innerHTML=aliasTable(group);
+    row.hidden=!row.hidden; button.setAttribute('aria-expanded',String(!row.hidden));
+    button.querySelector('span').textContent=`${row.hidden?'展开':'收起'}原始写法（${group.aliases.length}种）`;
+  };
+  await load();
+})().catch(e=>$("#honest").innerHTML=`<div class="err">${esc(e.message)}</div>`);
+</script>
+</body>
+</html>

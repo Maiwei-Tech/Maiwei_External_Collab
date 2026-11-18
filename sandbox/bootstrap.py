@@ -96,7 +96,7 @@ def initialize_business():
             existing = connection.execute(text('SELECT version FROM collab_fixture_manifest WHERE id=1')).scalar_one()
         if existing != VERSION:
             raise RuntimeError('Business fixture version differs')
-        return
+        return engine
     if tables:
         raise RuntimeError('Refusing to seed a nonempty MySQL database without the fixture marker')
     # These minimal fixtures cover stores and example products, not every BI query.
@@ -143,10 +143,18 @@ def initialize_business():
         connection.execute(text('INSERT INTO collab_demo_sales VALUES (:id,:sid,:sku,:date,:units,:amount,:inventory)'), rows)
         connection.execute(text('CREATE TABLE collab_fixture_manifest (id INT PRIMARY KEY, version VARCHAR(80) NOT NULL)'))
         connection.execute(text('INSERT INTO collab_fixture_manifest VALUES (1,:version)'), {'version': VERSION})
-    engine.dispose()
+    return engine
 
 
 if __name__ == '__main__':
+    from page_fixtures import populate_portal_pages
+    from business_fixtures import populate_business_pages
+
     initialize_portal()
-    initialize_business()
-    print('READY: synthetic accounts, departments, stores, todos and sample products; no production data.')
+    business = initialize_business()
+    try:
+        populate_business_pages(business)
+        populate_portal_pages(database.engine)
+    finally:
+        business.dispose()
+    print('READY: local synthetic fixtures for Portal and MySQL.')

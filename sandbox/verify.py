@@ -90,6 +90,8 @@ def main():
             raise RuntimeError('Synthetic product fixture is incomplete')
     engine.dispose()
     print('PASS: frontend assets/login/routes, protected routes, store ACL, todo create/delete/isolation, synthetic MySQL rows, outbound refusal')
+    from verify_pages import verify
+    verify(request, admin, a, b)
 
 
 if __name__ == '__main__':

@@ -1,7 +1,7 @@
 {
   "format": 2,
   "status": "local_collaboration_verified",
-  "verified_date": "2026-11-17",
+  "verified_date": "2026-11-18",
   "repository": "Maiwei-Tech/Maiwei_External_Collab",
   "independent_history": true,
   "data_source": "synthetic fixtures only",
@@ -17,7 +17,12 @@
     "repeated_startup": "passed",
     "safety_unit_tests": "3 passed",
     "gitleaks_v8_30_1_directory_scan": "no findings",
-    "source_secret_identity_and_data_file_audit": "no blockers"
+    "source_secret_identity_and_data_file_audit": "no blockers",
+    "clean_linux_container_initialization": "passed with fresh PostgreSQL and MySQL volumes",
+    "synthetic_page_datasets": "passed via production-shaped page APIs in the collaboration environment",
+    "browser_smoke": "passed on Portal login, clearance inventory, receiving/QC exceptions, operations, calendar, exams and accounts",
+    "clearance_plan_save_and_exam_start": "passed",
+    "repeat_setup_preserves_edits": "passed"
   },
   "limitations": [
     "No full-site business acceptance; module-specific synthetic fixtures remain task-scoped.",
@@ -8623,8 +8628,8 @@
     },
     {
       "path": "compose.yaml",
-      "bytes": 3284,
-      "sha256": "0d3d3783b4cb49b1d85aa82ff387205f5de5572ead4f23c6e0054a8c4f258562"
+      "bytes": 3388,
+      "sha256": "65760312991d1cf516870cac53fb8a61e53fc0499641ba089a6f5a439113ff40"
     },
     {
       "path": "dev.py",
@@ -13723,8 +13728,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 7392,
-      "sha256": "d5ada4f6e65ffb585695de73cd72dbd93f6cf440327689e15c687689451e7e43"
+      "bytes": 8872,
+      "sha256": "9ccc810d03176942112225568679451d1b2259b6cefafc37eaa2d5bc211c0770"
     },
     {
       "path": "requirements-linux-py312.lock",
@@ -13738,8 +13743,13 @@
     },
     {
       "path": "sandbox/bootstrap.py",
-      "bytes": 9217,
-      "sha256": "28c03cffd6e194309fe2e046511d73edd69d7cc1de7167087db90a9710e12218"
+      "bytes": 9440,
+      "sha256": "6e1ba1dd71656149a7f331aaf186cca698f1b6173194e876ea9e93a413d30208"
+    },
+    {
+      "path": "sandbox/business_fixtures.py",
+      "bytes": 13153,
+      "sha256": "0e52e60e89e0b4cec871012936cee30a57fa245f3bd5e91afcb42f1d8043b2c1"
     },
     {
       "path": "sandbox/guard.py",
@@ -13757,14 +13767,24 @@
       "sha256": "2672c8173597c518bbfe066b8f7a1314b252ca5f3e9cfd7d6c70ba58fc8d9706"
     },
     {
+      "path": "sandbox/page_fixtures.py",
+      "bytes": 18812,
+      "sha256": "c4a272a4bfa9666706b33dde2b9a5b0d72e837ccdab3405668da38b82c59c69f"
+    },
+    {
       "path": "sandbox/test_safety.py",
       "bytes": 2641,
       "sha256": "011cf2dfc0b994236bc57fd53bffc398c92bffd760fbcfadada12ab73bada76d"
     },
     {
       "path": "sandbox/verify.py",
-      "bytes": 4881,
-      "sha256": "49732722adbc10828e74709af8975ece594077e76143f21a27bfed05729e4a3e"
+      "bytes": 4950,
+      "sha256": "045555f2a221717e3d3a38ff6731b514edd837e82b28203f049a2b7256a4950e"
+    },
+    {
+      "path": "sandbox/verify_pages.py",
+      "bytes": 4748,
+      "sha256": "db0111ec8f7586a9f3f840f9b33b95f79f0e4d4748e747f2859806d83ee66d68"
     }
   ]
 }

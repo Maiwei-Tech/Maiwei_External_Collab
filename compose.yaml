@@ -16,6 +16,9 @@ x-runtime: &runtime
     COLLAB_USER_PASSWORD: ${TEST_USER_PASSWORD:?Run python dev.py prepare}
     SERVE_SPA_DIST: "1"
     SPA_DIST_DIR: /app/pure-admin-thin/dist
+    PORTAL_DATA: /test-data
+    PORTAL_DATA_SENTINEL: "0"
+    DIGITAL_WORK_COORDINATOR_USER_ID: "10001"
     PYTHONPATH: /app/sandbox:/app/backend
     PYTHONDONTWRITEBYTECODE: "1"
     TZ: Asia/Shanghai
